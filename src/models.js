@@ -47,8 +47,8 @@ const SKIN = ['#8d5a3c', '#c98f66', '#e2b48c', '#5e3b29', '#b57a52'], HAIR = ['#
 export const COATS = ['#e2553d', '#2f7f86', '#d9a441', '#7c5aa6', '#4d8f5b', '#c96f9b', '#3f5fa8', '#e8dcc0', '#8b3b3b', '#5fb0a5', '#b8622b', '#51466e', '#a3b04a', '#d47f5e', '#2e4a5b', '#c0b0d8'];
 
 export class Person {
-  constructor(i) {
-    const skin = SKIN[(i * 3) % 5], bright = COATS[i % 16], coat = '#' + new THREE.Color(bright).lerp(new THREE.Color('#141d22'), 0.78).getHexString(), hair = HAIR[(i * 2 + 1) % 5], trouser = i % 2 ? '#2a2725' : '#1f2a2f';
+  constructor(i, look = null) {
+    const skin = SKIN[(i * 3) % 5], bright = look?.scarf || COATS[i % 16], coat = look?.coat ||  '#' + new THREE.Color(COATS[i % 16]).lerp(new THREE.Color('#141d22'), 0.78).getHexString(), hair = HAIR[(i * 2 + 1) % 5], trouser = i % 2 ? '#2a2725' : '#1f2a2f';
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group());
     r.add(b); b.position.y = 0.86;
     part(b, 'cyl', [0.21, 0.27, 0.62, 7], coat, 0, 0.31, 0).scale.z = 0.72;
@@ -62,7 +62,7 @@ export class Person {
     else { part(h, 'ico', [0.18, 1], hair, 0, 0.09, 0.035).scale.set(0.98, 0.85, 1); if (i % 3 === 0) part(h, 'ico', [0.085, 0], hair, 0, 0.12, 0.2); }
     part(h, 'box', [0.03, 0.035, 0.02], '#1d1818', 0.055, 0.03, -0.15); part(h, 'box', [0.03, 0.035, 0.02], '#1d1818', -0.055, 0.03, -0.15);
     part(b, 'torus', [0.17, 0.055, 5, 8], bright, 0, 0.64, 0).rotation.x = Math.PI / 2; part(b, 'box', [0.13, 0.42, 0.03], bright, -0.12, 0.42, 0.19);
-    this.lamp = part(b, 'ico', [0.075, 0], '#ffe2a0', 0.27, 0, 0.05, { emissive: '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
+    this.lamp = part(b, 'ico', [0.075, 0], '#ffe2a0', 0.27, 0, 0.05, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
     const limb = (x, y, len, w, c1, c2) => { const p = new THREE.Group(); p.position.set(x, y, 0); part(p, 'cyl', [w, w * 0.8, len, 6], c1, 0, -len / 2, 0); part(p, 'box', [w * 1.7, w * 1.5, w * 2.1], c2, 0, -len, -w * 0.3); b.add(p); return p; };
     this.armR = limb(0.29, 0.56, 0.54, 0.065, coat, skin); this.armL = limb(-0.29, 0.56, 0.54, 0.065, coat, skin);
     this.legR = limb(0.11, -0.05, 0.76, 0.095, trouser, '#2b2020'); this.legL = limb(-0.11, -0.05, 0.76, 0.095, trouser, '#2b2020');
@@ -88,13 +88,16 @@ export class Person {
     let r = -s * amp * 0.7 + 0.12, l = s * amp * 0.7 + 0.12, rz = 0.08, lz = -0.08, lean = a.speed > 5 ? -0.2 : 0, tw = 0;
     if (a.crouch) lean = a.resting ? -0.25 : -0.5;
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
+    if (a.hurtT < 0.22) { lean += 0.45 * (1 - a.hurtT / 0.22); tw = 0.3; }
+    if (a.dodge > 0) { lean = -0.9; r = -0.9; l = -0.9; }
     if (a.blocking) { r = 1.5; l = 1.3; rz = -0.5; lz = 0.4; }
     const bow = a.weapon === 'bow';
     if (bow && (a.drawing || a.attack)) { l = 1.55; r = 1.5; rz = -0.35 + a.draw * 0.5; tw = -0.35; }
     if (a.attack && !bow) {
-      const k = a.attack.t / a.attack.dur;
+      const k = a.attack.t / a.attack.dur, wind = a.attack.charge && !a.attack.hit ? a.attack.charge : 0;
       if (a.weapon === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
       else { r = k < 0.32 ? 0.4 + k * 7 : 2.6 - (k - 0.32) * 4.4; tw = k < 0.32 ? -0.6 : 0.6; rz = k < 0.32 ? 0.5 : -0.45; if (a.weapon === 'twins') l = r * 0.8; if (a.weapon === 'maul' || a.weapon === 'glaive') { l = r; lz = 0.5; } }
+      if (wind) { r += wind * (a.weapon === 'spear' ? -0.5 : 0.5); tw -= wind * 0.4; lean += wind * 0.15; }
       this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 28);
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
@@ -187,3 +190,42 @@ export function post(id) {
   if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#d9a441', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], '#f0654a', 0.42, 2, 0); }
   return r;
 }
+
+export function tent() {
+  const r = new THREE.Group(); for (const s of [1, -1]) { const m = part(r, 'box', [0.06, 2.3, 2.6], '#4d5a4a', s * 0.72, 0.85, 0); m.rotation.z = s * 0.68; } part(r, 'cyl', [0.05, 0.05, 3, 5], WOOD, 0, 1.72, 0).rotation.x = 1.57; for (const z of [1.35, -1.35]) for (const s of [1, -1]) { const p = part(r, 'cyl', [0.04, 0.05, 2.2, 5], WOOD, s * 0.7, 0.85, z); p.rotation.z = s * 0.68; } return r;
+}
+// Furniture of the hall, one piece per post.
+export function station(id) {
+  const r = new THREE.Group(), glow = (c, x, y, z, s = 0.12) => part(r, 'ico', [s, 1], c, x, y, z, { emissive: c, emissiveIntensity: 2 }), D = '#2b2422', M = '#4a3a30';
+  if (id === 'sail') { for (const x of [-1.6, 1.6]) { part(r, 'cyl', [0.12, 0.16, 3.6, 6], D, x, 1.8, 0); glow('#5fe6d0', x, 3.5, 0, 0.2); } part(r, 'box', [3.4, 0.2, 0.2], D, 0, 3.2, 0); part(r, 'box', [1.1, 1.5, 0.05], '#ff6f52', 0, 2.4, 0.05); }
+  if (id === 'chart') { part(r, 'cyl', [1.15, 1.15, 0.12, 9], M, 0, 1, 0); part(r, 'cyl', [0.2, 0.45, 1, 6], D, 0, 0.5, 0); part(r, 'cyl', [0.85, 0.85, 0.04, 9], '#1d6672', 0, 1.08, 0); part(r, 'cone', [0.45, 0.32, 7], '#3f6b3d', 0.1, 1.24, 0); part(r, 'cone', [0.18, 0.16, 5], '#dfe8e8', -0.5, 1.16, 0.3); glow('#ffc878', 0.8, 1.25, -0.6); }
+  if (id === 'perks') { part(r, 'box', [2.4, 2.2, 0.14], D, 0, 1.4, 0); for (let i = 0; i < 12; i++) part(r, 'torus', [0.13, 0.045, 5, 8], i % 5 === 1 ? '#5fe6d0' : ROPE, (i % 4) * 0.55 - 0.82, 0.75 + Math.floor(i / 4) * 0.65, 0.12, i % 5 === 1 ? { emissive: '#22d6bd', emissiveIntensity: 1 } : undefined); }
+  if (id === 'board') { part(r, 'box', [2.1, 1.5, 0.1], M, 0, 1.7, 0); for (const x of [-0.9, 0.9]) part(r, 'box', [0.12, 2.5, 0.12], D, x, 1.2, -0.05); for (let i = 0; i < 6; i++) part(r, 'box', [0.45, 0.5, 0.03], ['#eef1ea', '#d9cda8'][i % 2], (i % 3) * 0.62 - 0.62, 1.4 + Math.floor(i / 3) * 0.62, 0.08).rotation.z = (i * 7 % 5 - 2) * 0.05; }
+  if (id === 'mirror') { r.add(crate(3, 'crate')); part(r, 'box', [1, 1.9, 0.08], '#d9a441', 0, 1.5, -0.6, { metalness: 0.6, roughness: 0.35 }); part(r, 'box', [0.82, 1.7, 0.06], '#9fc4c8', 0, 1.5, -0.56, { metalness: 0.9, roughness: 0.15 }); }
+  if (id === 'islet') { const b = skiff(); b.scale.setScalar(0.8); part(b, 'torus', [0.4, 0.06, 5, 10], '#ff6f52', 0, 1.9, 0.02); r.add(b); }
+  return r;
+}
+// Item models used only for their pictures.
+function thing(id) {
+  if (['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts'].includes(id)) { const w = weapon(id); if (id === 'bow') w.userData.arrow.visible = false; return w; }
+  const r = new THREE.Group();
+  if (id === 'fists') { part(r, 'box', [0.4, 0.42, 0.46], '#c98f66', 0, 0, 0); for (let i = 0; i < 4; i++) part(r, 'box', [0.09, 0.2, 0.12], '#dba57c', i * 0.1 - 0.15, 0.08, -0.26); part(r, 'cyl', [0.16, 0.19, 0.35, 7], '#4a2a28', 0, 0, 0.38).rotation.x = 1.57; }
+  if (id === 'food') { part(r, 'ico', [0.4, 1], '#c98a52', 0, 0, 0).scale.set(0.4, 0.55, 1.15); part(r, 'cone', [0.26, 0.35, 4], '#a86a3a', 0, 0, 0.6).rotation.x = -1.57; part(r, 'ico', [0.05, 0], '#1d1818', 0.14, 0.07, -0.3); }
+  if (id === 'skin') { part(r, 'ico', [0.4, 1], '#3f8fae', 0, -0.05, 0).scale.set(0.8, 1, 0.55); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#d8c08c', 0, 0.42, 0); part(r, 'torus', [0.36, 0.03, 4, 10], ROPE, 0, 0.1, 0); }
+  if (id === 'bandage') { part(r, 'cyl', [0.32, 0.32, 0.3, 12], '#eef1ea', 0, 0, 0).rotation.x = 1.2; part(r, 'cyl', [0.12, 0.12, 0.32, 8], '#c9c2b0', 0, 0, 0).rotation.x = 1.2; part(r, 'box', [0.32, 0.05, 0.4], '#ff6f52', 0.28, -0.2, 0.1); }
+  if (id === 'tonic') { part(r, 'ico', [0.3, 1], '#5fe6d0', 0, -0.12, 0, { emissive: '#1f8f80', emissiveIntensity: 0.6 }); part(r, 'cyl', [0.09, 0.12, 0.35, 6], '#9fe8dc', 0, 0.25, 0); part(r, 'cyl', [0.1, 0.1, 0.12, 6], WOOD, 0, 0.46, 0); }
+  if (id === 'snare') r.add(snare());
+  if (id === 'arrows') for (const x of [-0.08, 0, 0.08]) { const a = arrow(); a.position.x = x; a.rotation.y = x * 2; r.add(a); }
+  if (id === 'wood') for (const [x, y] of [[-0.14, 0], [0.14, 0], [0, 0.23]]) { part(r, 'cyl', [0.13, 0.13, 0.8, 7], '#6b4a35', x, y, 0).rotation.x = 1.57; part(r, 'cyl', [0.1, 0.1, 0.82, 7], '#c9a273', x, y, 0).rotation.x = 1.57; }
+  if (id === 'stone') { part(r, 'ico', [0.34, 0], '#8b9694', 0, 0, 0); part(r, 'ico', [0.2, 0], '#a9b3b0', 0.3, -0.14, -0.15); }
+  if (id === 'fibre') for (let i = 0; i < 5; i++) part(r, 'cone', [0.05, 0.9, 4], '#d8d29a', (i - 2) * 0.1, 0, 0).rotation.z = (2 - i) * 0.16;
+  if (id === 'herb') { for (let i = 0; i < 4; i++) part(r, 'ico', [0.16, 0], '#5b8f4e', Math.cos(i * 1.57) * 0.18, -0.05, Math.sin(i * 1.57) * 0.18); part(r, 'ico', [0.14, 0], '#c9a4ff', 0, 0.15, 0, { emissive: '#7a4fa0', emissiveIntensity: 0.6 }); }
+  return r;
+}
+export function icons(ids) { // photographs each item model once, at start-up
+  const out = {}, gl = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20), sun = new THREE.DirectionalLight('#fff4dc', 3.2), box = new THREE.Box3(), c = new THREE.Vector3(), z = new THREE.Vector3();
+  gl.setSize(112, 112, false); sun.position.set(2, 4, 3); s.add(sun, new THREE.HemisphereLight('#dff', '#665', 2));
+  for (const id of ids) { const o = new THREE.Group(), m = thing(id); o.add(m); if (WEAPON_LIKE.has(id)) { m.rotation.y = -Math.PI / 2; o.rotation.z = 0.75; if (id === 'bow') m.rotation.y = Math.PI / 2; } else o.rotation.set(0.45, -0.65, 0); s.add(o); o.updateMatrixWorld(true); box.setFromObject(o); box.getCenter(c); box.getSize(z); const h = Math.max(z.x, z.y) * 0.54; cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + 8); gl.render(s, cam); out[id] = gl.domElement.toDataURL(); s.remove(o); }
+  gl.dispose(); gl.forceContextLoss(); return out;
+}
+const WEAPON_LIKE = new Set(['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts', 'arrows']);

@@ -61,6 +61,7 @@ export const RECIPES = [
   { id: 'tonic',   name: 'Tonic',        need: { herb: 3 }, give: { tonic: 1 } },
   { id: 'darts',   name: 'Urchin darts ×4', need: { wood: 1, herb: 2 }, give: { darts: 4 } },
   { id: 'maul',    name: 'Anchor maul',  need: { wood: 3, stone: 4 }, weapon: 'maul' },
+  { id: 'tent',    name: 'Shelter',      need: { wood: 4, fibre: 2 }, place: 'tent' },
   { id: 'fire',    name: 'Campfire',     need: { wood: 3 }, place: 'fire' },
 ];
 
@@ -105,3 +106,37 @@ export const TIDES = [
   [110, 35, 5], [215, 35, 10], [320, 35, 15.5], [420, 35, 21], [515, 35, 26.5], [605, 35, 31], [690, 60, 37],
 ];
 export const DAY = 760; // seconds in a match's dawn-to-night arc
+
+// Each arena changes the plants, temperature, thirst, beasts and what falls from the sky.
+// mix: how many of each thing grow. air: degrees added to the day and the night.
+export const ARENAS = {
+  forest: { name: 'Drowned forest', text: 'Giant trees and grass to hide in. Squalls bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
+    mix: { giant: 170, cypress: 150, coral: 110, rock: 130, fibre: 95, herb: 60, fruit: 65 }, strike: { name: 'lightning', warn: 'A squall blows in. Lightning marks the ground before it hits.', wet: 5, burn: 0 } },
+  reef: { name: 'Frozen reef', text: 'Snow over dead coral. Light fires or freeze. Ice falls in the whiteouts.', cover: 0.45, air: [-13, -10], thirst: 0.8, beasts: ['stalker', 'stalker'],
+    mix: { giant: 45, cypress: 190, coral: 170, rock: 200, fibre: 95, herb: 70, fruit: 55 }, strike: { name: 'falling ice', warn: 'Whiteout. Ice is coming down, so watch for the marks.', wet: 3, burn: 0 } },
+  ash: { name: 'Ash coast', text: 'Burnt trunks on black sand. Steam vents burst and set you alight.', cover: 0.6, air: [7, 6], thirst: 1.35, beasts: ['bogback', 'crawler'],
+    mix: { giant: 130, cypress: 60, coral: 90, rock: 230, fibre: 90, herb: 65, fruit: 60 }, strike: { name: 'a steam vent', warn: 'The ground is venting. Get off the marks before they burst.', wet: 0, burn: 5 } },
+  salt: { name: 'Salt barrens', text: 'Open white ground with little cover. Hot days, bitter nights, constant thirst.', cover: 0.22, air: [13, -7], thirst: 1.7, beasts: ['crawler', 'stalker'],
+    mix: { giant: 18, cypress: 50, coral: 130, rock: 270, fibre: 110, herb: 65, fruit: 80 }, strike: { name: 'dry lightning', warn: 'A dust storm rolls over. Dry lightning marks the ground first.', wet: 0, burn: 3 } },
+};
+export const PACES = { short: { name: 'One day', k: 1 }, long: { name: 'Three days', k: 2.2 } };
+
+// need: how many. stat: which running total counts towards it. best: counts a single match, not a total.
+export const CHALLENGES = {
+  firstfall: { name: 'First fall', text: 'Bring down a rival.', stat: 'kills', need: 1, xp: 30 },
+  reaper: { name: 'Heavy tide', text: 'Bring down 15 rivals in all.', stat: 'kills', need: 15, xp: 120 },
+  throne: { name: 'The throne', text: 'Win a match.', stat: 'wins', need: 1, xp: 150 },
+  hunter: { name: 'Beast hunter', text: 'Kill 10 beasts.', stat: 'beasts', need: 10, xp: 80 },
+  bowless: { name: 'Close quarters', text: 'Win without shooting or throwing.', stat: 'meleeWins', need: 1, xp: 150 },
+  longshot: { name: 'Long shot', text: 'Hit a rival from over 28 metres, 5 times.', stat: 'longshots', need: 5, xp: 80 },
+  maker: { name: 'By hand', text: 'Craft 25 things.', stat: 'crafts', need: 25, xp: 60 },
+  oath: { name: 'Sworn', text: 'Swear 5 pacts.', stat: 'pacts', need: 5, xp: 60 },
+  dodger: { name: 'Untouched', text: 'Dodge 5 blows.', stat: 'dodges', need: 5, xp: 60 },
+  winter: { name: 'Wintered', text: 'Reach the last five on the Frozen reef.', stat: 'reefFive', need: 1, xp: 100 },
+  survivor: { name: 'Long haul', text: 'Reach the last three in a three-day match.', stat: 'longThree', need: 1, xp: 120 },
+};
+export const LOOKS = {
+  coat: { oilskin: ['Oilskin', '#4a2a28'], moss: ['Moss', '#2f4230', 'firstfall'], ink: ['Ink', '#1b2136', 'reaper'], bone: ['Bone', '#b9b3a0', 'winter'], rust: ['Rust', '#8a4526', 'maker'], royal: ['Throne', '#5a3a78', 'throne'] },
+  scarf: { coral: ['Coral', '#e2553d'], foam: ['Foam', '#5fe6d0', 'hunter'], gold: ['Gold', '#e9b44c', 'bowless'], white: ['White', '#eef1ea', 'dodger'], violet: ['Violet', '#a77be0', 'oath'] },
+  lamp: { amber: ['Amber', '#ffc878'], sea: ['Sea', '#6fe8ff', 'longshot'], ember: ['Ember', '#ff6a4a', 'survivor'] },
+};

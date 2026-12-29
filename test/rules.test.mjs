@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Sim, yawTo } from '../src/sim.js';
 import { CALLINGS, PERKS, PACK } from '../src/data.js';
 import { Yard, TRIAL } from '../src/yard.js';
+import { Hall } from '../src/hall.js';
 import * as P from '../src/profile.js';
 
 const idle = { x: 0, z: 0, yaw: 0, aim: { x: 0, y: 0, z: -1 } };
@@ -49,6 +50,27 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   p.x = 7; p.z = 10.5; p.useCd = 0; p.yaw = 0; y.interact(p); assert(y.trial); let won;
   for (let i = 0; i < 60 * 70 && won === undefined; i++) { y.step(1 / 60, idle); if (i % 30 === 0) { const f = y.beasts.find(b => b.kind === 'fish' && b.alive); if (f) y.damage(f, 5, p, 'knife'); } for (const e of y.events) if (e.type === 'trialEnd') won = e.won; y.events.length = 0; }
   assert.equal(won, true); p.x = -7; p.useCd = 0; y.interact(p); for (let i = 0; i < 60 * 40; i++) y.step(1 / 60, idle); assert(p.alive);
+}
+{ // Weighty combat
+  const s = new Sim({ seed: 9 }), [p, t] = s.actors; Object.assign(t, { x: p.x, z: p.z - 1.5, y: p.y, calling: 'diver', pact: null }); p.pact = null; p.yaw = 0; p.weapon = 'hatchet'; s.r = () => 0.5;
+  const blow = hold => { t.hp = 100; t.x = p.x; t.z = p.z - 1.5; t.rooted = 0; p.stam = 100; p.attack = null; s.swing(p); for (let i = 0; i < 120 && p.attack; i++) { p.winding = i < hold; s.upkeep(p, 1 / 60); } return 100 - t.hp; };
+  const light = blow(0), heavy = blow(90); assert(light > 15 && heavy > light * 1.5, `${light} ${heavy}`); assert(t.rooted > 0); assert(t.push);
+  t.hp = 100; t.stam = 100; t.rooted = 0; t.ground = true; assert(s.dodge(t, 1, 0)); s.damage(t, 50, p, 'hatchet'); assert.equal(t.hp, 100); for (let i = 0; i < 30; i++) s.upkeep(t, 1 / 60); s.damage(t, 50, p, 'hatchet'); assert(t.hp < 100);
+}
+{ // The same, through real player input: tap, hold and dodge
+  for (const [hold, least] of [[2, 15], [90, 30]]) {
+    const s = new Sim({ seed: 9 }), [p, t] = s.actors; s.world.colliders.length = 0; s.world.grid.clear(); s.addWeapon(p, 'cutlass'); p.weapon = 'cutlass'; p.pact = t.pact = null; t.calling = 'diver';
+    for (let i = 0; i < 130; i++) { Object.assign(t, { x: p.x, z: p.z - 1.6, y: p.y, plan: null, thinkT: 9, attack: null, blocking: false }); s.step(1 / 60, { ...idle, fire: i < hold }); }
+    assert(100 - t.hp > least, `held ${hold}: ${100 - t.hp}`); for (const k in p) if (typeof p[k] === 'number') assert(!Number.isNaN(p[k]), k);
+    const x = p.x; s.step(1 / 60, { ...idle, x: 1, dodge: true }); assert(p.dodge > 0); for (let i = 0; i < 20; i++) s.step(1 / 60, idle); assert(Math.abs(p.x - x) > 1.5);
+  }
+}
+{ // Shelter keeps the storm off
+  const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);
+}
+{ const h = new Hall({}); for (let i = 0; i < 3600; i++) h.step(1 / 60, { ...idle, z: -1 }); assert(h.actors.every(a => a.alive && Math.hypot(a.x, a.z) < 25)); }
+{ // Challenges
+  const p = P.clean({}); assert(!P.owns(p, 'coat', 'moss')); assert.deepEqual(P.judge(p, { kills: 1 }), ['firstfall']); assert.equal(p.xp, 30); assert(P.owns(p, 'coat', 'moss')); assert.deepEqual(P.judge(p, { kills: 1 }), []);
 }
 { // Progress
   const p = P.clean({ xp: 105, owned: ['bogus'] }); assert.equal(P.level(p).l, 2); assert.equal(P.points(p), 2); assert(P.unlock(p, 'pockets')); assert(P.unlock(p, 'hide')); assert(!P.unlock(p, 'rhythm'));

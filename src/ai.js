@@ -24,7 +24,7 @@ export function canSee(sim, a, t) {
 
 export function think(sim, a) {
   const w = sim.world, r = sim.r, T = TRAITS[a.trait], ground = w.height(a.x, a.z), safe = sim.dangerLevel() + 1.2;
-  const left = sim.living().length, late = Math.min(0.9, sim.time / 700);
+  const left = sim.living().length, late = Math.min(0.9, sim.clock / 700);
   a.crouch = false;
   if (a.healLeft <= 0 && (a.hp < 55 || (a.bleed > 4 && a.hp < 80)) && a.hurtT > 2) sim.use(a, 'bandage');
   if (a.poison > 3) sim.use(a, 'tonic');
@@ -59,7 +59,7 @@ export function think(sim, a) {
     const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0);
     const roam = grudge ? (d > 18 && a.hurtT > 6 ? 0 : 26) : 4 + a.aggr * 9 + late * 24;
     const endgame = sim.phase >= 6 || (left <= 3 && sim.phase >= 4);
-    if (endgame || (d < roam && nerve > (sim.time < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
+    if (endgame || (d < roam && nerve > (sim.clock < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
     if (d < 18 && (grudge || nerve < 0.7) && a.stam > 8) { a.plan = { mode: 'flee', foe, until: sim.time + 2.5 }; return; }
   }
   if (a.plan?.mode === 'flee' && a.plan.until > sim.time) return;
@@ -125,6 +125,8 @@ export function act(sim, a, dt) {
         if (a.waitT <= 0 && Math.abs(angDiff(face, a.yaw)) < 0.4 && sim.swing(a)) a.waitT = w.dur + 0.25 + sim.r() * 0.55;
       }
       if (!a.attack && d < 4 && f.attack && !f.attack.hit && a.guard !== f.attack) { a.guard = f.attack; a.guardOn = sim.r() < 0.35; }
+      if (a.guard === f.attack && f.attack && !a.guardOn && !a.rolled && !a.attack && d < 3 && a.stam > 45 && sim.r() < dt * 1.6) { a.rolled = f.attack; sim.dodge(a, -tz * a.side, tx * a.side); }
+      if (!f.attack) a.rolled = null;
       a.blocking = !a.attack && f.attack && a.guard === f.attack && a.guardOn && a.stam > 15;
     }
   } else if (p.mode === 'flee') { toward(p.foe, -1); const c = Math.hypot(a.x, a.z) || 1; tx -= (a.x / c) * 0.7; tz -= (a.z / c) * 0.7; run = true; }

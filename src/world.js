@@ -1,3 +1,4 @@
+import { ARENAS } from './data.js';
 // The island: height field, colliders, things to gather and open.
 export function rng(seed) {
   let s = seed >>> 0;
@@ -12,7 +13,8 @@ export const CELL = 2, N = 216, HALF = (CELL * N) / 2;
 const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 export class World {
-  constructor(seed, yard = false) {
+  constructor(seed, yard = false, arena = 'forest') {
+    this.arena = ARENAS[arena] || ARENAS.forest; this.arenaId = arena;
     this.seed = seed; this.yard = yard;
     const r = (this.r = rng(seed));
     const perm = Array.from({ length: 1024 }, () => r());
@@ -35,6 +37,7 @@ export class World {
       const top = smooth(20, 11, d);          // flat summit court
       y = y * (1 - top) + 35.6 * top;
       if (yard) y = d < 34 ? 4 : 4 - (d - 34) * 0.8;
+      if (yard === 'hall') y = d < 25 ? 4 : 4 - (d - 25) * 4;
       this.h[j * (N + 1) + i] = y;
     }
     this.colliders = [];
@@ -44,7 +47,7 @@ export class World {
     this.springs = [];
     this.ruins = [];
     this.posts = [];
-    yard ? this.populateYard() : this.populate();
+    yard === 'hall' ? this.populateHall() : yard ? this.populateYard() : this.populate();
   }
   // Height using the same triangles the mesh is drawn with, so feet touch the ground.
   height(x, z) {
@@ -57,7 +60,7 @@ export class World {
   cover(x, z) {
     const d = Math.hypot(x, z), y = this.height(x, z);
     if (this.yard || d < 19 || y < 2.2) return 0;
-    return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d);
+    return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
   }
   slope(x, z) {
     return Math.hypot(this.height(x + 1, z) - this.height(x - 1, z), this.height(x, z + 1) - this.height(x, z - 1)) / 2;
@@ -125,15 +128,23 @@ export class World {
         if (collide) this.addCollider(s.x, s.z, collide * size, type === 'rock' ? 1.6 : type === 'giant' ? 40 : 6);
       }
     };
-    add(150, 'giant', 2.6, 31, 5, 1.35);
-    add(150, 'cypress', 2.2, 33, 2, 0.45);
-    add(110, 'coral', 1.6, 31, 2, 0.45);
-    add(130, 'rock', 0.8, 34, 2, 1.0);
-    add(95, 'fibre', 1.5, 34, 1, 0);
-    add(60, 'herb', 5, 34, 1, 0);
-    add(65, 'fruit', 2, 34, 1, 0);
+    const m = this.arena.mix;
+    add(m.giant, 'giant', 2.6, 31, 5, 1.35);
+    add(m.cypress, 'cypress', 2.2, 33, 2, 0.45);
+    add(m.coral, 'coral', 1.6, 31, 2, 0.45);
+    add(m.rock, 'rock', 0.8, 34, 2, 1.0);
+    add(m.fibre, 'fibre', 1.5, 34, 1, 0);
+    add(m.herb, 'herb', 5, 34, 1, 0);
+    add(m.fruit, 'fruit', 2, 34, 1, 0);
     for (let i = 0; i < 26; i++) { const s = this.spot(2, 31, 1); this.crate(s.x, s.z, 1); }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.5; this.crate(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 3); }
+  }
+  populateHall() {
+    const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
+    P('sail', 'The boats', 'Set sail', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);
+    P('board', 'Challenge board', 'Read the challenges', -13, 4); P('mirror', 'Sea chest', 'Change your clothes', 13, 4); P('islet', 'Training skiff', 'Row to the training islet', 0, 19);
+    this.addCollider(0, -3, 1.7, 4);
+    for (const s of [1, -1]) for (let z = -20; z <= 20; z += 8) this.addCollider(s * (19.5 - Math.abs(z) * 0.32), z, 0.8, 9);
   }
   populateYard() {
     const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts'];

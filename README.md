@@ -9,7 +9,8 @@ An original single-player survival-arena game for the browser. Sixteen claimants
 | Key | Action |
 | --- | --- |
 | WASD, Shift, Space, C | Move, sprint, jump, crouch |
-| Left mouse | Attack; hold and release to fire a bow |
+| Left mouse | Attack; hold for a heavy blow, or to draw a bow |
+| X | Dodge |
 | Right mouse | Block |
 | 1–6 | Use a hotbar slot |
 | Wheel | Change weapon |
@@ -24,6 +25,10 @@ An original single-player survival-arena game for the browser. Sixteen claimants
 
 After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The training islet has every weapon and a timed trial. Progress is saved in your browser.
 
+Between matches you walk around the Upturned Hull: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the skiffs lead to a match or the training islet.
+
+There are four arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens) and two match lengths.
+
 ## Working on it
 
 ```bash
@@ -34,6 +39,7 @@ npm test        # plays whole matches without graphics
 
 - `src/data.js`: weapons, recipes, gifts, rivals, difficulty and tide times. Most balance changes go here.
 - `src/sim.js`, `src/ai.js`, `src/world.js`: rules, rivals and the island. No graphics code.
+- `src/hall.js`: the hall between matches.
 - `src/yard.js`, `src/profile.js`: the training islet, and levels and perks.
 - `src/render.js`, `src/models.js`, `src/audio.js`: drawing and sound.
 - `src/main.js`, `src/index.html`, `src/style.css`: input, interface and game loop.

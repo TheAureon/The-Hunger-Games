@@ -1,24 +1,30 @@
 // Input, interface and the game loop.
 import { Sim } from './sim.js';
-import { View } from './render.js';
-import { WEAPONS, ITEMS, RECIPES, GIFTS, CALLINGS, DIFFICULTY, TRAITS, PERKS, BEASTS, DISASTERS, STACK } from './data.js';
+import { View, PAINT } from './render.js';
+import { WEAPONS, ITEMS, RECIPES, GIFTS, CALLINGS, DIFFICULTY, TRAITS, PERKS, BEASTS, DISASTERS, STACK, ARENAS, PACES, CHALLENGES, LOOKS } from './data.js';
+import { Hall } from './hall.js';
+import { icons } from './models.js';
 import { Yard, TRIAL } from './yard.js';
 import * as P from './profile.js';
 import { start as startAudio, mute, sfx, ambience } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('conquest.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('conquest.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch to hide; stay still to rest'], ['Left mouse', 'Attack, or hold to draw a bow'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer a pact'], ['Tab', 'Backpack and crafting'], ['B', 'Ask patrons for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch to hide; stay still to rest'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow'], ['X', 'Dodge'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer a pact'], ['Tab', 'Backpack and crafting'], ['B', 'Ask patrons for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
 document.querySelectorAll('.keys').forEach(d => (d.innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')));
 
 let view;
 try { view = new View($('view')); } catch { $('menu').querySelector('p').textContent = 'Conquest needs WebGL to draw the island, and this browser has it turned off.'; $('begin').disabled = true; throw new Error('WebGL unavailable'); }
 let calling = store.get('calling', 'diver'), level = store.get('level', 'rough'), sens = store.get('sens', 1), quiet = store.get('mute', false);
+let arena = store.get('arena', 'forest'), pace = store.get('pace', 'short'); if (!ARENAS[arena]) arena = 'forest'; if (!PACES[pace]) pace = 'short';
+const PIC = icons(['fists', ...Object.keys(WEAPONS).filter(w => w !== 'fists'), ...Object.keys(ITEMS).filter(k => k !== 'darts')]), pic = id => `<img src="${PIC[id]}" alt="">`;
 if (!CALLINGS[calling]) calling = 'diver'; if (!DIFFICULTY[level]) level = 'rough';
 let prof = P.clean(store.get('profile', null)), introT = 0, picked = null, watchT = 0;
 const INTRO = 11, saveProf = () => store.set('profile', prof);
+let run = {}, sheet = null, sheetFrom = 'menu', stop = 0; // run: totals from this match that count towards challenges
+const tick = (k, n = 1) => (run[k] = (run[k] || 0) + n);
 let sim, mode = 'menu', count = 0, acc = 0, last = 0, panel = null, focus = null, endT = 0, everLocked = false, stepD = 0, mapSea = -99;
-const keys = new Set(), mouse = { fire: false, block: false, x: 0 }; let crouch = false, jump = false;
+const keys = new Set(), mouse = { fire: false, block: false, x: 0 }; let crouch = false, jump = false, roll = false;
 view.first = store.get('first', false);
 
 function picks(id, data, get, set) {
@@ -27,36 +33,45 @@ function picks(id, data, get, set) {
 }
 picks('callings', CALLINGS, () => calling, v => store.set('calling', (calling = v)));
 picks('levels', DIFFICULTY, () => level, v => store.set('level', (level = v)));
+picks('paces', PACES, () => pace, v => store.set('pace', (pace = v)));
+function drawArenas() { $('arenas').innerHTML = Object.entries(ARENAS).map(([k, a]) => `<button type="button" id="a-${k}" style="--c:${{ forest: '#2f7d6d', reef: '#bfe0ec', ash: '#ff6a3a', salt: '#eec9a4' }[k]}" aria-pressed="${k === arena}"><b>${a.name}</b><small>${a.text}</small></button>`).join(''); }
+$('arenas').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('arena', (arena = b.id.slice(2))); drawArenas(); $(b.id).focus(); } }; drawArenas();
 function record() { const r = store.get('record', null); $('record').textContent = r ? `${r.wins} ${r.wins === 1 ? 'win' : 'wins'} in ${r.played} ${r.played === 1 ? 'match' : 'matches'}. Best finish: ${ord(r.best)}.` : ''; }
 const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+const look = () => Object.fromEntries(Object.keys(LOOKS).map(k => [k, LOOKS[k][prof.look[k]][1]]));
 function newSim(yard) {
-  sim = yard ? new Yard({ calling, perks: prof.worn }) : new Sim({ seed: (Math.random() * 1e9) | 0, calling, difficulty: level, perks: prof.worn });
+  view.look = look(); view.great = null; run = {};
+  sim = yard === 'hall' ? new Hall({ calling }) : yard ? new Yard({ calling, perks: prof.worn }) : new Sim({ arena, pace: PACES[pace].k, seed: (Math.random() * 1e9) | 0, calling, difficulty: level, perks: prof.worn });
   view.load(sim); mapSea = -99; view.markAlways = prof.worn.includes('tidewise'); view.nightEyes = prof.worn.includes('nighteyes');
 }
 function drawRank() {
   const l = P.level(prof), n = P.points(prof); $('lvl').textContent = `Level ${l.l}`; $('xp').firstElementChild.style.transform = `scaleX(${l.left / l.need})`; $('xpn').textContent = `${l.left} of ${l.need} XP`;
-  $('openperks').textContent = n ? `Perks: ${n} ${n === 1 ? 'point' : 'points'} to spend` : `Perks: ${prof.worn.length} of ${P.slots(prof)} equipped`;
   $('perkinfo').textContent = `${n} ${n === 1 ? 'point' : 'points'} to spend. ${prof.worn.length} of ${P.slots(prof)} ${P.slots(prof) === 1 ? 'slot' : 'slots'} in use. You get more slots at levels 3, 6 and 9.`;
   $('perklist').innerHTML = Object.entries(PERKS).map(([k, [name, text]]) => { const own = prof.owned.includes(k), on = prof.worn.includes(k); return `<button type="button" id="p-${k}" class="${on ? 'worn' : own ? 'own' : n ? '' : 'locked'}" aria-pressed="${on}"><b>${name}<span>${on ? 'Equipped' : own ? 'Equip' : n ? 'Unlock' : 'Locked'}</span></b><small>${text}</small></button>`; }).join('');
 }
 $('perklist').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.id.slice(2); if (prof.owned.includes(k) ? P.wear(prof, k) : P.unlock(prof, k)) { saveProf(); startAudio(); mute(quiet); sfx.sworn(); drawRank(); } else $('perkinfo').textContent = prof.owned.includes(k) ? 'Every slot is in use. Take a perk off first.' : 'You need a perk point. Level up, or pass the trial on the training islet.'; $(b.id).focus(); };
-$('openperks').onclick = () => { $('menu').hidden = true; $('perks').hidden = false; drawRank(); };
-$('perksback').onclick = () => { $('perks').hidden = true; $('menu').hidden = false; $('openperks').focus(); };
-function setMode(m) { mode = m; document.body.className = ['menu', 'watch', 'intro', 'end'].includes(m) ? m : ''; $('bars').hidden = m !== 'intro'; $('perks').hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = false; } }
+function drawBoard() { $('goals').innerHTML = Object.entries(CHALLENGES).map(([k, c]) => { const n = Math.min(c.need, prof.stats[c.stat] || 0), won = prof.done.includes(k), gift = Object.values(LOOKS).flatMap(Object.values).find(l => l[2] === k); return `<div class="${won ? 'won' : ''}"><b>${c.name}<span>${won ? 'Done' : `${n} of ${c.need}`}</span></b><small>${c.text}</small><small>${c.xp} XP${gift ? ` and the ${gift[0].toLowerCase()} ${Object.keys(LOOKS).find(t => Object.values(LOOKS[t]).includes(gift)).replace('lamp', 'lantern')}` : ''}</small><i style="--p:${(n / c.need) * 100}%"></i></div>`; }).join(''); }
+function drawLooks() { $('looks').innerHTML = Object.entries(LOOKS).map(([kind, set]) => `<h3>${{ coat: 'Coat', scarf: 'Scarf', lamp: 'Lantern' }[kind]}</h3><div>${Object.entries(set).map(([k, l]) => `<button type="button" id="l-${kind}-${k}" style="--c:${l[1]}" aria-pressed="${prof.look[kind] === k}" ${P.owns(prof, kind, k) ? '' : 'disabled'}><span>${l[0]}${P.owns(prof, kind, k) ? '' : `<small>${CHALLENGES[l[2]].name}</small>`}</span></button>`).join('')}</div>`).join(''); }
+$('looks').onclick = e => { const b = e.target.closest('button'); if (!b) return; const [, kind, k] = b.id.split('-'); prof.look[kind] = k; saveProf(); drawLooks(); $(b.id).focus(); view.dress(look()); };
+const SHEETS = { chart: () => { drawArenas(); $('perk').textContent = CALLINGS[calling].perk; }, perks: drawRank, board: drawBoard, mirror: drawLooks };
+function openSheet(id) { SHEETS[id](); sheetFrom = mode; setMode('sheet'); sheet = id; $(id).hidden = false; document.exitPointerLock?.(); $(id).querySelector('.done').focus({ preventScroll: true }); $(id).scrollTop = 0; }
+function closeSheet() { if (!sheet) return; $(sheet).hidden = true; sheet = null; if (sheetFrom === 'play') resume(); else setMode(sheetFrom); }
+document.querySelectorAll('.done').forEach(b => (b.onclick = closeSheet));
+function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : ['menu', 'watch', 'intro', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('bars').hidden = m !== 'intro'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = false; } }
 function begin(yard = false) {
   startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 4; focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
   view.yaw = sim.player.yaw; view.pitch = -0.08; view.cd = undefined; lock();
-  if (yard) { setMode('play'); toast('Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
+  if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E. The boats are straight ahead.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
 }
 function land() { view.stageIntro(1); view.yaw = sim.player.yaw; view.pitch = -0.08; setMode('play'); hud(); }
 function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* falls back to unlocked mouse look */ } }
 const pause = () => { if (mode === 'play') { setMode('pause'); document.exitPointerLock?.(); $('resume').focus(); } };
 const resume = () => { setMode('play'); lock(); setTimeout(() => { if (mode === 'play' && everLocked && !document.pointerLockElement) toast('Click the island to look around again.'); }, 500); };
-$('begin').onclick = $('again').onclick = () => begin(); $('train').onclick = () => begin(true); $('resume').onclick = resume;
-$('home').onclick = () => { setMode('menu'); if (sim.world.yard) newSim(); record(); drawRank(); }; $('watch').onclick = () => { setMode('watch'); };
-$('quit').onclick = () => { setMode('menu'); if (sim.world.yard) newSim(); record(); drawRank(); };
+$('begin').onclick = $('again').onclick = () => begin(); $('enter').onclick = () => begin('hall'); $('resume').onclick = resume;
+$('home').onclick = () => begin('hall'); $('watch').onclick = () => { setMode('watch'); };
+$('quit').onclick = () => { if (sim.world.yard !== 'hall') return begin('hall'); newSim(); setMode('menu'); record(); drawRank(); };
 $('sens').value = sens; $('sens').oninput = e => store.set('sens', (sens = +e.target.value)); $('mute').checked = quiet; $('mute').onchange = e => { store.set('mute', (quiet = e.target.checked)); mute(quiet); };
 
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) everLocked = true; else if (mode === 'play' && everLocked && panel !== 'pack') pause(); });
@@ -71,6 +86,7 @@ addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e
 addEventListener('contextmenu', e => { if (mode !== 'menu') e.preventDefault(); });
 addEventListener('wheel', e => { if (mode !== 'play') return; const p = sim.player, l = ['fists', ...p.hot.filter(h => WEAPONS[h] && h !== 'fists' && p.weapons.includes(h))], i = Math.max(0, l.indexOf(p.weapon)); if (!panel) arm(l[(i + Math.sign(e.deltaY) + l.length) % l.length]); }, { passive: true });
 addEventListener('keydown', e => {
+  if (mode === 'sheet' && e.code === 'Escape') return closeSheet();
   if (mode === 'pause' && (e.code === 'KeyP') && !e.repeat) return resume();
   if (mode === 'intro' && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); return land(); }
   if (mode === 'watch') { if (e.code === 'Escape') return setMode('end'); if (e.code === 'KeyA' || e.code === 'ArrowLeft') return cycle(-1); if (e.code === 'KeyD' || e.code === 'ArrowRight') return cycle(1); const n = /^Digit(\d)$/.exec(e.code)?.[1]; if (n) meddle(n - 1); return; }
@@ -79,10 +95,11 @@ addEventListener('keydown', e => {
   keys.add(e.code); if (e.repeat) return;
   const p = sim.player, c = e.code; if (c === 'KeyP' || c === 'Escape') { if (panel && c === 'Escape') return closePanel(); return pause(); }
   if (c === 'KeyV') { store.set('first', (view.first = !view.first)); return; } if (!p.alive || count > 0) return;
-  const d = /^Digit(\d)$/.exec(c)?.[1]; if (d) { if (panel === 'gifts') choose(+d - 1); else if (panel === 'pack' && picked && d <= 6) { sim.assign(p, picked, d - 1); drawPanel(); } else slot(d - 1); return; }
+  const d = sim.world.yard === 'hall' ? 0 : /^Digit(\d)$/.exec(c)?.[1]; if (d) { if (panel === 'gifts') choose(+d - 1); else if (panel === 'pack' && picked && d <= 6) { sim.assign(p, picked, d - 1); drawPanel(); } else slot(d - 1); return; }
   const use = { KeyQ: ['bandage', 'No bandages. Craft one from fibre and herbs.'], KeyF: ['food', 'No food. Look for fruit bushes and crates.'], KeyR: ['skin', 'No waterskins. Find a spring.'], }[c];
   if (use) { if (!(p.inv[use[0]] > 0)) toast(use[1]); else sim.use(p, use[0]); }
-  if (c === 'Space') jump = true; if (c === 'KeyC') crouch = !crouch; if (c === 'Tab') openPanel('pack'); if (c === 'KeyL') { p.lantern = !p.lantern; sfx.pick(); } if (c === 'KeyB') openPanel('gifts'); if (c === 'KeyT') pact();
+  if (sim.world.yard === 'hall') { if (c === 'Space') jump = true; return; }
+  if (c === 'KeyX') roll = true; if (c === 'Space') jump = true; if (c === 'KeyC') crouch = !crouch; if (c === 'Tab') openPanel('pack'); if (c === 'KeyL') { p.lantern = !p.lantern; sfx.pick(); } if (c === 'KeyB') openPanel('gifts'); if (c === 'KeyT') pact();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 function arm(w) { const p = sim.player; if (!p.attack) { p.weapon = w; p.draw = 0; p.drawing = false; } }
@@ -96,7 +113,7 @@ function meddle(i) { const d = DISASTERS[i]; if (d && focus && sim.meddle(d.id, 
 $('watchbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) cycle(+b.dataset.c); else if (b.dataset.m) meddle(+b.dataset.m); else setMode('end'); };
 function pact() {
   const t = view.lookedAt(), p = sim.player; if (!t || t.beast || Math.hypot(t.x - p.x, t.z - p.z) > 16) return toast('Look at a rival within 16 metres to offer a pact.');
-  const r = sim.offerPact(p, t); toast({ sworn: `${t.name} swears a pact with you.`, refused: `${t.name} refuses.`, already: `${t.name} is already sworn to you.`, full: 'You can hold only two pacts at once.', none: 'The time for pacts is over.' }[r]); r === 'sworn' ? sfx.sworn() : sfx.bad();
+  const r = sim.offerPact(p, t); toast({ sworn: `${t.name} swears a pact with you.`, refused: `${t.name} refuses.`, already: `${t.name} is already sworn to you.`, full: 'You can hold only two pacts at once.', none: 'The time for pacts is over.' }[r]); if (r === 'sworn') tick('pacts'); r === 'sworn' ? sfx.sworn() : sfx.bad();
 }
 function openPanel(k) { if (panel === k) return closePanel(); const was = panel; panel = k; picked = null; mouse.fire = mouse.block = false; if (k === 'pack') document.exitPointerLock?.(); else if (was === 'pack') lock(); drawPanel(); }
 function closePanel() { const was = panel; panel = null; drawPanel(); if (was === 'pack' && mode === 'play') lock(); }
@@ -105,7 +122,7 @@ function drawPanel() {
   el.className = panel; const ids = [...p.weapons.filter(w => w !== 'fists' && w !== 'darts'), ...Object.keys(p.inv).filter(k => p.inv[k] > 0)], cap = sim.capacity(p); if (picked && !ids.includes(picked)) picked = null;
   const nameOf = id => WEAPONS[id] && id !== 'darts' ? WEAPONS[id].name : `${ITEMS[id]} ×${p.inv[id]}`;
   const html = panel === 'pack'
-    ? `<div><h3>Backpack${cap < 99 ? `, ${sim.spaces(p)} of ${cap} spaces` : ''}</h3>${ids.map(id => `<div class="item ${picked === id ? 'sel' : ''}"><button type="button" data-pick="${id}" aria-pressed="${picked === id}">${nameOf(id)}</button>${STACK[id] && ['food', 'skin', 'bandage', 'tonic', 'snare'].includes(id) ? `<button type="button" data-use="${id}">Use</button>` : '<span></span>'}<button type="button" data-drop="${id}">Drop</button></div>`).join('') || '<p>Nothing yet. Open crates and gather from the forest.</p>'}<p>${picked ? `Press 1–6 to put ${WEAPONS[picked]?.name || ITEMS[picked]} in a hotbar slot.` : 'Select a weapon or supply to move it to the hotbar.'}</p></div><div><h3>Craft</h3>` + RECIPES.map((r, i) => `<button type="button" data-i="${i}" ${sim.has(p, r.need) && !(r.weapon && p.weapons.includes(r.weapon)) ? '' : 'disabled'}><span style="grid-column:1/3">${r.name}</span><small>${r.weapon && p.weapons.includes(r.weapon) ? 'Owned' : Object.entries(r.need).map(([k, n]) => `${ITEMS[k]} ${Math.min(p.inv[k] || 0, n)}/${n}`).join(', ')}</small></button>`).join('') + '</div>'
+    ? `<div><h3>Backpack${cap < 99 ? `, ${sim.spaces(p)} of ${cap} spaces` : ''}</h3>${ids.map(id => `<div class="item ${picked === id ? 'sel' : ''}"><button type="button" data-pick="${id}" aria-pressed="${picked === id}">${pic(id)}${nameOf(id)}</button>${STACK[id] && ['food', 'skin', 'bandage', 'tonic', 'snare'].includes(id) ? `<button type="button" data-use="${id}">Use</button>` : '<span></span>'}<button type="button" data-drop="${id}">Drop</button></div>`).join('') || '<p>Nothing yet. Open crates and gather from the forest.</p>'}<p>${picked ? `Press 1–6 to put ${WEAPONS[picked]?.name || ITEMS[picked]} in a hotbar slot.` : 'Select a weapon or supply to move it to the hotbar.'}</p></div><div><h3>Craft</h3>` + RECIPES.map((r, i) => `<button type="button" data-i="${i}" ${sim.has(p, r.need) && !(r.weapon && p.weapons.includes(r.weapon)) ? '' : 'disabled'}><span style="grid-column:1/3">${r.name}</span><small>${r.weapon && p.weapons.includes(r.weapon) ? 'Owned' : Object.entries(r.need).map(([k, n]) => `${ITEMS[k]} ${Math.min(p.inv[k] || 0, n)}/${n}`).join(', ')}</small></button>`).join('') + '</div>'
     : `<h3>Ask your patrons</h3>` + GIFTS.map((g, i) => `<button type="button" data-i="${i}" ${p.favour >= g.cost ? '' : 'disabled'}><kbd>${i + 1}</kbd><span>${g.name}</span><small>${g.cost} favour</small></button>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
@@ -120,18 +137,20 @@ function choose(i) {
 function line(box, text, ms, max) { const p = document.createElement('p'); p.textContent = text; if ($(box).lastChild?.textContent === text) $(box).lastChild.remove(); $(box).append(p); while ($(box).children.length > max) $(box).firstChild.remove(); setTimeout(() => p.remove(), ms); }
 const toast = t => line('toast', t, 3800, 3), feed = t => line('feed', t, 9000, 6);
 const vol = o => Math.max(0, 1 - Math.hypot(o.x - view.camera.position.x, o.z - view.camera.position.z) / 45);
-const cause = { hunger: 'starved', thirst: 'died of thirst', 'the sea': 'drowned', lightning: 'was struck by lightning', crawler: 'was killed by a tidecrawler', stalker: 'was run down by fenstalkers', bogback: 'was crushed by a bogback', 'blood loss': 'bled out', poison: 'died of poison', 'the cold': 'froze' };
+const cause = { hunger: 'starved', thirst: 'died of thirst', 'the sea': 'drowned', lightning: 'was struck by lightning', 'falling ice': 'was crushed by falling ice', 'a steam vent': 'was caught by a steam vent', 'dry lightning': 'was struck by lightning', burns: 'burned to death', crawler: 'was killed by a tidecrawler', stalker: 'was run down by fenstalkers', bogback: 'was crushed by a bogback', 'blood loss': 'bled out', poison: 'died of poison', 'the cold': 'froze' };
 function handle(e) {
   const me = sim.player, mine = e.a === me;
   switch (e.type) {
-    case 'swing': sfx.swing(vol(e.a)); break; case 'shoot': sfx.shoot(vol(e.a)); break;
-    case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
+    case 'swing': sfx.swing(vol(e.a)); break; case 'shoot': if (mine) tick('shots'); sfx.shoot(vol(e.a)); break;
+    case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (e.by === me) { stop = e.heavy ? 0.09 : 0.045; view.shake = Math.max(view.shake, e.heavy ? 0.5 : 0.15); if (e.heavy) sfx.thunder(0.25); } if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
     case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => WEAPONS[w]?.name || 'Scale vest'), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; toast(l.length ? 'Found: ' + l.join(', ') : 'Empty.'); } break;
     case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); toast(`${ITEMS[k]} +${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
-    case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { sfx.craft(); toast(`Made: ${e.r.name}`); } break;
+    case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { tick('crafts'); sfx.craft(); toast(`Made: ${e.r.name}`); } break;
     case 'death': sfx.bell(); feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
-    case 'beastDown': if (e.by === me) toast(`${e.t.name} killed. You take its meat.`); break;
+    case 'beastDown': if (e.by === me) tick('beasts'), toast(`${e.t.name} killed. You take its meat.`); break;
+    case 'post': if (sim.world.yard === 'hall') { sfx.open(); keys.clear(); if (e.id === 'sail') setTimeout(begin, 0); else if (e.id === 'islet') setTimeout(() => begin(true), 0); else openSheet(e.id); } break;
+    case 'dodge': sfx.swing(vol(e.a) * 0.7); break; case 'dodged': if (e.t === me) { tick('dodges'); toast('Dodged!'); } break; case 'longshot': tick('longshots'); break;
     case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
     case 'stalkers': sfx.howl(); toast('Fenstalkers are loose. They hunt in threes.'); break;
@@ -140,7 +159,7 @@ function handle(e) {
     case 'partner': sfx.horn(); toast('Your sparring partner steps up.'); break; case 'partnerDown': sfx.bell(); toast('You win the bout.'); break; case 'yardDown': sfx.bell(); toast('You were beaten. Nobody dies here, so dust yourself off.'); break;
     case 'tideWarn': sfx.horn(); toast(e.last ? 'The last tide is coming. It will cover everything.' : 'The tide rises in 30 seconds. Get above the red line.'); break;
     case 'tideRise': sfx.horn(); toast('The sea is climbing.'); break;
-    case 'squall': toast('A squall blows in. Lightning marks the ground before it hits.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
+    case 'squall': toast(sim.world.arena.strike.warn); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
     case 'betrayal': sfx.bad(); toast(e.by === me ? `You broke your pact with ${e.victim.name}. Your patrons are displeased.` : `${e.by.name} has betrayed you!`); break;
     case 'pactsOver': toast('Too few remain. Every pact is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your snare caught ${e.t.name}.`); break;
     case 'giftLanded': sfx.open(); toast('Your gift has landed.'); break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
@@ -152,27 +171,29 @@ function finish(e) {
   $('how').textContent = won ? 'Fifteen rivals fell and the sea took the rest. You rule what is left.' : e.by && !e.by.beast ? `${e.by.name} brought you down.` : `You ${(cause[e.kind] || 'died').replace('was', 'were')}.`;
   $('tally').innerHTML = [['Survived', clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Favour', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
   const r = store.get('record', { wins: 0, played: 0, best: 16 }); store.set('record', { wins: r.wins + won, played: r.played + 1, best: Math.min(r.best, p.place) });
-  const xp = P.earned(p, sim.time, won), was = P.level(prof).l; prof.xp += xp; saveProf(); const now = P.level(prof).l; $('gain').textContent = `+${xp} XP${now > was ? `. You reached level ${now} and earned a perk point.` : ''}`;
+  const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 1 ? 1.5 : 1)), was = P.level(prof).l; prof.xp += xp;
+  tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (sim.pace > 1 && p.place <= 3) tick('longThree');
+  const done = P.judge(prof, run); run = {}; saveProf(); const now = P.level(prof).l; $('gain').textContent = `+${xp} XP${now > was ? `. You reached level ${now} and earned a perk point.` : ''}${done.length ? `. Challenge complete: ${done.map(k => `${CHALLENGES[k].name} (+${CHALLENGES[k].xp} XP)`).join(', ')}` : ''}`;
 }
 
 // ---- HUD ----
 const setHTML = (id, h) => { const e = $(id); if (e._h !== h) { e._h = h; e.innerHTML = h; } };
 const EFFECTS = p => [
-  p.bleed > 0 && ['Bleeding', '#ff4f3a'], p.poison > 0 && ['Poisoned', '#b06bd8'], p.warmth < 8 ? ['Freezing', '#9fd8ff'] : p.warmth < 35 && ['Cold', '#6fb4e8'], p.wet > 40 && ['Soaked', '#4f9bd0'],
+  p.bleed > 0 && ['Bleeding', '#ff4f3a'], p.burn > 0 && ['Burning', '#ff8a3a'], p.sheltered && ['Sheltered', '#7fae8a'], p.poison > 0 && ['Poisoned', '#b06bd8'], p.warmth < 8 ? ['Freezing', '#9fd8ff'] : p.warmth < 35 && ['Cold', '#6fb4e8'], p.wet > 40 && ['Soaked', '#4f9bd0'],
   p.resting ? ['Resting', '#5fe6d0'] : p.fatigue > 55 && ['Exhausted', '#b8b8a8'], p.food < 15 && ['Starving', '#d99a3a'], p.water < 15 && ['Parched', '#d9c23a'], p.crouch && sim.world.cover(p.x, p.z) > 0.55 && ['Hidden', '#6fae5a'], p.healLeft > 0 && ['Mending', '#7fe08a'],
 ].filter(Boolean);
 function hud() {
-  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard ? (tr ? `${tr.hits} of ${TRIAL.need}` : 'Training islet') : `${left} left`);
-  const wait = t ? t[0] - sim.time : 0; $('tide').textContent = yard ? (tr ? `${Math.ceil(tr.until - sim.time)} seconds` : prof.trial ? 'Trial passed' : 'Pass the trial for a perk point') : (!t ? 'The island is gone' : wait > 0 ? `Tide in ${clock(Math.ceil(wait))}` : 'Tide rising') + `, ${Math.round(sim.air(focus || p))} °C`; $('tide').className = !yard && t && wait < 30 ? 'soon' : '';
+  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'The Upturned Hull' : yard ? (tr ? `${tr.hits} of ${TRIAL.need}` : 'Training islet') : `${left} left`);
+  const wait = t ? t[0] - sim.time : 0; $('tide').textContent = yard === 'hall' ? `Next: ${ARENAS[arena].name}, ${PACES[pace].name.toLowerCase()}, ${DIFFICULTY[level].name.toLowerCase()}` : yard ? (tr ? `${Math.ceil(tr.until - sim.time)} seconds` : prof.trial ? 'Trial passed' : 'Pass the trial for a perk point') : (!t ? 'The island is gone' : wait > 0 ? `Tide in ${clock(Math.ceil(wait))}` : 'Tide rising') + `, ${Math.round(sim.air(focus || p))} °C`; $('tide').className = !yard && t && wait < 30 ? 'soon' : '';
   if (mode === 'watch') { setHTML('watchbar', focus ? `<h3>${focus.name}, ${Math.ceil(focus.hp)} health</h3><div><button type="button" data-c="-1">Previous</button>${DISASTERS.map((d, i) => `<button type="button" data-m="${i}" ${p.favour < d.cost ? 'disabled' : ''}>${d.name} (${d.cost})</button>`).join('')}<button type="button" data-c="1">Next</button></div><p>${Math.floor(p.favour)} favour to spend, and you earn more by watching. <button type="button">Back to results</button></p>` : ''); drawMap(); return; }
   setHTML('needs', [['hp', p.hp, '#ff5a45'], ['', p.stam, '#dfe6dc'], ['', p.food, '#e09a3e'], ['', p.water, '#4aa8e0']].map(([k, v, c], i) => `<div class="${k}${v < 25 && i !== 1 ? ' low' : ''}"><i style="--c:${c};transform:scaleX(${(v / 100).toFixed(2)})"></i>${i === 1 && p.fatigue > 40 ? `<u style="width:${(100 - sim.maxStam(p)).toFixed(0)}%"></u>` : ''}</div>`).join(''));
   setHTML('fx', EFFECTS(p).map(([n, c]) => `<span style="--c:${c}">${n}</span>`).join('') + (p.armour > 0 ? `<span style="--c:#9fb0b0">Vest ${Math.ceil(p.armour)}</span>` : ''));
-  setHTML('belt', p.hot.map((h, i) => { const w = h && WEAPONS[h], n = !h ? '' : w ? (w.ammo ? p.inv[w.ammo] || 0 : '') : p.inv[h] || 0, has = w ? p.weapons.includes(h) : n > 0; return `<span class="${h && h === p.weapon ? 'on' : has ? '' : 'none'}"><em>${i + 1}</em>${n === '' ? '' : `<b>${n}</b>`}${h ? (w ? w.name : ITEMS[h]) : ''}</span>`; }).join(''));
+  setHTML('belt', p.hot.map((h, i) => { const w = h && WEAPONS[h], n = !h ? '' : w ? (w.ammo ? p.inv[w.ammo] || 0 : '') : p.inv[h] || 0, has = w ? p.weapons.includes(h) : n > 0; return `<span class="${h && h === p.weapon ? 'on' : has ? '' : 'none'}"><em>${i + 1}</em>${n === '' ? '' : `<b>${n}</b>`}${h ? pic(h) : ''}</span>`; }).join(''));
   setHTML('keys2', `<kbd>Tab</kbd> Backpack<br><kbd>L</kbd> Lantern ${p.lantern ? 'on' : 'off'}`);
   setHTML('favour', `<b>${Math.round(p.favour)}</b> favour`);
   const i = sim.interactable(p); setHTML('prompt', i && p.alive && !count && panel !== 'pack' ? `<kbd>E</kbd> ${i.act}` : '');
   const f = p.alive ? view.lookedAt() : null, ally = f && !f.beast && sim.allied(p, f), near = f && Math.hypot(f.x - p.x, f.z - p.z) < 16;
-  setHTML('target', !f ? '' : f.beast ? f.name : f.spar ? 'Sparring partner' : `<b>${f.name}</b>, ${TRAITS[f.trait].name.toLowerCase()}, ${f.hp > 75 ? 'healthy' : f.hp > 40 ? 'wounded' : 'badly hurt'}${ally ? ', sworn to you' : near && !sim.pactsOver ? '<br><kbd>T</kbd> Offer a pact' : ''}`);
+  setHTML('target', !f ? '' : f.beast ? f.name : f.spar ? 'Sparring partner' : yard === 'hall' ? TRAITS[f.trait].name : `<b>${f.name}</b>, ${TRAITS[f.trait].name.toLowerCase()}, ${f.hp > 75 ? 'healthy' : f.hp > 40 ? 'wounded' : 'badly hurt'}${ally ? ', sworn to you' : near && !sim.pactsOver && !yard ? '<br><kbd>T</kbd> Offer a pact' : ''}`);
   const x = $('cross'); x.className = (p.drawing ? 'draw ' : '') + (f && !ally ? 'foe' : ''); x.style.setProperty('--d', `${34 - p.draw * 24}px`);
   if (panel) drawPanel(); if (yard) $('map').style.visibility = 'hidden'; else drawMap();
 }
@@ -181,8 +202,9 @@ function drawMap() {
   $('map').style.visibility = '';
   const w = sim.world, R = 200, S = 150, t = sim.nextTide(), warn = t && sim.time > t[0] - 30 ? t[2] : -9;
   if (Math.abs(sim.sea - mapSea) > 0.25 || warn !== drawMap.w) {
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), Z = PAINT[w.arenaId], land = [Z.sand, Z.grass, Z.heath].map(rgb);
     mapSea = sim.sea; drawMap.w = warn; const im = baseC.createImageData(75, 75);
-    for (let j = 0; j < 75; j++) for (let i = 0; i < 75; i++) { const h = w.height((i / 75) * 2 * R - R, (j / 75) * 2 * R - R), k = (j * 75 + i) * 4, b = 1 - (Math.floor(h / 5) % 2) * 0.09; const c = h < sim.sea ? [16, 44, 52] : h < warn ? [190, 74, 54] : h < 3 ? [150, 148, 128] : h < 16 ? [74, 100, 62] : h < 34 ? [60, 78, 66] : [190, 198, 188]; im.data.set([c[0] * b, c[1] * b, c[2] * b, 255], k); }
+    for (let j = 0; j < 75; j++) for (let i = 0; i < 75; i++) { const h = w.height((i / 75) * 2 * R - R, (j / 75) * 2 * R - R), k = (j * 75 + i) * 4, b = 1 - (Math.floor(h / 5) % 2) * 0.09; const c = h < sim.sea ? [16, 44, 52] : h < warn ? [190, 74, 54] : h < 3 ? land[0] : h < 16 ? land[1] : h < 34 ? land[2] : [190, 198, 188]; im.data.set([c[0] * b, c[1] * b, c[2] * b, 255], k); }
     baseC.putImageData(im, 0, 0);
   }
   const X = v => ((v + R) / (2 * R)) * S, dot = (o, c, r) => { mapC.fillStyle = c; mapC.beginPath(); mapC.arc(X(o.x), X(o.z), r, 0, 7); mapC.fill(); }, p = focus || sim.player;
@@ -193,15 +215,16 @@ function drawMap() {
 // ---- loop ----
 const STEP = 1 / 60;
 function input() {
-  const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, crouch, fire: mouse.fire && panel !== 'pack', block: mouse.block, yaw: view.yaw, aim: null };
+  const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, dodge: roll, crouch, fire: mouse.fire && panel !== 'pack' && sim.world.yard !== 'hall', block: mouse.block, yaw: view.yaw, aim: null };
   if (i.run && (i.x || i.z)) crouch = i.crouch = false; if (sim.player.drawing) i.aim = view.aim(); return i;
 }
 function advance(dt) {
   const p = sim.player;
-  if (mode === 'pause' || mode === 'menu') return;
+  if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
+  if (stop > 0) { stop -= dt; return; }
   if (mode === 'intro') { introT += dt; view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Sixteen boats. Seven tides. One throne.' : introT < 7.2 ? `You are the ${CALLINGS[calling].name.toLowerCase()}.` : 'Climb, or drown.'; if (introT >= INTRO) land(); return; }
   if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) sfx.craft(); if (count > 1) return; }
-  acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); sim.step(STEP, input()); jump = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
+  acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
   if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.1) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
   ambience(1 - sim.living().length / 16, sim.squall > 0);
   if (endT > 0 && (endT -= dt) <= 0) { document.exitPointerLock?.(); if (mode === 'play') { setMode('end'); $('again').focus(); } }
@@ -213,8 +236,8 @@ function frame(now) {
   // Without pointer lock (some embedded pages refuse it), the screen edges keep turning the view.
   if (mode === 'play' && !everLocked) { const e = mouse.x < 0.08 ? 1 : mouse.x > 0.92 ? -1 : 0; if (mouse.x) view.yaw += e * dt * 2.2 * sens; }
   advance(dt); const h = $('hurt'); if (+h.style.opacity > 0) h.style.opacity = Math.max(sim.player.alive && sim.player.hp < 25 ? 0.3 : 0, h.style.opacity - dt * 1.2); else if (sim.player.hp < 25 && sim.player.alive) h.style.opacity = 0.3;
-  if (mode !== 'pause') view.frameUpdate(dt, mode === 'end' && sim.player.alive ? 'watch' : mode === 'end' ? 'watch' : mode === 'play' && !sim.player.alive ? 'watch' : mode, focus);
-  if (mode !== 'menu' && mode !== 'intro' && (hudT -= dt) <= 0) { hudT = 0.06; hud(); }
+  if (mode !== 'pause' || !view.t) view.frameUpdate(dt, mode === 'end' && sim.player.alive ? 'watch' : mode === 'end' ? 'watch' : mode === 'sheet' ? (sheetFrom === 'menu' ? 'menu' : 'play') : mode === 'play' && !sim.player.alive ? 'watch' : mode, focus);
+  if (!['menu', 'intro', 'sheet'].includes(mode) && (hudT -= dt) <= 0) { hudT = 0.06; hud(); }
 }
 newSim(); setMode('menu'); record(); drawRank(); requestAnimationFrame(frame);
 // Test hook: lets the automated check drive a match.
