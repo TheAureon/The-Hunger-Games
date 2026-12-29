@@ -28,6 +28,8 @@ After you die, watch the survivors and spend favour to help or hinder them. Matc
 
 Between matches you walk around the Upturned Hull: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the skiffs lead to a match or the training islet.
 
+Each match opens in the hold of the Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
+
 Every claimant fights for a home harbour, whose prize is a sea wall. All twenty-four land on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.

@@ -259,6 +259,7 @@ export class View {
   }
 
   frameUpdate(dt, mode, focus) {
+    if (mode === 'ride' && this.ride) { this.ride.update(dt, this); this.t += dt; this.gl.render(this.ride.scene, this.camera); this.adapt(dt); return; }
     const s = this.sim, t = (this.t += dt), cam = this.camera, p = focus || s.player; this.frame = (this.frame || 0) + 1;
     // Sky and light
     let nf = 0; const mt = mode === 'menu' ? 505 : this.hall ? 535 : s.world.yard ? 200 : s.sun(); let k = 0; while (k < SKY.length - 2 && mt > SKY[k + 1][0]) k++;

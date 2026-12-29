@@ -104,3 +104,6 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 .end #banner,.menu #banner{display:none}
 @media(max-width:800px){#dock small{display:none}#dock button{padding:8px;font-size:13px}}
 #dock{width:max-content;max-width:96vw}#dock button{white-space:nowrap;flex:none;width:auto;margin:0}
+.ride #hud{display:none}#ride{position:fixed;inset:0;z-index:4;pointer-events:none;text-align:center;text-shadow:0 1px 5px #000,0 0 2px #000}#ride[hidden]{display:none}#ride p,#facing{position:absolute;left:0;right:0;margin:0 auto;padding:0 16px}
+#aboard{top:26px;font:800 clamp(20px,2.6vw,30px)/1.2 "Saira Condensed",sans-serif}#facing{top:58%;font-size:15px;line-height:1.45}#facing b{display:block;font:800 25px/1.1 "Saira Condensed",sans-serif}#facing em{font-style:normal;color:var(--foam);font-weight:700}#spoken{bottom:74px;max-width:640px;font-size:19px;line-height:1.4;font-weight:500}#spoken b{color:#ffcf87;margin-right:6px}#ridekeys{bottom:24px;font-size:14px}#ridekeys span{margin:0 9px;white-space:nowrap}
+#glare{position:absolute;inset:0;background:#dcebee;opacity:0}

@@ -258,13 +258,20 @@ export class Sim {
     const rest = this.living().filter(a => a.pact === victim.pact);
     if (rest.length < 2) for (const a of rest) a.pact = null;
   }
+  // A look exchanged on the crossing. A nod warms most rivals to a pact; a stare makes an enemy, or scares off the wary.
+  greet(t, kind) {
+    const p = this.player;
+    if (kind === 'nod') { if (t.trait === 'proud') return 'scorned'; t.warm = 0.3; return 'warm'; }
+    this.addFavour(p, 6); if (t.trait === 'wary') { t.shy = true; return 'shy'; }
+    t.foes.set(p.id, this.time + 45); return 'grudge';
+  }
   offerPact(a, t) {
     if (!t || t.beast || this.pactsOver) return 'none';
     if (this.allied(a, t)) return 'already';
     if ((t.noPactUntil || 0) > this.time) return 'refused';
     t.noPactUntil = this.time + 25;
     const mates = this.living().filter(o => a.pact && o.pact === a.pact).length;
-    let chance = TRAITS[t.trait].truce + Math.min(0.2, a.favour / 300) - (t.foes.has(a.id) ? 0.6 : 0) + (t.hp < 45 ? 0.15 : 0);
+    let chance = TRAITS[t.trait].truce + Math.min(0.2, a.favour / 300) - (t.foes.has(a.id) ? 0.6 : 0) + (a.isPlayer && t.warm ? t.warm : 0) + (t.hp < 45 ? 0.15 : 0);
     if (mates >= 3) return 'full';
     if (t.pact) chance = 0;
     if (this.r() > chance) return 'refused';

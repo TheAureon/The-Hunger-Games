@@ -98,6 +98,11 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const pace = q => { Object.assign(p, { x: q.x, z: q.z, y: q.y, stam: 100 }); s.sea = 0; s.move(p, 0.001, 0, false, 1 / 60); s.move(p, 0.5, 0, false, 1 / 60); return p.speed; }; assert(pace(bog) < pace(firm));
   const a = new Sim({ seed: 3, arena: 'splits' }).world, b = new Sim({ seed: 3 }).world; let deep = 0; for (let i = 0; i < a.h.length; i++) if (b.h[i] - a.h[i] > 4) deep++; assert(deep > 400, 'ravines ' + deep);
 }
+{ // Looks exchanged on the crossing carry into the match
+  const s = new Sim({ seed: 8 }), of = t => s.actors.find(a => a.trait === t);
+  assert.equal(s.greet(of('steadfast'), 'nod'), 'warm'); assert(of('steadfast').warm > 0); assert.equal(s.greet(of('proud'), 'nod'), 'scorned');
+  const f = s.player.favour; assert.equal(s.greet(of('proud'), 'stare'), 'grudge'); assert(of('proud').foes.has(s.player.id)); assert.equal(s.greet(of('wary'), 'stare'), 'shy'); assert(!of('wary').foes.has(s.player.id)); assert(s.player.favour > f);
+}
 { // Shelter keeps the storm off
   const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);
 }

@@ -6,6 +6,7 @@ import { HOMES } from './data.js';
 import { Cast } from './cast.js';
 import { Hall } from './hall.js';
 import { icons } from './models.js';
+import { Ride, RIDE, GATE, skill } from './ride.js';
 import { Yard, TRIAL } from './yard.js';
 import * as P from './profile.js';
 import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
@@ -63,13 +64,24 @@ const SHEETS = { chart: () => { drawArenas(); $('perk').textContent = CALLINGS[c
 function openSheet(id) { SHEETS[id](); sheetFrom = mode; setMode('sheet'); sheet = id; $(id).hidden = false; document.exitPointerLock?.(); $(id).querySelector('.done').focus({ preventScroll: true }); $(id).scrollTop = 0; }
 function closeSheet() { if (!sheet) return; $(sheet).hidden = true; sheet = null; if (sheetFrom === 'play') resume(); else setMode(sheetFrom); }
 document.querySelectorAll('.done').forEach(b => (b.onclick = closeSheet));
-function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : ['menu', 'watch', 'intro', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('bars').hidden = m !== 'intro'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = tap = false; } }
+function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : ['menu', 'watch', 'intro', 'ride', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('bars').hidden = m !== 'intro'; $('ride').hidden = m !== 'ride'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = tap = false; } }
 function begin(yard = false) {
   startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 11; $('roll').className = ''; $('say').textContent = ''; cast = yard ? null : new Cast(sim, (who, t) => { $('say').innerHTML = `<b>${who}</b> ${t}`; sayT = 7; }); focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
   view.yaw = sim.player.yaw; view.pitch = -0.08; view.cd = undefined; lock();
-  if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E, or use the keys below.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
+  if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E, or use the keys below.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { view.ride = new Ride(sim, look()); view.yaw = -Math.PI / 2; view.pitch = -0.05; setMode('ride'); rideHud(); }
 }
-function land() { view.stageIntro(1); const b = sim.world.barge, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is in the wreck. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
+function arrive() { view.ride = null; introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
+// What you can see and do on the crossing.
+function rideHud() {
+  const r = view.ride, o = r.target, t = r.t, seen = o && r.done.has(o);
+  $('aboard').textContent = t < 5 ? 'Below decks on the Long Patience' : t < 11 ? 'These are the people you will have to outlive.' : t < 24.6 ? '' : t < GATE ? 'The bell. Get ready.' : 'The gate is down!';
+  setHTML('facing', !o || t > GATE ? '' : `<b>${o.a.name}</b>${o.a.home}<br>${TRAITS[o.a.trait].name}. ${skill(o.a)}.${seen ? `<br><em>${o.mark === 'nod' ? (o.a.trait === 'proud' ? 'Not interested' : 'More likely to swear a pact') : o.a.trait === 'wary' ? 'Will keep away from you' : 'Will come looking for you'}</em>` : ''}`);
+  setHTML('spoken', r.say ? `<b>${r.say.name}</b>${r.text}` : '');
+  setHTML('ridekeys', t > GATE ? '' : `${r.left ? `<span><kbd>T</kbd> Nod</span><span><kbd>Click</kbd> Stare down</span><span>${r.left} ${r.left === 1 ? 'look' : 'looks'} left</span>` : ''}<span><kbd>Space</kbd> Skip</span>`);
+  $('glare').style.opacity = Math.max(0, Math.min(1, (t - GATE - 2.6) / 2.2));
+}
+function gesture(kind) { const r = view.ride?.gesture(kind); if (r) (r === 'warm' ? sfx.sworn : r === 'grudge' ? () => sfx.drum(3) : sfx.pick)(); }
+function land() { view.ride = null; view.stageIntro(1); const b = sim.world.barge, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is in the wreck. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
 function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* falls back to unlocked mouse look */ } }
 const pause = () => { if (mode === 'play') { setMode('pause'); document.exitPointerLock?.(); $('resume').focus(); } };
 const resume = () => { setMode('play'); lock(); setTimeout(() => { if (mode === 'play' && everLocked && !document.pointerLockElement) toast('Click the island to look around again.'); }, 500); };
@@ -82,17 +94,18 @@ document.addEventListener('pointerlockchange', () => { if (document.pointerLockE
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => keys.clear());
 addEventListener('mousemove', e => {
-  mouse.x = e.clientX / innerWidth; if (mode !== 'play' || panel === 'pack' || (everLocked && !document.pointerLockElement)) return;
+  mouse.x = e.clientX / innerWidth; if ((mode !== 'play' && mode !== 'ride') || panel === 'pack' || (everLocked && !document.pointerLockElement)) return;
   const k = 0.0023 * sens * (sim.player.drawing ? 0.6 : 1); view.yaw -= Math.max(-250, Math.min(250, e.movementX)) * k; view.pitch = Math.max(-1.35, Math.min(1.3, view.pitch - Math.max(-250, Math.min(250, e.movementY)) * k));
 });
-$('view').addEventListener('mousedown', e => { if (mode !== 'play') return; if (panel === 'pack') return closePanel(); if (!document.pointerLockElement && everLocked) { lock(); return; } if (e.button === 0) mouse.fire = tap = true; if (e.button === 2) mouse.block = true; });
+$('view').addEventListener('mousedown', e => { if (mode === 'ride') { if (!document.pointerLockElement && everLocked) lock(); else if (e.button === 0) gesture('stare'); return; } if (mode !== 'play') return; if (panel === 'pack') return closePanel(); if (!document.pointerLockElement && everLocked) { lock(); return; } if (e.button === 0) mouse.fire = tap = true; if (e.button === 2) mouse.block = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e.button === 2) mouse.block = false; });
 addEventListener('contextmenu', e => { if (mode !== 'menu') e.preventDefault(); });
 addEventListener('wheel', e => { if (mode !== 'play') return; const p = sim.player, l = ['fists', ...p.hot.filter(h => WEAPONS[h] && h !== 'fists' && p.weapons.includes(h))], i = Math.max(0, l.indexOf(p.weapon)); if (!panel) arm(l[(i + Math.sign(e.deltaY) + l.length) % l.length]); }, { passive: true });
 addEventListener('keydown', e => {
   if (mode === 'sheet' && e.code === 'Escape') return closeSheet();
   if (mode === 'pause' && (e.code === 'KeyP') && !e.repeat) return resume();
-  if (mode === 'intro' && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); return land(); }
+  if ((mode === 'intro' || mode === 'ride') && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); return land(); }
+  if (mode === 'ride') { if (e.code === 'KeyT' && !e.repeat) gesture('nod'); return; }
   if (mode === 'watch') { if (e.code === 'Escape') return setMode('end'); if (e.code === 'KeyA' || e.code === 'ArrowLeft') return cycle(-1); if (e.code === 'KeyD' || e.code === 'ArrowRight') return cycle(1); const n = /^Digit(\d)$/.exec(e.code)?.[1]; if (n) meddle(n - 1); return; }
   if (mode !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -256,6 +269,7 @@ function advance(dt) {
   const p = sim.player;
   if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
   if (stop > 0) { stop -= dt; return; }
+  if (mode === 'ride') { for (const e of view.ride.events.splice(0)) ({ thunder: () => sfx.thunder(0.7), bell: sfx.bell, gate: sfx.gate, creak: sfx.creak })[e](); rideHud(); if (view.ride.t >= RIDE) arrive(); return; }
   if (mode === 'intro') { introT += dt; view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Twenty-four harbours. One sea wall.' : introT < 7.2 ? `You are the claimant from ${home}.` : 'If you fall, the sea takes them next.'; if (introT >= INTRO) land(); return; }
   if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); if (Math.ceil(count) === 1) cast?.say('go'); } if (cast) onAir(dt); if (count > 1) return; }
   if (cast && !(count > 0)) onAir(dt);
@@ -269,11 +283,11 @@ let hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   // Without pointer lock (some embedded pages refuse it), the screen edges keep turning the view.
-  if (mode === 'play' && !everLocked) { const e = mouse.x < 0.08 ? 1 : mouse.x > 0.92 ? -1 : 0; if (mouse.x) view.yaw += e * dt * 2.2 * sens; }
+  if ((mode === 'play' || mode === 'ride') && !everLocked) { const e = mouse.x < 0.08 ? 1 : mouse.x > 0.92 ? -1 : 0; if (mouse.x) view.yaw += e * dt * 2.2 * sens; }
   advance(dt); const h = $('hurt'); if (+h.style.opacity > 0) h.style.opacity = Math.max(sim.player.alive && sim.player.hp < 25 ? 0.3 : 0, h.style.opacity - dt * 1.2); else if (sim.player.hp < 25 && sim.player.alive) h.style.opacity = 0.3;
   if (mode !== 'pause' || !view.t) view.frameUpdate(dt, mode === 'end' && sim.player.alive ? 'watch' : mode === 'end' ? 'watch' : mode === 'sheet' ? (sheetFrom === 'menu' ? 'menu' : 'play') : mode === 'play' && !sim.player.alive ? 'watch' : mode, focus);
-  if (!['menu', 'intro', 'sheet'].includes(mode) && (hudT -= dt) <= 0) { hudT = 0.06; hud(); }
+  if (!['menu', 'intro', 'ride', 'sheet'].includes(mode) && (hudT -= dt) <= 0) { hudT = 0.06; hud(); }
 }
 newSim(); setMode('menu'); record(); drawRank(); requestAnimationFrame(frame);
 // Test hook: lets the automated check drive a match.
-window.conquest = { get sim() { return sim; }, get mode() { return mode; }, view, advance, land };
+window.conquest = { get sim() { return sim; }, get mode() { return mode; }, get ride() { return view.ride; }, view, advance, land };

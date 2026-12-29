@@ -48,7 +48,7 @@ export function think(sim, a) {
   let foe = null, score = -1e9;
   for (const t of sim.actors) {
     if (t === a || !t.alive || sim.allied(a, t) || !canSee(sim, a, t)) continue;
-    const s = -dist(a, t) - t.hp * 0.12 + (a.foes.has(t.id) ? 22 : 0);
+    const s = -dist(a, t) - t.hp * 0.12 + (a.foes.has(t.id) ? 22 : 0) - (t.isPlayer ? (a.shy ? 24 : a.warm ? 10 : 0) : 0);
     if (s > score) { score = s; foe = t; }
   }
   // Defend and follow sworn friends.
