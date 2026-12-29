@@ -39,6 +39,7 @@ npm test        # plays whole matches without graphics
 
 - `src/data.js`: weapons, recipes, gifts, rivals, difficulty and tide times. Most balance changes go here.
 - `src/sim.js`, `src/ai.js`, `src/world.js`: rules, rivals and the island. No graphics code.
+- `test/duel.mjs`: scripted duels that compare fighting styles; run `node test/duel.mjs` after changing combat.
 - `src/hall.js`: the hall between matches.
 - `src/yard.js`, `src/profile.js`: the training islet, and levels and perks.
 - `src/render.js`, `src/models.js`, `src/audio.js`: drawing and sound.

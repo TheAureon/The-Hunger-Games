@@ -20,6 +20,8 @@ function tone(freq, dur, vol, type = 'sine', to = freq, delay = 0) {
 export const sfx = {
   step: v => noise(0.07, 300, 0.09 * v, 'lowpass', 120), swing: v => noise(0.2, 700, 0.3 * v, 'bandpass', 2200, 2),
   hit: v => { noise(0.13, 900, 0.6 * v, 'lowpass', 140); tone(130, 0.12, 0.5 * v, 'triangle', 60); }, block: v => { tone(620, 0.16, 0.25 * v, 'square', 480); noise(0.08, 2500, 0.3 * v); },
+  parry: v => { tone(1760, 0.5, 0.22 * v, 'triangle', 1700); tone(2640, 0.35, 0.12 * v, 'sine', 2600); noise(0.06, 5000, 0.4 * v, 'highpass'); },
+  crit: () => { tone(90, 0.28, 0.6, 'triangle', 42); noise(0.2, 1600, 0.6, 'lowpass', 120); },
   hurt: () => tone(190, 0.2, 0.3, 'sawtooth', 90), shoot: v => { tone(240, 0.12, 0.3 * v, 'triangle', 90); noise(0.22, 2600, 0.2 * v, 'highpass', 5000); },
   bell: () => [174, 349, 437, 698].forEach((f, i) => tone(f, 3.4 - i * 0.6, 0.24 / (i + 1))), horn: () => { tone(98, 2.6, 0.3, 'sawtooth', 104); tone(147, 2.6, 0.16, 'sawtooth', 156, 0.3); },
   thunder: v => { noise(0.12, 4000, 0.8 * v, 'highpass', 1500); noise(1.8, 260, 0.9 * v, 'lowpass', 40); }, open: () => { noise(0.18, 500, 0.3, 'bandpass', 250); tone(523, 0.12, 0.12, 'triangle', 523, 0.08); tone(784, 0.2, 0.12, 'triangle', 784, 0.16); },

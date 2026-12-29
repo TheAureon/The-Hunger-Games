@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Sim, yawTo } from '../src/sim.js';
 import { CALLINGS, PERKS, PACK } from '../src/data.js';
 import { Yard, TRIAL } from '../src/yard.js';
+import { duel } from './duel.mjs';
 import { Hall } from '../src/hall.js';
 import * as P from '../src/profile.js';
 
@@ -64,6 +65,13 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
     assert(100 - t.hp > least, `held ${hold}: ${100 - t.hp}`); for (const k in p) if (typeof p[k] === 'number') assert(!Number.isNaN(p[k]), k);
     const x = p.x; s.step(1 / 60, { ...idle, x: 1, dodge: true }); assert(p.dodge > 0); for (let i = 0; i < 20; i++) s.step(1 / 60, idle); assert(Math.abs(p.x - x) > 1.5);
   }
+}
+{ // Counters: timed block, heavy against block, late clicks, and rivals who stand and fight
+  const mk = () => { const s = new Sim({ seed: 9 }), [p, t] = s.actors; Object.assign(t, { x: p.x, z: p.z - 1.5, y: p.y, calling: 'diver', pact: null }); Object.assign(p, { yaw: 0, pact: null, calling: 'diver' }); t.yaw = Math.PI; s.r = () => 0.5; return [s, p, t]; };
+  let [s, p, t] = mk(); p.blocking = true; s.upkeep(p, 1 / 60); s.damage(p, 30, t, 'hatchet'); assert.equal(p.hp, 100); assert(t.recoil > 1 && p.riposte > s.time);
+  [s, p, t] = mk(); p.blocking = true; for (let i = 0; i < 30; i++) s.upkeep(p, 1 / 60); s.damage(p, 30, t, 'hatchet'); assert(p.hp < 100 && p.hp > 90 && p.blocking); t.heavy = true; s.damage(p, 30, t, 'hatchet'); assert(!p.blocking && p.recoil > 0);
+  [s, p, t] = mk(); t.x += 50; s.addWeapon(p, 'cutlass'); p.weapon = 'cutlass'; s.step(1 / 60, { ...idle, pressed: true }); assert(p.attack); const first = p.attack; for (let i = 0; i < 28; i++) s.step(1 / 60, idle); s.step(1 / 60, { ...idle, pressed: true }); assert.equal(p.attack, first); for (let i = 0; i < 12; i++) s.step(1 / 60, idle); assert(p.attack && p.attack !== first);
+  const won = k => { let hp = 0; for (let i = 0; i < 12; i++) hp += duel(k, 'cutlass', 'hatchet', 'rough', i).hp; return hp / 12; }; const m = won('mash'), b = won('block'), d = won('dodge'); assert(b > m + 5 && d > m + 5, `mash ${m} block ${b} dodge ${d}`);
 }
 { // Shelter keeps the storm off
   const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);

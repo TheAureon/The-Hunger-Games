@@ -10,7 +10,7 @@ import { start as startAudio, mute, sfx, ambience } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('conquest.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('conquest.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch to hide; stay still to rest'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow'], ['X', 'Dodge'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer a pact'], ['Tab', 'Backpack and crafting'], ['B', 'Ask patrons for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch to hide; stay still to rest'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer a pact'], ['Tab', 'Backpack and crafting'], ['B', 'Ask patrons for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
 document.querySelectorAll('.keys').forEach(d => (d.innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')));
 
 let view;
@@ -24,7 +24,7 @@ const INTRO = 11, saveProf = () => store.set('profile', prof);
 let run = {}, sheet = null, sheetFrom = 'menu', stop = 0; // run: totals from this match that count towards challenges
 const tick = (k, n = 1) => (run[k] = (run[k] || 0) + n);
 let sim, mode = 'menu', count = 0, acc = 0, last = 0, panel = null, focus = null, endT = 0, everLocked = false, stepD = 0, mapSea = -99;
-const keys = new Set(), mouse = { fire: false, block: false, x: 0 }; let crouch = false, jump = false, roll = false;
+const keys = new Set(), mouse = { fire: false, block: false, x: 0 }; let crouch = false, jump = false, roll = false, tap = false;
 view.first = store.get('first', false);
 
 function picks(id, data, get, set) {
@@ -59,7 +59,7 @@ const SHEETS = { chart: () => { drawArenas(); $('perk').textContent = CALLINGS[c
 function openSheet(id) { SHEETS[id](); sheetFrom = mode; setMode('sheet'); sheet = id; $(id).hidden = false; document.exitPointerLock?.(); $(id).querySelector('.done').focus({ preventScroll: true }); $(id).scrollTop = 0; }
 function closeSheet() { if (!sheet) return; $(sheet).hidden = true; sheet = null; if (sheetFrom === 'play') resume(); else setMode(sheetFrom); }
 document.querySelectorAll('.done').forEach(b => (b.onclick = closeSheet));
-function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : ['menu', 'watch', 'intro', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('bars').hidden = m !== 'intro'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = false; } }
+function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : ['menu', 'watch', 'intro', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('bars').hidden = m !== 'intro'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = tap = false; } }
 function begin(yard = false) {
   startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 4; focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
   view.yaw = sim.player.yaw; view.pitch = -0.08; view.cd = undefined; lock();
@@ -81,7 +81,7 @@ addEventListener('mousemove', e => {
   mouse.x = e.clientX / innerWidth; if (mode !== 'play' || panel === 'pack' || (everLocked && !document.pointerLockElement)) return;
   const k = 0.0023 * sens * (sim.player.drawing ? 0.6 : 1); view.yaw -= Math.max(-250, Math.min(250, e.movementX)) * k; view.pitch = Math.max(-1.35, Math.min(1.3, view.pitch - Math.max(-250, Math.min(250, e.movementY)) * k));
 });
-$('view').addEventListener('mousedown', e => { if (mode !== 'play') return; if (panel === 'pack') return closePanel(); if (!document.pointerLockElement && everLocked) { lock(); return; } if (e.button === 0) mouse.fire = true; if (e.button === 2) mouse.block = true; });
+$('view').addEventListener('mousedown', e => { if (mode !== 'play') return; if (panel === 'pack') return closePanel(); if (!document.pointerLockElement && everLocked) { lock(); return; } if (e.button === 0) mouse.fire = tap = true; if (e.button === 2) mouse.block = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e.button === 2) mouse.block = false; });
 addEventListener('contextmenu', e => { if (mode !== 'menu') e.preventDefault(); });
 addEventListener('wheel', e => { if (mode !== 'play') return; const p = sim.player, l = ['fists', ...p.hot.filter(h => WEAPONS[h] && h !== 'fists' && p.weapons.includes(h))], i = Math.max(0, l.indexOf(p.weapon)); if (!panel) arm(l[(i + Math.sign(e.deltaY) + l.length) % l.length]); }, { passive: true });
@@ -142,7 +142,7 @@ function handle(e) {
   const me = sim.player, mine = e.a === me;
   switch (e.type) {
     case 'swing': sfx.swing(vol(e.a)); break; case 'shoot': if (mine) tick('shots'); sfx.shoot(vol(e.a)); break;
-    case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (e.by === me) { stop = e.heavy ? 0.09 : 0.045; view.shake = Math.max(view.shake, e.heavy ? 0.5 : 0.15); if (e.heavy) sfx.thunder(0.25); } if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
+    case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (e.by === me) { mark(e.blocked ? 'blk' : e.t.hp <= 0 ? 'down' : 'hit'); stop = e.heavy ? 0.09 : e.blocked ? 0.03 : 0.045; view.shake = Math.max(view.shake, e.heavy ? 0.5 : 0.15); if (e.heavy) sfx.thunder(0.25); } if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
     case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => WEAPONS[w]?.name || 'Scale vest'), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; toast(l.length ? 'Found: ' + l.join(', ') : 'Empty.'); } break;
     case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); toast(`${ITEMS[k]} +${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
@@ -150,7 +150,10 @@ function handle(e) {
     case 'death': sfx.bell(); feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
     case 'beastDown': if (e.by === me) tick('beasts'), toast(`${e.t.name} killed. You take its meat.`); break;
     case 'post': if (sim.world.yard === 'hall') { sfx.open(); keys.clear(); if (e.id === 'sail') setTimeout(begin, 0); else if (e.id === 'islet') setTimeout(() => begin(true), 0); else openSheet(e.id); } break;
-    case 'dodge': sfx.swing(vol(e.a) * 0.7); break; case 'dodged': if (e.t === me) { tick('dodges'); toast('Dodged!'); } break; case 'longshot': tick('longshots'); break;
+    case 'dodge': sfx.swing(vol(e.a) * 0.7); break; case 'dodged': if (e.t === me) { tick('dodges'); toast('Dodged. Strike back!'); mark('open'); } break;
+    case 'parry': { const v = vol(e.t); sfx.parry(v); view.burst(e.t.x - Math.sin(e.t.yaw) * 0.6, e.t.y + 1.3, e.t.z - Math.cos(e.t.yaw) * 0.6, '#fff3b8', 12); if (e.t === me) { stop = 0.11; view.shake = Math.max(view.shake, 0.3); toast('Perfect block. Strike back!'); mark('open'); } break; }
+    case 'broken': sfx.block(vol(e.t)); sfx.thunder(0.3 * vol(e.t)); if (e.t === me) { view.shake = 0.8; toast('Guard broken'); } else if (e.by === me) toast('Guard broken!'); break;
+    case 'crit': if (e.a === me) { stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
     case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
     case 'stalkers': sfx.howl(); toast('Fenstalkers are loose. They hunt in threes.'); break;
@@ -173,7 +176,7 @@ function finish(e) {
   const r = store.get('record', { wins: 0, played: 0, best: 16 }); store.set('record', { wins: r.wins + won, played: r.played + 1, best: Math.min(r.best, p.place) });
   const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 1 ? 1.5 : 1)), was = P.level(prof).l; prof.xp += xp;
   tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (sim.pace > 1 && p.place <= 3) tick('longThree');
-  const done = P.judge(prof, run); run = {}; saveProf(); const now = P.level(prof).l; $('gain').textContent = `+${xp} XP${now > was ? `. You reached level ${now} and earned a perk point.` : ''}${done.length ? `. Challenge complete: ${done.map(k => `${CHALLENGES[k].name} (+${CHALLENGES[k].xp} XP)`).join(', ')}` : ''}`;
+  const done = P.judge(prof, run); run = {}; saveProf(); const now = P.level(prof).l; $('gain').textContent = `+${xp} XP${now > was ? `. You reached level ${now} and earned a perk point` : ''}${done.length ? `. Challenge complete: ${done.map(k => `${CHALLENGES[k].name} (+${CHALLENGES[k].xp} XP)`).join(', ')}` : ''}`;
 }
 
 // ---- HUD ----
@@ -215,16 +218,18 @@ function drawMap() {
 // ---- loop ----
 const STEP = 1 / 60;
 function input() {
-  const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, dodge: roll, crouch, fire: mouse.fire && panel !== 'pack' && sim.world.yard !== 'hall', block: mouse.block, yaw: view.yaw, aim: null };
+  const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, dodge: roll, crouch, fire: mouse.fire && panel !== 'pack' && sim.world.yard !== 'hall', pressed: tap && panel !== 'pack' && sim.world.yard !== 'hall', block: mouse.block, yaw: view.yaw, aim: null };
   if (i.run && (i.x || i.z)) crouch = i.crouch = false; if (sim.player.drawing) i.aim = view.aim(); return i;
 }
+// Flashes the crosshair: hit, blocked, counter ready or kill.
+function mark(k) { const c = $('mark'); c.className = ''; void c.offsetWidth; c.className = k; }
 function advance(dt) {
   const p = sim.player;
   if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
   if (stop > 0) { stop -= dt; return; }
   if (mode === 'intro') { introT += dt; view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Sixteen boats. Seven tides. One throne.' : introT < 7.2 ? `You are the ${CALLINGS[calling].name.toLowerCase()}.` : 'Climb, or drown.'; if (introT >= INTRO) land(); return; }
   if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) sfx.craft(); if (count > 1) return; }
-  acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
+  acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
   if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.1) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
   ambience(1 - sim.living().length / 16, sim.squall > 0);
   if (endT > 0 && (endT -= dt) <= 0) { document.exitPointerLock?.(); if (mode === 'play') { setMode('end'); $('again').focus(); } }

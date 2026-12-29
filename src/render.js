@@ -40,7 +40,7 @@ export class View {
 
   load(sim) {
     if (this.scene) this.scene.traverse(o => { if (o.userData.own) { o.geometry?.dispose(); } if (o.isInstancedMesh) o.dispose(); });
-    this.sim = sim; this.paint = PAINT[sim.world.arenaId]; this.hall = sim.world.yard === 'hall'; this.trails = []; this.slashT = 0;
+    this.sim = sim; this.glints = null; this.paint = PAINT[sim.world.arenaId]; this.hall = sim.world.yard === 'hall'; this.trails = []; this.slashT = 0;
     const s = (this.scene = new THREE.Scene()); s.fog = new THREE.Fog('#cdeae2', 60, 330); s.add(this.camera);
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true;
     const sh = this.sun.shadow; sh.mapSize.set(2048, 2048); sh.camera.left = sh.camera.bottom = -45; sh.camera.right = sh.camera.top = 45; sh.camera.far = 220; sh.bias = -0.0006; sh.normalBias = 0.05;
@@ -276,11 +276,19 @@ export class View {
       let b = this.bars.get(o); if (!b) { b = new THREE.Group(); for (const [c, w, z] of [['#071216', 1.06, 0], ['#ffffff', 1, 0.004], ['#ff5a45', 1, 0.008]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, z ? 0.075 : 0.13), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, fog: false })); m.position.z = z; m.renderOrder = 9 + z * 100; b.add(m); } b.lag = 1; this.bars.set(o, b); this.scene.add(b); }
       const f = Math.max(0, o.hp / (o.beast ? (o.max || { crawler: 48, stalker: 34, bogback: 90 }[o.kind]) : 100)); b.lag += (f - b.lag) * Math.min(1, dt * 3); if (b.lag < f) b.lag = f; [b.lag, f].forEach((v, i) => { b.children[i + 1].scale.x = Math.max(0.001, v); b.children[i + 1].position.x = (v - 1) / 2; }); b.position.set(o.x, o.y + (o.beast ? 1.75 : 2.3), o.z); b.quaternion.copy(cam.quaternion);
     }
+    // A glint over the weapon warns that a rival is winding up a heavy blow.
+    this.glints ||= new Map();
+    for (const a of s.actors) {
+      const c = a !== s.player && a.alive && a.attack && !a.attack.hit ? a.attack.charge || 0 : 0; let g = this.glints.get(a);
+      if (!c) { if (g) g.visible = false; continue; }
+      if (!g) { g = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ff8a3a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glints.set(a, g); this.scene.add(g); }
+      g.visible = true; g.position.set(a.x + Math.cos(a.yaw) * 0.4, a.y + 2.15, a.z - Math.sin(a.yaw) * 0.4); g.scale.set(0.6 + c * 0.6, 0.8 + c * 1.6, 0.6 + c * 0.6); g.rotation.y = t * 9;
+    }
     const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(s.player.weapon) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(s.player.weapon === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.25 + nf * 0.75; this.motes.visible = mode !== 'menu';
     if (this.great) this.great.scale.setScalar(1 + Math.sin(t * 5) * 0.015);
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }
-    this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });
+    this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.visible = b.m.position.distanceTo(this.camera.position) > 1.6; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });
 
     // Camera
     const zoom = mode === 'play' && s.player.drawing ? 54 : mode === 'play' && s.player.attack?.charge > 0.2 && !s.player.attack.hit ? 62 : p.speed > 6 && mode === 'play' ? 73 : 68; if (Math.abs(cam.fov - zoom) > 0.1) { cam.fov += (zoom - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }

@@ -79,3 +79,9 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #looks h3{margin:12px 0 6px;font-size:17px}#looks div{display:flex;flex-wrap:wrap;gap:6px}#looks button{padding:6px 12px 6px 8px;display:flex;gap:8px;align-items:center;text-align:left}#looks button::before{content:"";width:28px;height:28px;background:var(--c);border:2px solid #fff8;flex:none}#looks [aria-pressed=true]{background:var(--bone);color:var(--deep)}#looks button:disabled{opacity:.6;cursor:default}#looks small{display:block;font-weight:500;font-size:13px}
 @media(max-width:520px){#belt img{inset:14px 4px 4px;width:42px;height:42px}.cards,#goals{grid-template-columns:minmax(0,1fr)}}
 .sheeted #hud>div:not(#vig){display:none}
+#mark{position:absolute;width:26px;height:26px;margin:-13px;opacity:0;--k:var(--bone);background:linear-gradient(45deg,var(--k) 28%,#0000 28% 72%,var(--k) 72%) center/2.5px 100% no-repeat;transform:rotate(45deg)}
+#mark::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--k) 28%,#0000 28% 72%,var(--k) 72%) center/100% 2.5px no-repeat}
+#mark{background:linear-gradient(var(--k) 28%,#0000 28% 72%,var(--k) 72%) center/2.5px 100% no-repeat}
+#mark.hit,#mark.down,#mark.blk,#mark.crit{animation:mark .28s ease-out}#mark.down{--k:var(--coral);animation-duration:.6s}#mark.blk{--k:#8fa3a6}#mark.crit{--k:#ffd65a;animation-duration:.5s}
+#mark.open{--k:#ffd65a;animation:open 1.4s linear}
+@keyframes mark{0%{opacity:1;scale:1.5}100%{opacity:0;scale:1}}@keyframes open{0%,80%{opacity:1;scale:1.5}100%{opacity:0;scale:1.5}}

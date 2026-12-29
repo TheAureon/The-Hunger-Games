@@ -59,8 +59,8 @@ export function think(sim, a) {
     const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0);
     const roam = grudge ? (d > 18 && a.hurtT > 6 ? 0 : 26) : 4 + a.aggr * 9 + late * 24;
     const endgame = sim.phase >= 6 || (left <= 3 && sim.phase >= 4);
-    if (endgame || (d < roam && nerve > (sim.clock < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
-    if (d < 18 && (grudge || nerve < 0.7) && a.stam > 8) { a.plan = { mode: 'flee', foe, until: sim.time + 2.5 }; return; }
+    if (endgame || (d < roam && nerve > (sim.clock < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75)) || (grudge && d < 9 && (nerve > 0.5 || a.stam < 40))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
+    if (d < 18 && (nerve < (grudge ? 1 : 0.7)) && a.stam > 8) { a.plan = { mode: 'flee', foe, until: sim.time + 2.5 }; return; }
   }
   if (a.plan?.mode === 'flee' && a.plan.until > sim.time) return;
   if (crab) { a.plan = { mode: 'fight', foe: crab }; return; }
@@ -122,9 +122,11 @@ export function act(sim, a, dt) {
       else {
         toward(f); [tx, tz] = [-tz * a.side * 0.6, tx * a.side * 0.6];
         a.waitT = (a.waitT ?? 0) - dt;
-        if (a.waitT <= 0 && Math.abs(angDiff(face, a.yaw)) < 0.4 && sim.swing(a)) a.waitT = w.dur + 0.25 + sim.r() * 0.55;
+        if (f.recoil > 0.3 && a.waitT > 0.1) a.waitT = 0.1; // punish an opening
+        if (f.isPlayer && f.flurry > 1 && a.hurtT < 0.2 && !a.attack && sim.r() < sim.diff.guard * dt * 12) sim.dodge(a, a.x - f.x, a.z - f.z); // back out of a beating
+        if (a.waitT <= 0 && Math.abs(angDiff(face, a.yaw)) < 0.4 && sim.swing(a)) { a.winding = sim.r() < sim.diff.heavy * (f.blocking ? 2 : 1); a.waitT = w.dur + (a.winding ? 0.55 : 0) + (0.2 + sim.r() * 0.6) * sim.diff.tempo; }
       }
-      if (!a.attack && d < 4 && f.attack && !f.attack.hit && a.guard !== f.attack) { a.guard = f.attack; a.guardOn = sim.r() < 0.35; }
+      if (!a.attack && d < 4 && f.attack && !f.attack.hit && a.guard !== f.attack) { a.guard = f.attack; a.guardOn = sim.r() < (f.isPlayer ? sim.diff.guard : 0.3) + Math.min(3, f.flurry || 0) * 0.2; }
       if (a.guard === f.attack && f.attack && !a.guardOn && !a.rolled && !a.attack && d < 3 && a.stam > 45 && sim.r() < dt * 1.6) { a.rolled = f.attack; sim.dodge(a, -tz * a.side, tx * a.side); }
       if (!f.attack) a.rolled = null;
       a.blocking = !a.attack && f.attack && a.guard === f.attack && a.guardOn && a.stam > 15;

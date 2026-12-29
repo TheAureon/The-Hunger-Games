@@ -16,12 +16,13 @@ class Actor {
       weapon: 'fists', weapons: ['fists'], inv: {}, armour: 0, alive: true, kills: 0, crates: 0, favour: 0,
       speed: 0, attack: null, draw: 0, drawing: false, blocking: false, crouch: false, swimming: false, rooted: 0,
       healLeft: 0, useCd: 0, hurtT: 9, tired: 0, pact: null, foes: new Map(), calling: null, isPlayer: false,
-      dodge: 0, dodgeCd: 0, push: null, burn: 0, winding: false, held: false, struck: -99,
+      dodge: 0, dodgeCd: 0, push: null, burn: 0, winding: false, held: false, struck: -99, recoil: 0, spent: 0, guardT: 9, lowT: 9, riposte: -1, buffer: 0, combo: 0, flurry: 0, lastSwing: -9,
       bleed: 0, poison: 0, wet: 0, warmth: 100, fatigue: 0, still: 0, resting: false, lantern: false, perks: new Set(), hot: null,
     });
   }
 }
 
+const MELEE = 0.8; // scales every hand weapon; lower means longer fights
 export class Sim {
   constructor({ seed = 1, calling = 'diver', difficulty = 'rough', autopilot = false, perks = [], yard = false, arena = 'forest', pace = 1 } = {}) {
     nextId = 1;
@@ -110,7 +111,7 @@ export class Sim {
       if (len > 1) { dx /= len; dz /= len; }
       const canRun = run && a.stam > 1 && a.tired <= 0 && !a.crouch && !a.blocking && !a.drawing;
       sp = a.crouch ? 2.1 : a.blocking || a.drawing ? 2.4 : canRun ? 7 : 4.3;
-      if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
+      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= 0.55; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
       const rise = (w.height(a.x + dx, a.z + dz) - ground);
       if (!a.swimming && rise > 0) sp *= Math.max(0.4, 1 - rise * 0.45);
       if (canRun) { a.stam -= (a.calling === 'diver' ? 8 : 12) * dt; if (a.stam <= 1) a.tired = 1.5; }
@@ -142,26 +143,31 @@ export class Sim {
   // ---- combat ---------------------------------------------------------------
   swing(a) {
     const w = WEAPONS[a.weapon];
-    if (a.attack || w.ranged || a.stam < w.stam * 0.6) return false;
+    if (a.attack || a.recoil > 0 || w.ranged || a.stam < w.stam * 0.6) return false;
+    const chain = this.time - a.lastSwing < w.dur + 0.4; a.combo = chain ? (a.combo + 1) % 3 : 0; a.flurry = chain ? a.flurry + 1 : 0; a.lastSwing = this.time; a.spent = w.dur + 0.35;
     a.stam = Math.max(0, a.stam - w.stam); a.blocking = false;
-    a.attack = { t: 0, dur: w.dur, hit: false };
+    a.attack = { t: 0, dur: w.dur, hit: false, combo: a.combo };
+    // Step into the swing when someone is just out of reach.
+    let near = null, nd = w.reach + 1.3;
+    for (const t of [...this.actors, ...this.beasts]) { const d = dist(a, t); if (t !== a && t.alive && d < nd && !this.allied(a, t) && Math.abs(angDiff(yawTo(a, t), a.yaw)) < 0.7) { near = t; nd = d; } }
+    if (near && nd > 1.3 && a.ground) this.shove(a, near.x, near.z, -Math.min(8, (nd - 1.2) * 9));
     this.emit('swing', { a });
     return true;
   }
   resolveSwing(a) {
-    const w = WEAPONS[a.weapon], ch = a.attack?.charge || 0, power = 1 + ch * 0.7;
+    const w = WEAPONS[a.weapon], ch = a.attack?.charge || 0, crit = this.time < a.riposte, power = (1 + ch * 0.7) * (a.attack?.combo === 2 ? 1.25 : 1) * (crit ? 1.8 : 1), arc = w.arc + (a.isPlayer ? 0.15 : 0);
     a.heavy = ch > 0.85;
     let best = null, bd = 99, landed = 0;
     for (const t of [...this.actors, ...this.beasts]) {
       if (t === a || !t.alive) continue;
       const d = dist(a, t) - (t.beast ? 0.7 : 0.35);
       if (d > w.reach || Math.abs(t.y - a.y) > 2.4) continue;
-      if (d > 0.5 && Math.abs(angDiff(yawTo(a, t), a.yaw)) > w.arc) continue;
+      if (d > 0.5 && Math.abs(angDiff(yawTo(a, t), a.yaw)) > arc) continue;
       if (this.allied(a, t) && !a.isPlayer) continue;
-      if (w.sweep) { this.damage(t, w.dmg * power * (0.9 + this.r() * 0.2), a, a.weapon); landed++; } else if (d < bd) { bd = d; best = t; }
+      if (w.sweep) { this.damage(t, w.dmg * power * MELEE * (0.9 + this.r() * 0.2), a, a.weapon); landed++; } else if (d < bd) { bd = d; best = t; }
     }
-    if (best) { this.damage(best, w.dmg * power * (0.9 + this.r() * 0.2), a, a.weapon); landed++; }
-    a.heavy = false;
+    if (best) { this.damage(best, w.dmg * power * MELEE * (0.9 + this.r() * 0.2), a, a.weapon); landed++; }
+    a.heavy = false; if (landed && crit) { a.riposte = -1; this.emit('crit', { a }); }
     if (landed && a.perks.has('rhythm')) a.stam = Math.min(100, a.stam + w.stam / 2);
   }
   shoot(a, dir, charge) {
@@ -177,14 +183,21 @@ export class Sim {
   }
   damage(t, n, by, kind) {
     if (!t.alive || this.over) return;
-    if (t.dodge > 0 && by && kind !== 'snare') { this.emit('dodged', { t, by }); return; }
+    if (t.dodge > 0 && by && kind !== 'snare') { if (by.alive) { t.riposte = this.time + 1.4; if (by.attack || by.beast) { by.recoil = 0.6; by.rooted = Math.max(by.rooted || 0, 0.45); } } this.emit('dodged', { t, by }); return; }
     if (by?.isPlayer) t.struck = this.time;
     if (by && !by.beast && !by.isPlayer && t.isPlayer) n *= this.diff.dmg;
     const w = by && !by.beast && kind !== 'snare' ? WEAPONS[kind] : null;
     if (by?.beast && t.perks?.has('hide')) n *= 0.65;
     let blocked = false;
     if (t.blocking && by && kind !== 'snare' && t.stam > 4 && Math.abs(angDiff(yawTo(t, by), t.yaw)) < 1.2) {
-      n *= w?.stagger ? 0.55 : 0.25; t.stam -= t.calling === 'mason' ? 7 : 13; blocked = true;
+      const melee = by.beast || (w && !w.ranged);
+      if (t.guardT < 0.22) { // raised just in time: no harm done, and the attacker is left open
+        if (melee) { by.rooted = Math.max(by.rooted || 0, 1.1); by.recoil = 1.1; t.stam = Math.min(100, t.stam + 15); by.attack = null; if (by.beast) by.cd = Math.max(by.cd, 1.2); t.riposte = this.time + 1.4; }
+        this.emit('parry', { t, by }); return;
+      }
+      blocked = true;
+      if (by.heavy) { n *= 0.6; t.stam = Math.max(0, t.stam - 25); t.blocking = false; t.recoil = 0.7; t.rooted = Math.max(t.rooted || 0, 0.6); this.emit('broken', { t, by }); }
+      else { n *= w?.stagger ? 0.55 : 0.2; t.stam -= t.calling === 'mason' ? 6 : 11; if (melee && !by.beast) by.recoil = 0.55; }
     }
     if (t.calling === 'mason') n *= 0.85;
     if (t.armour > 0 && by) { const s = n * 0.35; t.armour -= s; n -= s; }
@@ -194,7 +207,7 @@ export class Sim {
       if (src.poison) t.poison = Math.max(t.poison || 0, src.poison * (t.perks?.has('ironbelly') ? 0.5 : 1));
       if (src.stagger) { t.rooted = Math.max(t.rooted || 0, src.stagger); if (!t.beast) t.attack = null; }
     }
-    if (by && kind !== 'snare') { this.shove(t, by.x, by.z, (blocked ? 1.5 : 2.5) + Math.min(5, n / 7) + (by.heavy ? 3 : 0)); if (by.heavy && !blocked) t.rooted = Math.max(t.rooted || 0, 0.45); }
+    if (by && kind !== 'snare') { this.shove(t, by.x, by.z, (blocked ? 1.2 : 1.6) + Math.min(3, n / 12) + (by.attack?.combo === 2 ? 2 : 0) + (by.heavy ? 3 : 0)); if (by.heavy && !blocked) t.rooted = Math.max(t.rooted || 0, 0.45); }
     t.hp -= n; t.hurtT = 0; t.healLeft *= 0.5; t.lastHit = kind;
     this.emit('hit', { t, by, n, kind, blocked, heavy: !!by?.heavy });
     if (by && !by.beast && !t.beast) {
@@ -414,13 +427,16 @@ export class Sim {
     if (!i) return;
     a.yaw = i.yaw; a.crouch = i.crouch;
     const ranged = WEAPONS[a.weapon].ranged;
-    a.blocking = i.block && !ranged && !a.attack && a.stam > 5 && !a.swimming;
+    a.blocking = i.block && !ranged && !a.attack && a.recoil <= 0 && a.stam > 5 && !a.swimming;
     const s = Math.sin(i.yaw), c = Math.cos(i.yaw);
     if (i.jump) this.jump(a);
     if (ranged) {
       if (i.fire && a.inv[WEAPONS[a.weapon].ammo] > 0 && !a.attack && !a.swimming) { a.drawing = true; a.draw = Math.min(1, a.draw + dt / (a.weapon === 'darts' ? 0.35 : a.calling === 'fowler' ? 0.65 : 0.95)); }
       else if (a.drawing) { if (a.draw > 0.15 && !i.fire) this.shoot(a, i.aim, a.draw); a.drawing = false; a.draw = 0; }
-    } else { a.drawing = false; a.draw = 0; a.winding = i.fire; if (i.fire && !a.swimming && a.dodge <= 0 && (i.pressed || !a.held)) { if (this.swing(a)) a.held = true; } if (!i.fire) a.held = false; }
+    } else { a.drawing = false; a.draw = 0; // A click is remembered briefly, so one made late in a swing starts the next.
+      a.winding = i.fire; a.buffer -= dt; if (i.pressed || (i.fire && !a.held)) a.buffer = 0.32; a.held = i.fire;
+      if (a.buffer > 0 && !a.swimming && a.dodge <= 0 && this.swing(a)) a.buffer = 0;
+    }
     if (i.dodge) this.dodge(a, i.x * c + i.z * s, -i.x * s + i.z * c);
     this.move(a, i.x * c + i.z * s, -i.x * s + i.z * c, i.run, dt);
     if (!this.world.yard) this.stepBody(a, dt);
@@ -443,10 +459,10 @@ export class Sim {
   }
   maxStam(a) { return 100 - Math.max(0, a.fatigue - 40) * 0.95; }
   upkeep(a, dt) {
-    a.hurtT += dt; a.useCd -= dt; a.rooted -= dt; a.dodge -= dt; a.dodgeCd = (a.dodgeCd || 0) - dt; a.tired -= dt;
+    a.hurtT += dt; a.useCd -= dt; a.rooted -= dt; a.dodge -= dt; a.dodgeCd = (a.dodgeCd || 0) - dt; a.tired -= dt; a.recoil -= dt; a.spent -= dt; if (a.blocking) { if (a.guardT > 8) a.guardT = a.lowT > 0.45 && a.isPlayer ? 0 : 1; a.guardT = Math.min(8, a.guardT + dt); a.lowT = 0; } else { a.guardT = 9; a.lowT += dt; }
     if (a.attack) {
       // Holding the button at the top of a swing winds it up into a heavy blow.
-      const A = a.attack; if (a.winding && !A.hit && A.t >= A.dur * 0.28 && (A.charge || 0) < 1 && !WEAPONS[a.weapon].ranged) A.charge = Math.min(1, (A.charge || 0) + dt / 0.55); else A.t += dt;
+      const A = a.attack; if (a.winding && !A.hit && A.t >= A.dur * 0.28 && (A.charge || 0) < 1 && !WEAPONS[a.weapon].ranged) A.charge = Math.min(1, (A.charge || 0) + dt / 0.55); else A.t += dt * (a.isPlayer || A.hit ? 1 : Math.min(this.diff.tell, (A.dur * 0.45) / 0.36));
       if (!a.attack.hit && a.attack.t > a.attack.dur * 0.45) { a.attack.hit = true; this.resolveSwing(a); }
       if (a.attack && a.attack.t >= a.attack.dur) a.attack = null;
     }
@@ -456,7 +472,7 @@ export class Sim {
     if (this.world.yard) { a.food = a.water = 100; if (a.hurtT > 3) a.hp = Math.min(100, a.hp + dt * 20); }
     const slow = a.calling === 'gleaner' ? 0.7 : 1;
     a.food = Math.max(0, a.food - (dt * 0.2 * slow) / Math.sqrt(this.pace)); a.water = Math.max(0, a.water - (dt * 0.29 * this.world.arena.thirst) / Math.sqrt(this.pace));
-    if (!a.swimming && !a.blocking && !a.attack && a.tired < 1) a.stam = Math.min(100, a.stam + dt * (a.food < 15 || a.water < 15 || a.warmth < 35 ? 7 : 15) * (a.speed > 5 ? 0.15 : 1));
+    if (!a.swimming && !a.blocking && !a.attack && a.spent <= 0 && a.tired < 1) a.stam = Math.min(100, a.stam + dt * (a.food < 15 || a.water < 15 || a.warmth < 35 ? 7 : 15) * (a.speed > 5 ? 0.15 : 1));
     if (a.food <= 0) this.wither(a, dt * 0.7, 'hunger');
     if (a.water <= 0) this.wither(a, dt * 1.1, 'thirst');
     if (a.swimming) { a.stam = Math.max(0, a.stam - dt * (a.calling === 'diver' ? 5 : 10)); if (a.stam <= 0) this.wither(a, dt * 9, 'the sea'); }

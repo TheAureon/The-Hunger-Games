@@ -95,10 +95,11 @@ export const RIVALS = [
   ['Fenna Brisk', 'wary'], ['Osric Lamb', 'steadfast'], ['Zell Whitlow', 'opportunist'],
 ];
 
+// guard, heavy: how often rivals block or wind up a heavy blow. tell: speed of their wind-up. tempo: gap between their swings.
 export const DIFFICULTY = {
-  calm:   { name: 'Calm seas',  dmg: 0.6, aggr: -0.15, aim: 0.11 },
-  rough:  { name: 'Rough seas', dmg: 0.85, aggr: 0,    aim: 0.06 },
-  deadly: { name: 'Black tide', dmg: 1.1, aggr: 0.2,   aim: 0.03 },
+  calm:   { name: 'Calm seas',  dmg: 0.6, aggr: -0.15, aim: 0.11, guard: 0.2, heavy: 0.15, tell: 0.6, tempo: 1.2 },
+  rough:  { name: 'Rough seas', dmg: 0.85, aggr: 0,    aim: 0.06, guard: 0.32, heavy: 0.25, tell: 0.72, tempo: 0.9 },
+  deadly: { name: 'Black tide', dmg: 1.1, aggr: 0.2,   aim: 0.03, guard: 0.45, heavy: 0.32, tell: 0.85, tempo: 0.65 },
 };
 
 // The sea climbs in steps: [time the rise starts, seconds it takes, new level]
