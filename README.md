@@ -27,6 +27,8 @@ After you die, watch the survivors and spend favour to help or hinder them. Matc
 
 Between matches you walk around the Upturned Hull: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the skiffs lead to a match or the training islet.
 
+Every claimant fights for a home harbour, whose prize is a sea wall. All sixteen land on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
+
 There are four arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens) and two match lengths.
 
 ## Working on it

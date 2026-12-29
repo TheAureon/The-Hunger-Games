@@ -136,8 +136,19 @@ export class World {
     add(m.fibre, 'fibre', 1.5, 34, 1, 0);
     add(m.herb, 'herb', 5, 34, 1, 0);
     add(m.fruit, 'fruit', 2, 34, 1, 0);
-    for (let i = 0; i < 26; i++) { const s = this.spot(2, 31, 1); this.crate(s.x, s.z, 1); }
+    for (let i = 0; i < 18; i++) { const s = this.spot(2, 31, 1); this.crate(s.x, s.z, 1); }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.5; this.crate(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 3); }
+  }
+  // A supply barge broken open above the landing beach. An early tide takes it.
+  wreck(angle) {
+    const s = this.shore(angle, 1.6), d = Math.hypot(s.x, s.z), k = (d - 27) / d, x = s.x * k, z = s.z * k, yaw = Math.atan2(-x, -z);
+    const clear = o => Math.hypot(o.x - x, o.z - z) > 13;
+    this.nodes = this.nodes.filter(clear); this.ruins = this.ruins.filter(clear); this.crates = this.crates.filter(clear); this.springs = this.springs.filter(clear); this.colliders = this.colliders.filter(clear); for (const [q, g] of this.grid) this.grid.set(q, g.filter(clear));
+    this.barge = { x, z, y: this.height(x, z), yaw };
+    const at = (u, v) => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
+    for (const u of [-8, -5.5, 5.5, 8]) this.addCollider(...at(u, 0), 1.7, 4);
+    for (const [u, v] of [[-2, 0], [0, -1.6], [2, 0], [-1, 2], [1.4, 2.2]]) this.crate(...at(u, v), 3);
+    for (const [u, v] of [[-5, 4], [5, 4.4], [-8, -4], [8, -4.4], [0, 7]]) this.crate(...at(u, v), 2);
   }
   populateHall() {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };

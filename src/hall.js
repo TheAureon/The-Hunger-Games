@@ -7,8 +7,8 @@ export class Hall extends Sim {
   constructor(o) {
     super({ ...o, seed: 11, yard: 'hall' });
     const p = this.player, Actor = p.constructor; Object.assign(p, { x: 0, z: 9, y: 4, yaw: 0, landing: { x: 0, z: -24, yaw: Math.PI } });
-    [...RIVALS].sort(() => Math.random() - 0.5).slice(0, 9).forEach(([name, trait], i) => {
-      const [x, z] = SPOTS[i], a = new Actor(name, x, z); Object.assign(a, { y: 4, trait, aggr: 0, calling: 'diver', yaw: Math.random() * 6, landing: { x: (i - 4) * 4.4 + (i >= 4 ? 4.4 : 0), z: -24 + Math.abs(i - 4) * 1.2, yaw: Math.PI }, idle: 2 + Math.random() * 9 });
+    [...RIVALS].sort(() => Math.random() - 0.5).slice(0, 9).forEach(([name, trait, home], i) => {
+      const [x, z] = SPOTS[i], a = new Actor(name, x, z); Object.assign(a, { y: 4, trait, home, aggr: 0, calling: 'diver', yaw: Math.random() * 6, landing: { x: (i - 4) * 4.4 + (i >= 4 ? 4.4 : 0), z: -24 + Math.abs(i - 4) * 1.2, yaw: Math.PI }, idle: 2 + Math.random() * 9 });
       this.actors.push(a);
     });
   }

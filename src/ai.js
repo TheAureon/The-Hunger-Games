@@ -58,14 +58,21 @@ export function think(sim, a) {
     const d = dist(a, foe), grudge = a.foes.has(foe.id);
     const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0);
     const roam = grudge ? (d > 18 && a.hurtT > 6 ? 0 : 26) : 4 + a.aggr * 9 + late * 24;
+    const scramble = a.rush && sim.clock < 60 && dist(a, sim.world.barge) < 24;
     const endgame = sim.phase >= 6 || (left <= 3 && sim.phase >= 4);
-    if (endgame || (d < roam && nerve > (sim.clock < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75)) || (grudge && d < 9 && (nerve > 0.5 || a.stam < 40))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
+    if (endgame || (d < roam && nerve > (scramble && a.weapons.length > 1 ? 0.75 : sim.clock < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75)) || (grudge && d < 9 && (nerve > 0.5 || a.stam < 40))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
     if (d < 18 && (nerve < (grudge ? 1 : 0.7)) && a.stam > 8) { a.plan = { mode: 'flee', foe, until: sim.time + 2.5 }; return; }
   }
   if (a.plan?.mode === 'flee' && a.plan.until > sim.time) return;
   if (crab) { a.plan = { mode: 'fight', foe: crab }; return; }
   if (ground < safe) { a.plan = climb(); return; }
   if (friend?.isPlayer && dist(a, friend) > 7) { a.plan = { mode: 'go', to: friend, near: 4.5, run: dist(a, friend) > 13 }; return; }
+
+  // The opening: the bold race for the wreck, the rest get clear of it.
+  if (sim.clock < 28 && !a.rush && !a.isPlayer) {
+    if (!a.away) { const an = Math.atan2(a.z, a.x) + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.9), d = Math.hypot(a.x, a.z) * 0.72; a.away = { x: Math.cos(an) * d, z: Math.sin(an) * d }; }
+    if (dist(a, a.away) > 8) { a.plan = { mode: 'go', to: a.away, near: 5, run: a.stam > 15 }; return; }
+  }
 
   // Errands, nearest useful thing first.
   if (a.plan?.mode === 'errand' && a.plan.until > sim.time && !a.plan.to.open && a.plan.to.charges !== 0 && a.plan.to.y > sim.sea) return;
@@ -135,7 +142,7 @@ export function act(sim, a, dt) {
   else if (p.mode === 'dodge') { toward(p.from, -1); run = true; }
   else if (p.mode === 'climb') { if (Math.hypot(a.x, a.z) > 5) toward(p.to); run = sim.world.height(a.x, a.z) < sim.sea + 3 && a.stam > 15; }
   else if (p.mode === 'errand') {
-    if (dist(a, p.to) > (p.to.type === 'giant' ? 2.3 : 1.7)) toward(p.to);
+    if (dist(a, p.to) > (p.to.type === 'giant' ? 2.3 : 1.7)) { toward(p.to); run = sim.clock < 25 && a.stam > 25; }
     else { a.yaw = yawTo(a, p.to); const i = sim.interact(a); if (i && (i.kind !== 'spring' || a.water > 90)) a.plan = null; }
   } else if (p.mode === 'go') { if (dist(a, p.to) > p.near) toward(p.to); run = p.run; }
   else if (p.mode === 'roam') { if (dist(a, p.to) > 2) toward(p.to); }

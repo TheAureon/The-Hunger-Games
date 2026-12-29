@@ -2,6 +2,8 @@
 import { Sim } from './sim.js';
 import { View, PAINT } from './render.js';
 import { WEAPONS, ITEMS, RECIPES, GIFTS, CALLINGS, DIFFICULTY, TRAITS, PERKS, BEASTS, DISASTERS, STACK, ARENAS, PACES, CHALLENGES, LOOKS } from './data.js';
+import { HOMES } from './data.js';
+import { Cast } from './cast.js';
 import { Hall } from './hall.js';
 import { icons } from './models.js';
 import { Yard, TRIAL } from './yard.js';
@@ -21,6 +23,8 @@ const PIC = icons(['fists', ...Object.keys(WEAPONS).filter(w => w !== 'fists'), 
 if (!CALLINGS[calling]) calling = 'diver'; if (!DIFFICULTY[level]) level = 'rough';
 let prof = P.clean(store.get('profile', null)), introT = 0, picked = null, watchT = 0;
 const INTRO = 11, saveProf = () => store.set('profile', prof);
+let home = store.get('home', null); if (!HOMES.includes(home)) store.set('home', (home = HOMES[Math.floor(Math.random() * HOMES.length)]));
+let cast = null, sayT = 0;
 let run = {}, sheet = null, sheetFrom = 'menu', stop = 0; // run: totals from this match that count towards challenges
 const tick = (k, n = 1) => (run[k] = (run[k] || 0) + n);
 let sim, mode = 'menu', count = 0, acc = 0, last = 0, panel = null, focus = null, endT = 0, everLocked = false, stepD = 0, mapSea = -99;
@@ -43,7 +47,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 const look = () => Object.fromEntries(Object.keys(LOOKS).map(k => [k, LOOKS[k][prof.look[k]][1]]));
 function newSim(yard) {
   view.look = look(); view.great = null; run = {};
-  sim = yard === 'hall' ? new Hall({ calling }) : yard ? new Yard({ calling, perks: prof.worn }) : new Sim({ arena, pace: PACES[pace].k, seed: (Math.random() * 1e9) | 0, calling, difficulty: level, perks: prof.worn });
+  sim = yard === 'hall' ? new Hall({ calling }) : yard ? new Yard({ calling, perks: prof.worn }) : new Sim({ home, arena, pace: PACES[pace].k, seed: (Math.random() * 1e9) | 0, calling, difficulty: level, perks: prof.worn });
   view.load(sim); mapSea = -99; view.markAlways = prof.worn.includes('tidewise'); view.nightEyes = prof.worn.includes('nighteyes');
 }
 function drawRank() {
@@ -61,11 +65,11 @@ function closeSheet() { if (!sheet) return; $(sheet).hidden = true; sheet = null
 document.querySelectorAll('.done').forEach(b => (b.onclick = closeSheet));
 function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : ['menu', 'watch', 'intro', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('bars').hidden = m !== 'intro'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = tap = false; } }
 function begin(yard = false) {
-  startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 4; focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
+  startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 11; $('roll').className = ''; $('say').textContent = ''; cast = yard ? null : new Cast(sim, (who, t) => { $('say').innerHTML = `<b>${who}</b> ${t}`; sayT = 7; }); focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
   view.yaw = sim.player.yaw; view.pitch = -0.08; view.cd = undefined; lock();
   if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E. The boats are straight ahead.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
 }
-function land() { view.stageIntro(1); view.yaw = sim.player.yaw; view.pitch = -0.08; setMode('play'); hud(); }
+function land() { view.stageIntro(1); const b = sim.world.barge, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is in the wreck. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
 function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* falls back to unlocked mouse look */ } }
 const pause = () => { if (mode === 'play') { setMode('pause'); document.exitPointerLock?.(); $('resume').focus(); } };
 const resume = () => { setMode('play'); lock(); setTimeout(() => { if (mode === 'play' && everLocked && !document.pointerLockElement) toast('Click the island to look around again.'); }, 500); };
@@ -113,7 +117,7 @@ function meddle(i) { const d = DISASTERS[i]; if (d && focus && sim.meddle(d.id, 
 $('watchbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) cycle(+b.dataset.c); else if (b.dataset.m) meddle(+b.dataset.m); else setMode('end'); };
 function pact() {
   const t = view.lookedAt(), p = sim.player; if (!t || t.beast || Math.hypot(t.x - p.x, t.z - p.z) > 16) return toast('Look at a rival within 16 metres to offer a pact.');
-  const r = sim.offerPact(p, t); toast({ sworn: `${t.name} swears a pact with you.`, refused: `${t.name} refuses.`, already: `${t.name} is already sworn to you.`, full: 'You can hold only two pacts at once.', none: 'The time for pacts is over.' }[r]); if (r === 'sworn') tick('pacts'); r === 'sworn' ? sfx.sworn() : sfx.bad();
+  const r = sim.offerPact(p, t); toast({ sworn: `${t.name} swears a pact with you.`, refused: `${t.name} refuses.`, already: `${t.name} is already sworn to you.`, full: 'You can hold only two pacts at once.', none: 'The time for pacts is over.' }[r]); if (r === 'sworn') { tick('pacts'); cast?.say('pact'); } r === 'sworn' ? sfx.sworn() : sfx.bad();
 }
 function openPanel(k) { if (panel === k) return closePanel(); const was = panel; panel = k; picked = null; mouse.fire = mouse.block = false; if (k === 'pack') document.exitPointerLock?.(); else if (was === 'pack') lock(); drawPanel(); }
 function closePanel() { const was = panel; panel = null; drawPanel(); if (was === 'pack' && mode === 'play') lock(); }
@@ -147,13 +151,14 @@ function handle(e) {
     case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); toast(`${ITEMS[k]} +${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
     case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { tick('crafts'); sfx.craft(); toast(`Made: ${e.r.name}`); } break;
-    case 'death': sfx.bell(); feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
+    case 'bored': sfx.horn(); cast?.say('bored'); toast('The Wardens want blood.'); break;
+    case 'death': sfx.bell(); cast?.death(e); feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
     case 'beastDown': if (e.by === me) tick('beasts'), toast(`${e.t.name} killed. You take its meat.`); break;
     case 'post': if (sim.world.yard === 'hall') { sfx.open(); keys.clear(); if (e.id === 'sail') setTimeout(begin, 0); else if (e.id === 'islet') setTimeout(() => begin(true), 0); else openSheet(e.id); } break;
     case 'dodge': sfx.swing(vol(e.a) * 0.7); break; case 'dodged': if (e.t === me) { tick('dodges'); toast('Dodged. Strike back!'); mark('open'); } break;
     case 'parry': { const v = vol(e.t); sfx.parry(v); view.burst(e.t.x - Math.sin(e.t.yaw) * 0.6, e.t.y + 1.3, e.t.z - Math.cos(e.t.yaw) * 0.6, '#fff3b8', 12); if (e.t === me) { stop = 0.11; view.shake = Math.max(view.shake, 0.3); toast('Perfect block. Strike back!'); mark('open'); } break; }
     case 'broken': sfx.block(vol(e.t)); sfx.thunder(0.3 * vol(e.t)); if (e.t === me) { view.shake = 0.8; toast('Guard broken'); } else if (e.by === me) toast('Guard broken!'); break;
-    case 'crit': if (e.a === me) { stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
+    case 'crit': if (e.a === me) { cast?.say('crit'); cast?.stir(0.4); stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
     case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
     case 'stalkers': sfx.howl(); toast('Fenstalkers are loose. They hunt in threes.'); break;
@@ -161,17 +166,17 @@ function handle(e) {
     case 'trialEnd': { const first = e.won && !prof.trial; e.won ? sfx.win() : sfx.lose(); if (first) { prof.trial = true; prof.bonus++; saveProf(); } else if (e.won) { prof.xp += 10; saveProf(); } toast(e.won ? (first ? 'Trial passed. You earned a perk point.' : 'Trial passed. +10 XP.') : `Out of time with ${e.hits} of ${TRIAL.need}. Ring the bell to try again.`); break; }
     case 'partner': sfx.horn(); toast('Your sparring partner steps up.'); break; case 'partnerDown': sfx.bell(); toast('You win the bout.'); break; case 'yardDown': sfx.bell(); toast('You were beaten. Nobody dies here, so dust yourself off.'); break;
     case 'tideWarn': sfx.horn(); toast(e.last ? 'The last tide is coming. It will cover everything.' : 'The tide rises in 30 seconds. Get above the red line.'); break;
-    case 'tideRise': sfx.horn(); toast('The sea is climbing.'); break;
-    case 'squall': toast(sim.world.arena.strike.warn); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
-    case 'betrayal': sfx.bad(); toast(e.by === me ? `You broke your pact with ${e.victim.name}. Your patrons are displeased.` : `${e.by.name} has betrayed you!`); break;
+    case 'tideRise': sfx.horn(); if (cast) { cast.fallen.length ? callRoll() : toast('The sea is climbing.'); cast.say('tide'); } break;
+    case 'squall': cast?.say('squall'); toast(sim.world.arena.strike.warn); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
+    case 'betrayal': cast?.say('betrayal'); cast?.stir(2); sfx.bad(); toast(e.by === me ? `You broke your pact with ${e.victim.name}. Your patrons are displeased.` : `${e.by.name} has betrayed you!`); break;
     case 'pactsOver': toast('Too few remain. Every pact is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your snare caught ${e.t.name}.`); break;
-    case 'giftLanded': sfx.open(); toast('Your gift has landed.'); break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
+    case 'giftLanded': sfx.open(); cast?.say('gift'); toast('Your gift has landed.'); break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
   }
 }
 function finish(e) {
   const p = sim.player, won = e.type === 'over'; endT = won ? 1.6 : 2.4; won ? sfx.win() : sfx.lose(); closePanel();
   $('verdict').textContent = won ? 'The throne is yours' : `You finished ${ord(p.place)}`;
-  $('how').textContent = won ? 'Fifteen rivals fell and the sea took the rest. You rule what is left.' : e.by && !e.by.beast ? `${e.by.name} brought you down.` : `You ${(cause[e.kind] || 'died').replace('was', 'were')}.`;
+  $('how').textContent = won ? `Fifteen harbours are in mourning. ${home} gets its wall.` : e.by && !e.by.beast ? `${e.by.name} of ${e.by.home} brought you down. ${home} waits for the flood.` : `You ${(cause[e.kind] || 'died').replace('was', 'were')}. ${home} waits for the flood.`;
   $('tally').innerHTML = [['Survived', clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Favour', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
   const r = store.get('record', { wins: 0, played: 0, best: 16 }); store.set('record', { wins: r.wins + won, played: r.played + 1, best: Math.min(r.best, p.place) });
   const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 1 ? 1.5 : 1)), was = P.level(prof).l; prof.xp += xp;
@@ -196,7 +201,7 @@ function hud() {
   setHTML('favour', `<b>${Math.round(p.favour)}</b> favour`);
   const i = sim.interactable(p); setHTML('prompt', i && p.alive && !count && panel !== 'pack' ? `<kbd>E</kbd> ${i.act}` : '');
   const f = p.alive ? view.lookedAt() : null, ally = f && !f.beast && sim.allied(p, f), near = f && Math.hypot(f.x - p.x, f.z - p.z) < 16;
-  setHTML('target', !f ? '' : f.beast ? f.name : f.spar ? 'Sparring partner' : yard === 'hall' ? TRAITS[f.trait].name : `<b>${f.name}</b>, ${TRAITS[f.trait].name.toLowerCase()}, ${f.hp > 75 ? 'healthy' : f.hp > 40 ? 'wounded' : 'badly hurt'}${ally ? ', sworn to you' : near && !sim.pactsOver && !yard ? '<br><kbd>T</kbd> Offer a pact' : ''}`);
+  setHTML('target', !f ? '' : f.beast ? f.name : f.spar ? 'Sparring partner' : yard === 'hall' ? TRAITS[f.trait].name : `<b>${f.name}</b> of ${f.home}, ${TRAITS[f.trait].name.toLowerCase()}, ${f.hp > 75 ? 'healthy' : f.hp > 40 ? 'wounded' : 'badly hurt'}${ally ? ', sworn to you' : near && !sim.pactsOver && !yard ? '<br><kbd>T</kbd> Offer a pact' : ''}`);
   const x = $('cross'); x.className = (p.drawing ? 'draw ' : '') + (f && !ally ? 'foe' : ''); x.style.setProperty('--d', `${34 - p.draw * 24}px`);
   if (panel) drawPanel(); if (yard) $('map').style.visibility = 'hidden'; else drawMap();
 }
@@ -221,14 +226,19 @@ function input() {
   const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, dodge: roll, crouch, fire: mouse.fire && panel !== 'pack' && sim.world.yard !== 'hall', pressed: tap && panel !== 'pack' && sim.world.yard !== 'hall', block: mouse.block, yaw: view.yaw, aim: null };
   if (i.run && (i.x || i.z)) crouch = i.crouch = false; if (sim.player.drawing) i.aim = view.aim(); return i;
 }
+// Runs the hosts and the audience figure.
+function onAir(dt) { cast.tick(dt); if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = ''; setHTML('live', `<b>LIVE</b>${cast.viewers.toFixed(1)} million watching`); }
+$('roll').onanimationend = () => ($('roll').className = '');
+function callRoll() { const f = cast.roll(), r = $('roll'); if (!f.length) return; r.innerHTML = `<h3>Lost since the last tide</h3>${f.map(a => `<p>${a === sim.player ? 'You' : a.name}, ${a.home}</p>`).join('')}`; r.className = ''; void r.offsetWidth; r.className = 'on'; sfx.toll(f.length); }
 // Flashes the crosshair: hit, blocked, counter ready or kill.
 function mark(k) { const c = $('mark'); c.className = ''; void c.offsetWidth; c.className = k; }
 function advance(dt) {
   const p = sim.player;
   if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
   if (stop > 0) { stop -= dt; return; }
-  if (mode === 'intro') { introT += dt; view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Sixteen boats. Seven tides. One throne.' : introT < 7.2 ? `You are the ${CALLINGS[calling].name.toLowerCase()}.` : 'Climb, or drown.'; if (introT >= INTRO) land(); return; }
-  if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) sfx.craft(); if (count > 1) return; }
+  if (mode === 'intro') { introT += dt; view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Sixteen harbours. One sea wall.' : introT < 7.2 ? `You are the claimant from ${home}.` : 'If you fall, the sea takes them next.'; if (introT >= INTRO) land(); return; }
+  if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); if (Math.ceil(count) === 1) cast?.say('go'); } if (cast) onAir(dt); if (count > 1) return; }
+  if (cast && !(count > 0)) onAir(dt);
   acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
   if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.1) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
   ambience(1 - sim.living().length / 16, sim.squall > 0);

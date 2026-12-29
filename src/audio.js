@@ -20,6 +20,8 @@ function tone(freq, dur, vol, type = 'sine', to = freq, delay = 0) {
 export const sfx = {
   step: v => noise(0.07, 300, 0.09 * v, 'lowpass', 120), swing: v => noise(0.2, 700, 0.3 * v, 'bandpass', 2200, 2),
   hit: v => { noise(0.13, 900, 0.6 * v, 'lowpass', 140); tone(130, 0.12, 0.5 * v, 'triangle', 60); }, block: v => { tone(620, 0.16, 0.25 * v, 'square', 480); noise(0.08, 2500, 0.3 * v); },
+  drum: n => { tone(62, 0.35, 0.55 + n * 0.03, 'sine', 38); noise(0.08, 200, 0.4, 'lowpass', 80); },
+  toll: n => { for (let i = 0; i < Math.min(n, 6); i++) { tone(130.8, 2.6, 0.22, 'sine', 129, i * 0.9); tone(311, 1.6, 0.07, 'sine', 309, i * 0.9); } },
   parry: v => { tone(1760, 0.5, 0.22 * v, 'triangle', 1700); tone(2640, 0.35, 0.12 * v, 'sine', 2600); noise(0.06, 5000, 0.4 * v, 'highpass'); },
   crit: () => { tone(90, 0.28, 0.6, 'triangle', 42); noise(0.2, 1600, 0.6, 'lowpass', 120); },
   hurt: () => tone(190, 0.2, 0.3, 'sawtooth', 90), shoot: v => { tone(240, 0.12, 0.3 * v, 'triangle', 90); noise(0.22, 2600, 0.2 * v, 'highpass', 5000); },

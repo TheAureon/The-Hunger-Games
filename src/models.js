@@ -229,3 +229,23 @@ export function icons(ids) { // photographs each item model once, at start-up
   gl.dispose(); gl.forceContextLoss(); return out;
 }
 const WEAPON_LIKE = new Set(['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts', 'arrows']);
+
+// The wrecked supply barge: two broken halves with cargo spilled between them.
+export function wreck() {
+  const r = new THREE.Group(), D = '#3b2a22', B = '#5a4030';
+  for (const s of [1, -1]) {
+    const h = new THREE.Group(); h.position.set(s * 6.8, 0.5, 0); h.rotation.set(s * 0.1, 0, s * 0.16); r.add(h);
+    part(h, 'box', [6.4, 0.3, 3.6], D, 0, 0, 0); for (const z of [1.8, -1.8]) { const w = part(h, 'box', [6.4, 1.7, 0.2], B, 0, 0.8, z); w.rotation.x = z * 0.14; }
+    for (let i = 0; i < 4; i++) for (const z of [1.95, -1.95]) part(h, 'box', [0.22, 2.3 + (i % 2) * 0.5, 0.24], D, i * 1.7 - 2.6, 1.1, z).rotation.x = z * 0.13;
+    part(h, 'box', [0.25, 1.9, 3.7], B, s * 3.2, 0.9, 0); for (let i = 0; i < 3; i++) part(h, 'box', [1.3 + i * 0.3, 0.14, 0.3], B, -s * 3.6, 0.3 + i * 0.6, i - 1).rotation.z = i * 0.2 - 0.2;
+    part(h, 'cyl', [0.1, 0.14, s > 0 ? 7.5 : 3, 6], D, 0, s > 0 ? 3.7 : 1.5, 0).rotation.z = -s * 0.25;
+  }
+  part(r, 'box', [2.6, 2.2, 0.05], '#ff6f52', 9.1, 5.6, 0).rotation.z = -0.1;
+  for (const [x, z] of [[-3, 1], [3.2, -1], [0, 3.6]]) { part(r, 'cyl', [0.05, 0.05, 1.5, 5], D, x, 0.75, z); part(r, 'ico', [0.16, 1], '#ff8a4a', x, 1.55, z, { emissive: '#ff6a2a', emissiveIntensity: 2.6 }); }
+  return r;
+}
+// A clockwork gull that carries the broadcast's eye.
+export function gull() {
+  const r = new THREE.Group(); part(r, 'cone', [0.13, 0.6, 5], '#b9a06a', 0, 0, 0, { metalness: 0.7, roughness: 0.4 }).rotation.x = -1.57; r.userData.wings = [1, -1].map(s => { const g = new THREE.Group(); part(g, 'box', [0.7, 0.02, 0.22], '#d9d2bd', s * 0.38, 0, 0); r.add(g); return g; });
+  part(r, 'ico', [0.075, 1], '#ff3d2a', 0, -0.07, -0.26, { emissive: '#ff3d2a', emissiveIntensity: 3 }); return r;
+}

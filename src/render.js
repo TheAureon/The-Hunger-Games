@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, crate, kite, skiff, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, wreck, gull, crate, kite, skiff, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -61,6 +61,8 @@ export class View {
     const mg = new THREE.BufferGeometry(); this.motePos = Float32Array.from({ length: 360 }, () => Math.random() * 40); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(360), 3));
     this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: this.paint.glow[1], size: 0.09, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); this.motes.frustumCulled = false; this.motes.userData.own = true; s.add(this.motes);
     this.slash = new THREE.Mesh(new THREE.RingGeometry(0.9, 2, 20, 1, 0, 2.4), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
+    if (sim.world.barge) { const b = sim.world.barge, w = wreck(); w.position.set(b.x, b.y, b.z); w.rotation.y = b.yaw; s.add(w); }
+    this.gulls = sim.world.yard ? [] : [0, 1].map(() => { const g = gull(); s.add(g); return g; });
     this.bars = new Map(); if (this.hall) this.buildHall();
   }
   label(text, sub = '') {
@@ -80,7 +82,7 @@ export class View {
     const g = new THREE.PointLight(L, 90, 34, 1.5); g.position.set(0, 3.6, -3); H.add(g);
     for (const [x, z, c] of [[-10, -11, '#5fe6d0'], [10, -11, '#5fe6d0'], [-13, 7, '#ff9a5e'], [13, 7, '#ff9a5e']]) { part(H, 'cyl', [0.02, 0.02, 4, 3], D, x, 6, z); part(H, 'ico', [0.22, 1], c, x, 3.9, z, { emissive: c, emissiveIntensity: 2.2 }); const l = new THREE.PointLight(c, 22, 13, 1.6); l.position.set(x, 3.7, z); H.add(l); }
     for (let i = 0; i < 9; i++) { const x = [-7, 7, -16, 16, -15, 15, 5, -6, 8][i], z = [15, 15, -2, -2, 10, 11, -16, -17, 16][i]; const c = crate(1 + (i % 3), 'crate'); c.position.set(x, 0.05, z); c.rotation.y = i; H.add(c); }
-    this.sim.actors.forEach((a, i) => { if (i) { const l = this.label(a.name); l.position.y = 2.45; l.scale.multiplyScalar(0.72); this.people[i].root.add(l); } });
+    this.sim.actors.forEach((a, i) => { if (i) { const l = this.label(a.name, a.home); l.position.y = 2.45; l.scale.multiplyScalar(0.72); this.people[i].root.add(l); } });
   }
   buildSky() {
     this.skyU = { top: { value: C('#3f9fc4') }, low: { value: C('#ffc9a0') }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: C('#fff') }, night: { value: 0 } };
@@ -286,6 +288,7 @@ export class View {
     }
     const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(s.player.weapon) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(s.player.weapon === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.25 + nf * 0.75; this.motes.visible = mode !== 'menu';
+    this.gulls.forEach((g, i) => { g.visible = mode !== 'menu'; const w = t * (0.35 - i * 0.1) + i * 2.6, R = 7 + i * 5; g.position.set(p.x + Math.cos(w) * R, p.y + 4.2 + i * 1.6 + Math.sin(t * 1.3 + i) * 0.5, p.z + Math.sin(w) * R); g.rotation.set(0.12, Math.atan2(g.position.x - p.x, g.position.z - p.z), 0); g.userData.wings.forEach((q, j) => (q.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.45)); });
     if (this.great) this.great.scale.setScalar(1 + Math.sin(t * 5) * 0.015);
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }
     this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.visible = b.m.position.distanceTo(this.camera.position) > 1.6; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });

@@ -1,4 +1,5 @@
 // Match rules. No rendering or DOM here, so whole matches can run headless in tests.
+import { HOMES } from './data.js';
 import { World, rng } from './world.js';
 import { WEAPONS, RECIPES, GIFTS, RIVALS, TRAITS, DIFFICULTY, TIDES, STACK, PACK, HOTBAR, USABLE, BEASTS } from './data.js';
 import { think, act } from './ai.js';
@@ -24,7 +25,7 @@ class Actor {
 
 const MELEE = 0.8; // scales every hand weapon; lower means longer fights
 export class Sim {
-  constructor({ seed = 1, calling = 'diver', difficulty = 'rough', autopilot = false, perks = [], yard = false, arena = 'forest', pace = 1 } = {}) {
+  constructor({ seed = 1, calling = 'diver', difficulty = 'rough', autopilot = false, perks = [], yard = false, arena = 'forest', pace = 1, home = HOMES[0] } = {}) {
     nextId = 1;
     this.world = new World(seed, yard, arena); this.pace = pace; this.tents = [];
     this.r = rng(seed ^ 0x9e3779b9);
@@ -36,12 +37,16 @@ export class Sim {
     this.actors = [];
     const roster = yard ? [['You', null]] : [['You', null], ...RIVALS], turn = this.r() * 6.28;
     const slots = roster.map((_, i) => i).sort(() => this.r() - 0.5);
-    roster.forEach(([name, trait], i) => {
-      const p = this.world.shore(turn + (slots[i] / roster.length) * Math.PI * 2, 1.6);
+    // Everyone lands on one beach, in a crescent below the wreck.
+    if (!yard) this.world.wreck(turn); this.quiet = 0; this.meddled = 0;
+    roster.forEach(([name, trait, from], i) => {
+      const p = this.world.shore(turn + (slots[i] - (roster.length - 1) / 2) * 0.038, 1.6);
       const a = new Actor(name, p.x, p.z);
       a.y = this.world.height(p.x, p.z); a.yaw = yawTo(a, { x: 0, z: 0 }); a.landing = { ...p, yaw: a.yaw };
+      a.home = from || home;
       if (trait) { a.trait = trait; a.aggr = Math.max(0.05, TRAITS[trait].aggr + this.diff.aggr); a.calling = Object.keys({ diver: 1, fowler: 1, mason: 1, gleaner: 1 })[i % 4]; }
       else { a.isPlayer = true; a.calling = calling; a.auto = autopilot; a.trait = 'steadfast'; a.aggr = 0.4; a.perks = new Set(perks); a.hot = Array(HOTBAR).fill(null); if (a.perks.has('darling')) a.favour = 30; if (calling === 'fowler') this.give(a, { snare: 1 }); }
+      a.rush = !!trait && this.r() < 0.3 + a.aggr * 0.7;
       this.actors.push(a);
     });
     this.player = this.actors[0];
@@ -222,6 +227,7 @@ export class Sim {
     t.alive = false; t.hp = 0; t.diedAt = this.time;
     if (t.beast) { this.emit('beastDown', { t, by }); if (by && !by.beast) { this.give(by, { food: 1 }); this.addFavour(by, t.kind === 'bogback' ? 15 : 8); } return; }
     // Hits soon before a drowning or fall still earn the kill.
+    this.quiet = this.time;
     const killer = by && !by.beast ? by : null;
     t.place = this.living().length + 1;
     if (killer) { killer.kills++; this.addFavour(killer, 25); if (killer.hp > 0) killer.foes.delete(t.id); }
@@ -376,6 +382,10 @@ export class Sim {
     this.time += dt;
     if (!this.world.yard) { this.stepSea(dt); this.stepSquall(dt); }
     if (this.stalkAt.length && this.time > this.stalkAt[0] && !this.world.yard) { this.stalkAt.shift(); const l = this.living(); this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : l[Math.floor(this.r() * l.length)]); }
+    // The Wardens dislike a dull show.
+    if (!this.world.yard && this.clock > 150 && this.time - this.quiet > 70 * Math.sqrt(this.pace) && this.living().length > 3) {
+      this.quiet = this.time; this.emit('bored'); if (this.meddled++ % 2 || this.squall > 0) this.loosePack(this.player.alive && this.r() < 0.5 ? this.player : this.living()[0]); else { this.squall = 24; this.emit('squall'); }
+    }
     for (const a of this.actors) {
       if (!a.alive) continue;
       if (a.isPlayer && !a.auto) this.stepPlayer(a, input, dt);

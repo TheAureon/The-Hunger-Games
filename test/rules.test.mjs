@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Sim, yawTo } from '../src/sim.js';
 import { CALLINGS, PERKS, PACK } from '../src/data.js';
 import { Yard, TRIAL } from '../src/yard.js';
+import { Cast } from '../src/cast.js';
 import { duel } from './duel.mjs';
 import { Hall } from '../src/hall.js';
 import * as P from '../src/profile.js';
@@ -72,6 +73,11 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   [s, p, t] = mk(); p.blocking = true; for (let i = 0; i < 30; i++) s.upkeep(p, 1 / 60); s.damage(p, 30, t, 'hatchet'); assert(p.hp < 100 && p.hp > 90 && p.blocking); t.heavy = true; s.damage(p, 30, t, 'hatchet'); assert(!p.blocking && p.recoil > 0);
   [s, p, t] = mk(); t.x += 50; s.addWeapon(p, 'cutlass'); p.weapon = 'cutlass'; s.step(1 / 60, { ...idle, pressed: true }); assert(p.attack); const first = p.attack; for (let i = 0; i < 28; i++) s.step(1 / 60, idle); s.step(1 / 60, { ...idle, pressed: true }); assert.equal(p.attack, first); for (let i = 0; i < 12; i++) s.step(1 / 60, idle); assert(p.attack && p.attack !== first);
   const won = k => { let hp = 0; for (let i = 0; i < 12; i++) hp += duel(k, 'cutlass', 'hatchet', 'rough', i).hp; return hp / 12; }; const m = won('mash'), b = won('block'), d = won('dodge'); assert(b > m + 5 && d > m + 5, `mash ${m} block ${b} dodge ${d}`);
+}
+{ // One beach, one wreck, sixteen harbours
+  for (let seed = 1; seed < 9; seed++) { const s = new Sim({ seed, home: 'Eelgate' }), b = s.world.barge; assert(s.actors.every(a => Math.hypot(a.x - b.x, a.z - b.z) < 65)); assert.equal(new Set(s.actors.map(a => a.home)).size, 16); assert(s.world.crates.filter(c => Math.hypot(c.x - b.x, c.z - b.z) < 12).length >= 10); assert(s.world.nodes.every(n => Math.hypot(n.x - b.x, n.z - b.z) > 13)); }
+  const s = new Sim({ seed: 4 }), said = [], c = new Cast(s, (w, t) => said.push(w + t)); for (const k of ['open', 'go', 'first', 'kill', 'death', 'low', 'five', 'two', 'gift', 'bored']) for (let i = 0; i < 4; i++) { c.say(k, { t: 'A', home: 'B', n: 3 }); c.wait = 0; c.tick(0.1); }
+  assert.equal(said.length, 40); assert(said.every(l => !/[{}]|undefined/.test(l)), said.join('|')); assert(c.viewers > 2);
 }
 { // Shelter keeps the storm off
   const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);

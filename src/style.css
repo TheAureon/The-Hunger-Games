@@ -85,3 +85,9 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #mark.hit,#mark.down,#mark.blk,#mark.crit{animation:mark .28s ease-out}#mark.down{--k:var(--coral);animation-duration:.6s}#mark.blk{--k:#8fa3a6}#mark.crit{--k:#ffd65a;animation-duration:.5s}
 #mark.open{--k:#ffd65a;animation:open 1.4s linear}
 @keyframes mark{0%{opacity:1;scale:1.5}100%{opacity:0;scale:1}}@keyframes open{0%,80%{opacity:1;scale:1.5}100%{opacity:0;scale:1.5}}
+#cast{left:16px;bottom:16px;width:min(300px,25vw);text-shadow:0 1px 4px #000,0 0 2px #000}#cast p{margin:0}#live{font-size:14px;font-weight:700}#live b{background:#d8331f;padding:1px 7px;margin-right:7px;text-shadow:none}#say{margin-top:6px!important;font-size:16px;line-height:1.35;min-height:4em}#say b{color:#ffc878}
+#roll{left:50%;width:min(560px,48vw);margin-left:calc(min(560px,48vw)/-2);top:74px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;text-align:center;opacity:0;text-shadow:0 2px 8px #000}#roll.on{animation:roll 8s both}#roll h3{width:100%;margin:0 0 4px;font:800 24px/1.1 "Saira Condensed",sans-serif}#roll p{margin:0;font-size:15px}
+@keyframes roll{0%,100%{opacity:0}10%,85%{opacity:1}}
+.hall #cast,.menu #cast,.end #cast,.end #roll{display:none}
+@media(max-width:1000px){#cast{bottom:128px;width:min(260px,34vw)}#say{font-size:14px}}
+#hud:has(#roll.on) #toast{top:215px}

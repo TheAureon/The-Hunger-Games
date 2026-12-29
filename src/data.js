@@ -87,12 +87,14 @@ export const TRAITS = {
   opportunist: { name: 'Opportunist', aggr: 0.5,  truce: 0.75, betray: 0.7 },
 };
 
+export const HOMES = ['Gallowmere', 'Tarn Harbour', 'Eelgate', 'Cold Anchorage', 'Merrow Steps'];
+// Name, temper and the harbour each one fights for.
 export const RIVALS = [
-  ['Orsolya Vane', 'steadfast'], ['Tam Quillon', 'wary'], ['Isaura Pell', 'proud'],
-  ['Brannoch Dray', 'proud'], ['Neve Castellan', 'opportunist'], ['Udo Marrick', 'steadfast'],
-  ['Sabela Roux', 'opportunist'], ['Corin Ashdown', 'wary'], ['Yevka Thorne', 'proud'],
-  ['Lucan Obery', 'opportunist'], ['Mirren Stole', 'steadfast'], ['Dace Halloran', 'proud'],
-  ['Fenna Brisk', 'wary'], ['Osric Lamb', 'steadfast'], ['Zell Whitlow', 'opportunist'],
+  ['Orsolya Vane', 'steadfast', 'Saltmarrow'], ['Tam Quillon', 'wary', 'Fennick Quay'], ['Isaura Pell', 'proud', 'High Corrow'],
+  ['Brannoch Dray', 'proud', 'Dray Head'], ['Neve Castellan', 'opportunist', 'Castel Rock'], ['Udo Marrick', 'steadfast', 'Low Marrick'],
+  ['Sabela Roux', 'opportunist', 'Rouxhaven'], ['Corin Ashdown', 'wary', 'Ashdown Pier'], ['Yevka Thorne', 'proud', 'Thornmouth'],
+  ['Lucan Obery', 'opportunist', 'Obery Sound'], ['Mirren Stole', 'steadfast', 'Stolewick'], ['Dace Halloran', 'proud', 'Hallow Bar'],
+  ['Fenna Brisk', 'wary', 'Briskwater'], ['Osric Lamb', 'steadfast', 'Lambs Landing'], ['Zell Whitlow', 'opportunist', 'Whitlow Reach'],
 ];
 
 // guard, heavy: how often rivals block or wind up a heavy blow. tell: speed of their wind-up. tempo: gap between their swings.
