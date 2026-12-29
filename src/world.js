@@ -1,0 +1,149 @@
+// The island: height field, colliders, things to gather and open.
+export function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const CELL = 2, N = 216, HALF = (CELL * N) / 2;
+const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+
+export class World {
+  constructor(seed) {
+    this.seed = seed;
+    const r = (this.r = rng(seed));
+    const perm = Array.from({ length: 1024 }, () => r());
+    const hash = (x, y) => perm[(Math.imul(x, 73) ^ Math.imul(y, 179)) & 1023];
+    const noise = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), u = smooth(0, 1, x - xi), v = smooth(0, 1, y - yi);
+      const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+      return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+    };
+    this.h = new Float32Array((N + 1) * (N + 1));
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const x = i * CELL - HALF, z = j * CELL - HALF;
+      const ang = Math.atan2(z, x), d = Math.hypot(x, z);
+      const coast = 182 + noise(Math.cos(ang) * 2.4 + 9, Math.sin(ang) * 2.4 + 9) * 16;
+      const t = d / coast;
+      let y = t < 1 ? 35 * Math.pow(1 - t, 0.92) + 0.4 : -(t - 1) * 60 + 0.4;
+      const rough = smooth(0.08, 0.3, t) * (1 - smooth(0.85, 1, t));
+      y += (noise(x / 38, z / 38) * 3.4 + noise(x / 15 + 40, z / 15) * 1.1) * rough;
+      const top = smooth(20, 11, d);          // flat summit court
+      y = y * (1 - top) + 35.6 * top;
+      this.h[j * (N + 1) + i] = y;
+    }
+    this.colliders = [];
+    this.grid = new Map();
+    this.nodes = [];    // gatherable things
+    this.crates = [];
+    this.springs = [];
+    this.ruins = [];
+    this.populate();
+  }
+  // Height using the same triangles the mesh is drawn with, so feet touch the ground.
+  height(x, z) {
+    const fx = Math.min(N - 0.001, Math.max(0, (x + HALF) / CELL)), fz = Math.min(N - 0.001, Math.max(0, (z + HALF) / CELL));
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, W = N + 1, h = this.h;
+    const a = h[j * W + i], b = h[j * W + i + 1], c = h[(j + 1) * W + i], d = h[(j + 1) * W + i + 1];
+    return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  }
+  slope(x, z) {
+    return Math.hypot(this.height(x + 1, z) - this.height(x - 1, z), this.height(x, z + 1) - this.height(x, z - 1)) / 2;
+  }
+  addCollider(x, z, r, h = 5) {
+    const c = { x, z, r, top: this.height(x, z) + h };
+    this.colliders.push(c);
+    const k = `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
+    if (!this.grid.has(k)) this.grid.set(k, []);
+    this.grid.get(k).push(c);
+  }
+  near(x, z) {
+    const out = [], a = Math.floor(x / 8), b = Math.floor(z / 8);
+    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
+      const g = this.grid.get(`${i},${j}`);
+      if (g) out.push(...g);
+    }
+    return out;
+  }
+  spot(minH, maxH, minGap = 0) {
+    for (let k = 0; k < 400; k++) {
+      const a = this.r() * Math.PI * 2, d = 24 + Math.sqrt(this.r()) * 165;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d, y = this.height(x, z);
+      if (y < minH || y > maxH || this.slope(x, z) > 0.75) continue;
+      if (minGap && this.near(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + minGap)) continue;
+      return { x, z, y };
+    }
+    return { x: 30, z: 0, y: this.height(30, 0) };
+  }
+  populate() {
+    const r = this.r;
+    // Summit court: a throne and a ring of columns.
+    this.addCollider(0, 0, 1.5, 5);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2, x = Math.cos(a) * 12.5, z = Math.sin(a) * 12.5;
+      this.ruins.push({ x, z, h: i % 3 === 1 ? 2.2 : 5, r: 0.6 });
+      this.addCollider(x, z, 0.7, 5);
+    }
+    // Ruined halls scattered over the slopes.
+    this.halls = [];
+    for (let k = 0; k < 9; k++) {
+      let s;
+      for (let t = 0; t < 40; t++) { s = this.spot(4, 29, 1); if (this.halls.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 42)) break; }
+      this.halls.push(s);
+      const rot = r() * Math.PI;
+      for (let i = 0; i < 8; i++) {
+        if (r() < 0.2) continue;
+        const u = (i % 4) * 3.4 - 5.1, v = i < 4 ? -3.2 : 3.2;
+        const x = s.x + Math.cos(rot) * u - Math.sin(rot) * v, z = s.z + Math.sin(rot) * u + Math.cos(rot) * v;
+        this.ruins.push({ x, z, h: 1.2 + r() * 3.6, r: 0.5 });
+        this.addCollider(x, z, 0.6, 4);
+      }
+      for (let i = 0; i < 2; i++) this.crate(s.x + (r() - 0.5) * 5, s.z + (r() - 0.5) * 3, 2);
+    }
+    for (let i = 0; i < 9; i++) {
+      const s = this.spot(3 + i * 3, 6.5 + i * 3.1, 2);
+      this.springs.push(s);
+    }
+    const add = (n, type, lo, hi, charges, collide) => {
+      for (let i = 0; i < n; i++) {
+        const s = this.spot(lo, hi, 1.6);
+        if (Math.hypot(s.x, s.z) < 20) continue;
+        const size = 0.75 + r() * 0.6;
+        this.nodes.push({ ...s, type, charges, size, rot: r() * 6.28, id: this.nodes.length });
+        if (collide) this.addCollider(s.x, s.z, collide * size, type === 'rock' ? 1.6 : 6);
+      }
+    };
+    add(300, 'cypress', 2.2, 33, 2, 0.45);
+    add(170, 'coral', 1.4, 22, 2, 0.5);
+    add(130, 'rock', 0.8, 34, 2, 1.0);
+    add(95, 'fibre', 1.5, 34, 1, 0);
+    add(60, 'herb', 5, 34, 1, 0);
+    add(65, 'fruit', 2, 34, 1, 0);
+    for (let i = 0; i < 26; i++) { const s = this.spot(2, 31, 1); this.crate(s.x, s.z, 1); }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.5; this.crate(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 3); }
+  }
+  crate(x, z, tier) {
+    const r = this.r, inv = {}, c = { x, z, y: this.height(x, z), kind: 'crate', tier, inv, open: false, rot: r() * 6.28 };
+    const give = (k, n) => (inv[k] = (inv[k] || 0) + n);
+    if (r() < 0.65) give('food', 1); if (r() < 0.6) give('skin', 1);
+    if (r() < 0.25 + tier * 0.15) give('bandage', 1);
+    const roll = r();
+    if (tier === 3) c.weapon = ['cutlass', 'bow', 'spear', 'cutlass', 'hatchet'][Math.floor(r() * 5)];
+    else if (roll < 0.5 + tier * 0.12) c.weapon = r() < 0.07 * tier ? 'cutlass' : ['knife', 'knife', 'hatchet', 'spear', 'bow'][Math.floor(r() * 5)];
+    if (c.weapon === 'bow' || r() < 0.25) give('arrows', 4 + Math.floor(r() * 5));
+    if (r() < 0.05 + tier * 0.07) c.armour = 60;
+    if (r() < 0.35) give('fibre', 2);
+    if (r() < 0.2) give('snare', 1);
+    this.crates.push(c);
+  }
+  shore(angle, level) {
+    for (let d = 210; d > 4; d -= 1.5) {
+      const x = Math.cos(angle) * d, z = Math.sin(angle) * d;
+      if (this.height(x, z) > level) return { x, z };
+    }
+    return { x: 4, z: 4 };
+  }
+}
