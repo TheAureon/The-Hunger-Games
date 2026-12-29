@@ -67,7 +67,7 @@ function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheet
 function begin(yard = false) {
   startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 11; $('roll').className = ''; $('say').textContent = ''; cast = yard ? null : new Cast(sim, (who, t) => { $('say').innerHTML = `<b>${who}</b> ${t}`; sayT = 7; }); focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
   view.yaw = sim.player.yaw; view.pitch = -0.08; view.cd = undefined; lock();
-  if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E. The boats are straight ahead.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
+  if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E, or use the keys below.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { introT = 0; view.stageIntro(0); setMode('intro'); sfx.horn(); }
 }
 function land() { view.stageIntro(1); const b = sim.world.barge, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is in the wreck. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
 function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* falls back to unlocked mouse look */ } }
@@ -102,7 +102,7 @@ addEventListener('keydown', e => {
   const d = sim.world.yard === 'hall' ? 0 : /^Digit(\d)$/.exec(c)?.[1]; if (d) { if (panel === 'gifts') choose(+d - 1); else if (panel === 'pack' && picked && d <= 6) { sim.assign(p, picked, d - 1); drawPanel(); } else slot(d - 1); return; }
   const use = { KeyQ: ['bandage', 'No bandages. Craft one from fibre and herbs.'], KeyF: ['food', 'No food. Look for fruit bushes and crates.'], KeyR: ['skin', 'No waterskins. Find a spring.'], }[c];
   if (use) { if (!(p.inv[use[0]] > 0)) toast(use[1]); else sim.use(p, use[0]); }
-  if (sim.world.yard === 'hall') { if (c === 'Space') jump = true; return; }
+  if (sim.world.yard === 'hall') { if (c === 'Space') jump = true; if (DOCK[c]) { e.preventDefault(); goTo(DOCK[c]); } return; }
   if (c === 'KeyX') roll = true; if (c === 'Space') jump = true; if (c === 'KeyM') { showMap = !showMap; store.set('map', showMap); hud(); } if (c === 'KeyC') crouch = !crouch; if (c === 'Tab') openPanel('pack'); if (c === 'KeyL') { p.lantern = !p.lantern; sfx.pick(); } if (c === 'KeyB') openPanel('gifts'); if (c === 'KeyT') pact();
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -138,10 +138,17 @@ function choose(i) {
   drawPanel();
 }
 
+function banner(t) { const b = $('banner'); b.textContent = t; b.className = ''; void b.offsetWidth; b.className = 'on'; }
+$('banner').onanimationend = () => ($('banner').className = '');
+// Shortcuts along the bottom of the hall, so nobody has to walk anywhere.
+const DOCK = { Digit1: 'chart', Digit2: 'perks', Digit3: 'board', Digit4: 'mirror', Digit5: 'islet', Enter: 'sail' };
+const goTo = id => handle({ type: 'post', id });
+function drawDock() { const l = P.level(prof), n = P.points(prof), c = Object.keys(CHALLENGES).find(k => !prof.done.includes(k)), g = CHALLENGES[c]; setHTML('dock', [['chart', 1, 'Match', ARENAS[arena].name], ['perks', 2, `Level ${l.l}`, n ? `${n} to spend` : `${l.left} of ${l.need} XP`], ['sail', 'Enter', 'Play', ''], ['board', 3, 'Challenges', g ? `${g.name}, ${Math.min(g.need, prof.stats[g.stat] || 0)} of ${g.need}` : 'All done'], ['mirror', 4, 'Clothes', 'Change your look'], ['islet', 5, 'Training', 'Try every weapon']].map(([id, k, t, s]) => `<button type="button" data-go="${id}" class="${id === 'sail' ? 'go' : ''}"><kbd>${k}</kbd>${t}${s ? `<small>${s}</small>` : ''}</button>`).join('')); }
+$('dock').onclick = e => { const b = e.target.closest('button'); if (b) goTo(b.dataset.go); };
 function line(box, text, ms, max) { const p = document.createElement('p'); p.textContent = text; if ($(box).lastChild?.textContent === text) $(box).lastChild.remove(); $(box).append(p); while ($(box).children.length > max) $(box).firstChild.remove(); setTimeout(() => p.remove(), ms); }
 const toast = t => line('toast', t, 3800, 3), feed = t => line('feed', t, 9000, 6);
 const vol = o => Math.max(0, 1 - Math.hypot(o.x - view.camera.position.x, o.z - view.camera.position.z) / 45);
-const cause = { hunger: 'starved', thirst: 'died of thirst', 'the sea': 'drowned', lightning: 'was struck by lightning', 'falling ice': 'was crushed by falling ice', 'a steam vent': 'was caught by a steam vent', 'dry lightning': 'was struck by lightning', burns: 'burned to death', crawler: 'was killed by a tidecrawler', stalker: 'was run down by fenstalkers', bogback: 'was crushed by a bogback', 'blood loss': 'bled out', poison: 'died of poison', 'the cold': 'froze' };
+const cause = { hunger: 'starved', thirst: 'died of thirst', 'the sea': 'drowned', lightning: 'was struck by lightning', 'falling ice': 'was crushed by falling ice', 'a steam vent': 'was caught by a steam vent', 'dry lightning': 'was struck by lightning', burns: 'burned to death', 'a fall': 'died in a fall', crawler: 'was killed by a tidecrawler', stalker: 'was run down by fenstalkers', bogback: 'was crushed by a bogback', 'blood loss': 'bled out', poison: 'died of poison', 'the cold': 'froze' };
 function handle(e) {
   const me = sim.player, mine = e.a === me;
   switch (e.type) {
@@ -151,7 +158,7 @@ function handle(e) {
     case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); toast(`${ITEMS[k]} +${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
     case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { tick('crafts'); sfx.craft(); toast(`Made: ${e.r.name}`); } break;
-    case 'bored': sfx.horn(); cast?.say('bored'); toast('The Wardens want blood.'); break;
+    case 'bored': sfx.horn(); cast?.say('bored'); banner('The Wardens want blood.'); break;
     case 'death': sfx.bell(); cast?.death(e); if (mode !== 'play' || e.by === me || e.t === me || sim.allied(e.t, me) || Math.hypot(e.t.x - me.x, e.t.z - me.z) < 30) feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
     case 'beastDown': if (e.by === me) tick('beasts'), toast(`${e.t.name} killed. You take its meat.`); break;
     case 'post': if (sim.world.yard === 'hall') { sfx.open(); keys.clear(); if (e.id === 'sail') setTimeout(begin, 0); else if (e.id === 'islet') setTimeout(() => begin(true), 0); else openSheet(e.id); } break;
@@ -161,23 +168,25 @@ function handle(e) {
     case 'crit': if (e.a === me) { cast?.say('crit'); cast?.stir(0.4); stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
     case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
-    case 'stalkers': sfx.howl(); toast('Fenstalkers are loose. They hunt in threes.'); break;
+    case 'stalkers': sfx.howl(); banner('Fenstalkers are loose. They hunt in threes.'); break;
     case 'trialStart': sfx.bell(); toast(`Break ${TRIAL.need} lit fish in ${TRIAL.time} seconds.`); break; case 'fish': sfx.open(); break;
     case 'trialEnd': { const first = e.won && !prof.trial; e.won ? sfx.win() : sfx.lose(); if (first) { prof.trial = true; prof.bonus++; saveProf(); } else if (e.won) { prof.xp += 10; saveProf(); } toast(e.won ? (first ? 'Trial passed. You earned a perk point.' : 'Trial passed. +10 XP.') : `Out of time with ${e.hits} of ${TRIAL.need}. Ring the bell to try again.`); break; }
     case 'partner': sfx.horn(); toast('Your sparring partner steps up.'); break; case 'partnerDown': sfx.bell(); toast('You win the bout.'); break; case 'yardDown': sfx.bell(); toast('You were beaten. Nobody dies here, so dust yourself off.'); break;
     case 'tideWarn': sfx.horn(); toast(e.last ? 'The last tide is coming. It will cover everything.' : 'The tide rises in 30 seconds. Get above the red line.'); break;
     case 'tideRise': sfx.horn(); if (cast) { cast.fallen.length ? callRoll() : toast('The sea is climbing.'); cast.say('tide'); } break;
-    case 'squall': cast?.say('squall'); toast(sim.world.arena.strike.warn); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
+    case 'squall': cast?.say('squall'); banner(sim.world.arena.strike.warn); break; case 'squallEnd': banner('The storm has passed.'); break;
+    case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need a tonic.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} waterskins.` : 'Waterskin filled.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
     case 'betrayal': cast?.say('betrayal'); cast?.stir(2); sfx.bad(); toast(e.by === me ? `You broke your pact with ${e.victim.name}. Your patrons are displeased.` : `${e.by.name} has betrayed you!`); break;
-    case 'pactsOver': toast('Too few remain. Every pact is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your snare caught ${e.t.name}.`); break;
+    case 'pactsOver': banner('Too few remain. Every pact is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your snare caught ${e.t.name}.`); break;
     case 'giftLanded': sfx.open(); cast?.say('gift'); toast('Your gift has landed.'); break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
   }
 }
 function finish(e) {
   const p = sim.player, won = e.type === 'over'; endT = won ? 1.6 : 2.4; won ? sfx.win() : sfx.lose(); closePanel();
   $('verdict').textContent = won ? 'The throne is yours' : `You finished ${ord(p.place)}`;
-  $('how').textContent = won ? `Twenty-three harbours are in mourning. ${home} gets its wall.` : e.by && !e.by.beast ? `${e.by.name} of ${e.by.home} brought you down. ${home} waits for the flood.` : `You ${(cause[e.kind] || 'died').replace('was', 'were')}. ${home} waits for the flood.`;
-  $('tally').innerHTML = [['Survived', clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Favour', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
+  $('how').textContent = won ? `Twenty-three harbours are in mourning. ${home} gets its wall.` : e.by && !e.by.beast ? `You were brought down by the claimant from ${e.by.home}. ${home} waits for the flood.` : `You ${(cause[e.kind] || 'died').replace('was', 'were')}. ${home} waits for the flood.`;
+  { const k = !won && e.by && !e.by.beast, w = k && WEAPONS[e.kind]; $('slayer').innerHTML = k ? `${w ? pic(e.kind) : ''}<div><b>${e.by.name}</b>${w ? `with ${/^(Fists|Twin|Urchin)/.test(w.name) ? '' : 'the '}${w.name.toLowerCase()}` : 'left you to die of your wounds'}, ${Math.ceil(e.by.hp)} health left</div>` : ''; }
+  $('tally').innerHTML = [['Survived', sim.pace > 1 ? `Day ${1 + Math.floor(sim.time / 560)}` : clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Favour', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
   const r = store.get('record', { wins: 0, played: 0, best: 24 }); store.set('record', { wins: r.wins + won, played: r.played + 1, best: Math.min(r.best, p.place) });
   const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 1 ? 1.5 : 1)), was = P.level(prof).l; prof.xp += xp;
   tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (sim.pace > 1 && p.place <= 3) tick('longThree');
@@ -187,7 +196,7 @@ function finish(e) {
 // ---- HUD ----
 const setHTML = (id, h) => { const e = $(id); if (e._h !== h) { e._h = h; e.innerHTML = h; } };
 const EFFECTS = p => [
-  p.bleed > 0 && ['Bleeding', '#ff4f3a'], p.burn > 0 && ['Burning', '#ff8a3a'], p.sheltered && ['Sheltered', '#7fae8a'], p.poison > 0 && ['Poisoned', '#b06bd8'], p.warmth < 8 ? ['Freezing', '#9fd8ff'] : p.warmth < 35 && ['Cold', '#6fb4e8'], p.wet > 40 && ['Soaked', '#4f9bd0'],
+  p.bleed > 0 && ['Bleeding', '#ff4f3a'], p.burn > 0 && ['Burning', '#ff8a3a'], p.leg > 0 && ['Broken leg', '#e8e0c8'], p.infected && ['Infected', '#8fc04a'], p.heat && ['Heatstroke', '#ffb03a'], p.sheltered && ['Sheltered', '#7fae8a'], p.poison > 0 && ['Poisoned', '#b06bd8'], p.warmth < 8 ? ['Freezing', '#9fd8ff'] : p.warmth < 35 && ['Cold', '#6fb4e8'], p.wet > 40 && ['Soaked', '#4f9bd0'],
   p.resting ? ['Resting', '#5fe6d0'] : p.fatigue > 55 && ['Exhausted', '#b8b8a8'], p.food < 15 && ['Starving', '#d99a3a'], p.water < 15 && ['Parched', '#d9c23a'], p.crouch && sim.world.cover(p.x, p.z) > 0.55 && ['Hidden', '#6fae5a'], p.healLeft > 0 && ['Mending', '#7fe08a'],
 ].filter(Boolean);
 function hud() {
@@ -203,7 +212,7 @@ function hud() {
   const f = p.alive ? view.lookedAt() : null, ally = f && !f.beast && sim.allied(p, f), near = f && Math.hypot(f.x - p.x, f.z - p.z) < 16, known = near || ally || yard;
   setHTML('target', !f || !known ? '' : f.beast ? f.name : f.spar ? 'Sparring partner' : yard === 'hall' ? TRAITS[f.trait].name : `<b>${f.name}</b> of ${f.home}, ${TRAITS[f.trait].name.toLowerCase()}, ${f.hp > 75 ? 'healthy' : f.hp > 40 ? 'wounded' : 'badly hurt'}${ally ? ', sworn to you' : near && !sim.pactsOver && !yard ? '<br><kbd>T</kbd> Offer a pact' : ''}`);
   const x = $('cross'); x.className = (p.drawing ? 'draw ' : '') + (f && !ally ? 'foe' : ''); x.style.setProperty('--d', `${34 - p.draw * 24}px`);
-  if (panel) drawPanel(); if (yard) $('map').style.visibility = 'hidden'; else drawMap();
+  if (yard === 'hall') drawDock(); if (panel) drawPanel(); if (yard) $('map').style.visibility = 'hidden'; else drawMap();
 }
 const mapC = $('map').getContext('2d'), base = document.createElement('canvas'); base.width = base.height = 75; const baseC = base.getContext('2d');
 function drawMap() {

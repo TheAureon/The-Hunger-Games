@@ -29,8 +29,8 @@ export function think(sim, a) {
   const w = sim.world, r = sim.r, T = TRAITS[a.trait], ground = w.height(a.x, a.z), safe = sim.dangerLevel() + 1.2;
   const left = sim.living().length, late = Math.min(0.9, sim.clock / 700);
   a.crouch = false; a.lantern = a.isPlayer ? a.lantern : a.carry && sim.isNight() && a.plan?.mode !== 'lurk';
-  if (a.healLeft <= 0 && (a.hp < 55 || (a.bleed > 4 && a.hp < 80)) && a.hurtT > 2) sim.use(a, 'bandage');
-  if (a.poison > 3) sim.use(a, 'tonic');
+  if (a.healLeft <= 0 && (a.hp < 55 || (a.bleed > 4 && a.hp < 80) || a.leg > 20) && a.hurtT > 2) sim.use(a, 'bandage');
+  if (a.poison > 3 || a.infected) sim.use(a, 'tonic');
   if (a.food < 45) sim.use(a, 'food');
   if (a.water < 45) sim.use(a, 'skin');
   if (!a.attack && !a.drawing) a.weapon = best(a);

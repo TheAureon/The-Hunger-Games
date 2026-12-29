@@ -7,20 +7,23 @@ export const WEAPONS = {
   spear:   { name: 'Reed spear',  dmg: 20, reach: 3.1, arc: 0.42, dur: 0.66, stam: 10 },
   cutlass: { name: 'Cutlass',     dmg: 25, reach: 2.3, arc: 1.0,  dur: 0.6,  stam: 12, bleed: 0.3 },
   twins:   { name: 'Twin hooks',  dmg: 13, reach: 1.9, arc: 1.0,  dur: 0.3,  stam: 6, bleed: 0.25 },
-  maul:    { name: 'Anchor maul', dmg: 38, reach: 2.4, arc: 0.8,  dur: 1.0,  stam: 20, stagger: 0.7 },
+  maul:    { name: 'Anchor maul', dmg: 38, reach: 2.4, arc: 0.8,  dur: 1.0,  stam: 20, stagger: 0.7, blunt: true },
   glaive:  { name: 'Oar glaive',  dmg: 26, reach: 3.2, arc: 1.3,  dur: 0.85, stam: 15, sweep: true },
+  trident: { name: 'Eel trident', dmg: 23, reach: 2.9, arc: 0.5,  dur: 0.72, stam: 12, bleed: 0.45, like: 'spear' },
+  mace:    { name: 'Bell mace',   dmg: 24, reach: 2.0, arc: 0.85, dur: 0.7,  stam: 13, stagger: 0.3, blunt: true },
+  axe:     { name: 'Shipwright’s axe', dmg: 34, reach: 2.5, arc: 1.1, dur: 0.95, stam: 19, bleed: 0.35, sweep: true, like: 'maul' },
   darts:   { name: 'Urchin darts', dmg: 9, reach: 30,  arc: 0,    dur: 0.45, stam: 3, ranged: true, poison: 7, ammo: 'darts' },
   bow:     { name: 'Bow',         dmg: 13, reach: 60,  arc: 0,    dur: 0.5,  stam: 4, ranged: true, ammo: 'arrows' },
 };
 // How good each weapon is, used by rivals to judge a fight.
-export const WEAPON_RANK = { fists: 0.5, knife: 0.85, hatchet: 1, spear: 1.1, bow: 1.15, darts: 0.95, twins: 1.2, cutlass: 1.35, maul: 1.3, glaive: 1.4 };
+export const WEAPON_RANK = { fists: 0.5, knife: 0.85, hatchet: 1, spear: 1.1, bow: 1.15, darts: 0.95, twins: 1.2, cutlass: 1.35, maul: 1.3, glaive: 1.4, trident: 1.25, mace: 1.2, axe: 1.35 };
 
 export const ITEMS = {
-  food: 'Dried fish', skin: 'Waterskin', bandage: 'Bandage', arrows: 'Arrow',
+  food: 'Dried fish', skin: 'Waterskin', flask: 'Empty waterskin', bandage: 'Bandage', arrows: 'Arrow',
   wood: 'Wood', stone: 'Stone', fibre: 'Fibre', herb: 'Herb', snare: 'Snare', tonic: 'Tonic', darts: 'Urchin dart',
 };
 // How many of each fit in one pack space, and how many spaces you carry.
-export const STACK = { food: 3, skin: 3, bandage: 3, tonic: 3, snare: 2, arrows: 15, darts: 10, wood: 8, stone: 8, fibre: 8, herb: 8 };
+export const STACK = { food: 3, skin: 3, flask: 3, bandage: 3, tonic: 3, snare: 2, arrows: 15, darts: 10, wood: 8, stone: 8, fibre: 8, herb: 8 };
 export const PACK = 12, HOTBAR = 6;
 export const USABLE = ['bandage', 'food', 'skin', 'tonic', 'snare'];
 
@@ -61,6 +64,7 @@ export const RECIPES = [
   { id: 'tonic',   name: 'Tonic',        need: { herb: 3 }, give: { tonic: 1 } },
   { id: 'darts',   name: 'Urchin darts ×4', need: { wood: 1, herb: 2 }, give: { darts: 4 } },
   { id: 'maul',    name: 'Anchor maul',  need: { wood: 3, stone: 4 }, weapon: 'maul' },
+  { id: 'mace',    name: 'Bell mace',    need: { wood: 2, stone: 3 }, weapon: 'mace' },
   { id: 'tent',    name: 'Shelter',      need: { wood: 4, fibre: 2 }, place: 'tent' },
   { id: 'fire',    name: 'Campfire',     need: { wood: 3 }, place: 'fire' },
 ];

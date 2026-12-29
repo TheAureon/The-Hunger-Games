@@ -30,6 +30,8 @@ Between matches you walk around the Upturned Hull: the chart table sets the isla
 
 Every claimant fights for a home harbour, whose prize is a sea wall. All twenty-four land on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
 
+In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
+
 There are four arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens) and two match lengths.
 
 ## Working on it

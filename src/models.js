@@ -1,4 +1,5 @@
 // Low-poly people, weapons and props, built from primitives.
+import { WEAPONS } from './data.js';
 import * as THREE from 'three';
 
 const mats = new Map();
@@ -16,6 +17,7 @@ export function part(parent, kind, args, color, x = 0, y = 0, z = 0, opts) {
   return m;
 }
 
+const like = w => WEAPONS[w]?.like || w; // some weapons share another's swing
 const WOOD = '#7a4f35', IRON = '#b9c6c8', ROPE = '#d8c08c';
 // Weapons point along -Z from the hand.
 export function weapon(id) {
@@ -27,6 +29,9 @@ export function weapon(id) {
   if (id === 'twins') { part(w, 'box', [0.045, 0.05, 0.3], '#3a2a2a'); const h = part(w, 'torus', [0.17, 0.028, 4, 8, 3.9], IRON, 0, 0.1, -0.34); h.rotation.set(0, Math.PI / 2, 0); }
   if (id === 'maul') { part(w, 'cyl', [0.03, 0.035, 1.15, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cyl', [0.13, 0.13, 0.42, 6], '#6d7f86', 0, 0, -0.9); for (const y of [0.24, -0.24]) part(w, 'cone', [0.1, 0.2, 5], '#6d7f86', 0, y, -0.9).rotation.x = y > 0 ? 0 : Math.PI; }
   if (id === 'glaive') { part(w, 'cyl', [0.028, 0.028, 1.9, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.03, 0.2, 0.75], IRON, 0, 0.03, -1.6); part(w, 'box', [0.02, 0.08, 0.7], '#e4ecea', 0, 0.16, -1.62); part(w, 'cyl', [0.05, 0.05, 0.14, 6], '#3ad6c0', 0, 0, -1.2).rotation.x = Math.PI / 2; }
+  if (id === 'trident') { part(w, 'cyl', [0.027, 0.027, 1.9, 5], '#3f5a58', 0, 0, -0.3).rotation.x = Math.PI / 2; part(w, 'box', [0.3, 0.035, 0.05], IRON, 0, 0, -1.26); for (const x of [-0.14, 0, 0.14]) part(w, 'cone', [0.032, x ? 0.36 : 0.48, 4], IRON, x, 0, x ? -1.45 : -1.5).rotation.x = -Math.PI / 2; for (const x of [-0.05, 0.05]) part(w, 'ico', [0.045, 0], '#d9a441', x, 0, -1.18); }
+  if (id === 'mace') { part(w, 'cyl', [0.027, 0.032, 0.7, 5], WOOD, 0, 0, -0.18).rotation.x = Math.PI / 2; part(w, 'cyl', [0.09, 0.15, 0.24, 8], '#b08a3e', 0, 0, -0.62, { metalness: 0.6, roughness: 0.4 }).rotation.x = Math.PI / 2; part(w, 'torus', [0.15, 0.025, 4, 9], '#8a6a2c', 0, 0, -0.5); part(w, 'ico', [0.07, 0], IRON, 0, 0, -0.78); }
+  if (id === 'axe') { part(w, 'cyl', [0.03, 0.036, 1.25, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.045, 0.34, 0.2], '#6d7f86', 0, 0.16, -0.86); part(w, 'box', [0.025, 0.12, 0.5], '#e4ecea', 0, 0.36, -0.88); part(w, 'box', [0.06, 0.14, 0.16], '#ff6f52', 0, -0.07, -0.86); }
   if (id === 'darts') { for (const x of [-0.05, 0, 0.05]) { part(w, 'cone', [0.022, 0.34, 4], '#b06bd8', x, 0, -0.18).rotation.x = -Math.PI / 2; part(w, 'ico', [0.035, 0], '#3a2a2a', x, 0, 0.02); } }
   if (id === 'bow') {
     for (const s of [1, -1]) { const a = part(w, 'cyl', [0.018, 0.03, 0.62, 5], WOOD, 0, s * 0.28, 0.05); a.rotation.x = s * 0.32; }
@@ -95,16 +100,16 @@ export class Person {
     if (bow && (a.drawing || a.attack)) { l = 1.55; r = 1.5; rz = -0.35 + a.draw * 0.5; tw = -0.35; }
     if (a.attack && !bow) {
       const k = a.attack.t / a.attack.dur, wind = a.attack.charge && !a.attack.hit ? a.attack.charge : 0;
-      if (a.weapon === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
-      else { r = k < 0.32 ? 0.4 + k * 7 : 2.6 - (k - 0.32) * 4.4; tw = k < 0.32 ? -0.6 : 0.6; rz = k < 0.32 ? 0.5 : -0.45; if (a.weapon === 'twins') l = r * 0.8; if (a.weapon === 'maul' || a.weapon === 'glaive') { l = r; lz = 0.5; } }
-      if (wind) { r += wind * (a.weapon === 'spear' ? -0.5 : 0.5); tw -= wind * 0.4; lean += wind * 0.15; }
+      if (like(a.weapon) === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
+      else { r = k < 0.32 ? 0.4 + k * 7 : 2.6 - (k - 0.32) * 4.4; tw = k < 0.32 ? -0.6 : 0.6; rz = k < 0.32 ? 0.5 : -0.45; if (a.weapon === 'twins') l = r * 0.8; if (like(a.weapon) === 'maul' || like(a.weapon) === 'glaive') { l = r; lz = 0.5; } }
+      if (wind) { r += wind * (like(a.weapon) === 'spear' ? -0.5 : 0.5); tw -= wind * 0.4; lean += wind * 0.15; }
       this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 28);
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
     to(this.body, 'x', lean); to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8);
     this.body.position.y += ((a.crouch ? 0.68 : 0.86) + Math.abs(s) * amp * 0.06 - this.body.position.y) * e;
     if (this.held) {
-      if (this.id === 'spear' || this.id === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
+      if (like(this.id) === 'spear' || like(this.id) === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
       if (bow) { this.held.rotation.x = -this.armL.rotation.x; poseBow(this.held, a); }
     }
   }
@@ -207,11 +212,12 @@ export function station(id) {
 }
 // Item models used only for their pictures.
 export function thing(id) {
-  if (['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts'].includes(id)) { const w = weapon(id); if (id === 'bow') w.userData.arrow.visible = false; return w; }
+  if (['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts'].includes(id)) { const w = weapon(id); if (id === 'bow') w.userData.arrow.visible = false; return w; }
   const r = new THREE.Group();
   if (id === 'fists') { part(r, 'box', [0.4, 0.42, 0.46], '#c98f66', 0, 0, 0); for (let i = 0; i < 4; i++) part(r, 'box', [0.09, 0.2, 0.12], '#dba57c', i * 0.1 - 0.15, 0.08, -0.26); part(r, 'cyl', [0.16, 0.19, 0.35, 7], '#4a2a28', 0, 0, 0.38).rotation.x = 1.57; }
   if (id === 'food') { part(r, 'ico', [0.4, 1], '#c98a52', 0, 0, 0).scale.set(0.4, 0.55, 1.15); part(r, 'cone', [0.26, 0.35, 4], '#a86a3a', 0, 0, 0.6).rotation.x = -1.57; part(r, 'ico', [0.05, 0], '#1d1818', 0.14, 0.07, -0.3); }
   if (id === 'skin') { part(r, 'ico', [0.4, 1], '#3f8fae', 0, -0.05, 0).scale.set(0.8, 1, 0.55); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#d8c08c', 0, 0.42, 0); part(r, 'torus', [0.36, 0.03, 4, 10], ROPE, 0, 0.1, 0); }
+  if (id === 'flask') { part(r, 'ico', [0.4, 1], '#6f6a5c', 0, -0.05, 0).scale.set(0.8, 0.7, 0.3); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#d8c08c', 0, 0.28, 0); }
   if (id === 'bandage') { part(r, 'cyl', [0.32, 0.32, 0.3, 12], '#eef1ea', 0, 0, 0).rotation.x = 1.2; part(r, 'cyl', [0.12, 0.12, 0.32, 8], '#c9c2b0', 0, 0, 0).rotation.x = 1.2; part(r, 'box', [0.32, 0.05, 0.4], '#ff6f52', 0.28, -0.2, 0.1); }
   if (id === 'tonic') { part(r, 'ico', [0.3, 1], '#5fe6d0', 0, -0.12, 0, { emissive: '#1f8f80', emissiveIntensity: 0.6 }); part(r, 'cyl', [0.09, 0.12, 0.35, 6], '#9fe8dc', 0, 0.25, 0); part(r, 'cyl', [0.1, 0.1, 0.12, 6], WOOD, 0, 0.46, 0); }
   if (id === 'snare') r.add(snare());
@@ -228,7 +234,7 @@ export function icons(ids) { // photographs each item model once, at start-up
   for (const id of ids) { const o = new THREE.Group(), m = thing(id); o.add(m); if (WEAPON_LIKE.has(id)) { m.rotation.y = -Math.PI / 2; o.rotation.z = 0.75; if (id === 'bow') m.rotation.y = Math.PI / 2; } else o.rotation.set(0.45, -0.65, 0); s.add(o); o.updateMatrixWorld(true); box.setFromObject(o); box.getCenter(c); box.getSize(z); const h = Math.max(z.x, z.y) * 0.54; cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, c.z + 8); gl.render(s, cam); out[id] = gl.domElement.toDataURL(); s.remove(o); }
   gl.dispose(); gl.forceContextLoss(); return out;
 }
-const WEAPON_LIKE = new Set(['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts', 'arrows']);
+const WEAPON_LIKE = new Set(['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts', 'arrows']);
 
 // The wrecked supply barge: two broken halves with cargo spilled between them.
 export function wreck() {

@@ -98,3 +98,9 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #vig{background:radial-gradient(ellipse at 50% 46%,transparent 38%,#01060999 78%,#010609e6)}
 .hall #clock,.menu #clock{display:none}
 #toast{font-size:16px;font-weight:500;opacity:.92}
+#banner{left:0;right:0;top:92px;text-align:center;opacity:0;font:800 27px/1.2 "Saira Condensed",sans-serif;text-shadow:0 2px 8px #000}#banner.on{animation:roll 4.5s both}#hud:has(#banner.on) #toast{top:136px}#hud:has(#roll.on) #banner{top:210px}
+#dock{display:none;left:50%;bottom:18px;transform:translateX(-50%);gap:6px;pointer-events:auto}.hall #dock{display:flex}#dock button{padding:9px 14px;text-align:left;font-size:15px;line-height:1.3;background:#071216d9}#dock small{display:block;font-weight:500;font-size:13px}#dock .go{font-size:20px;background:var(--coral);color:var(--deep)}#dock kbd{margin-right:5px}
+#slayer{display:flex;align-items:center;gap:12px}#slayer:empty{display:none}#slayer img{width:54px;height:54px;background:#ffffff14;padding:5px}#slayer b{display:block;font:800 25px/1.1 "Saira Condensed",sans-serif}
+.end #banner,.menu #banner{display:none}
+@media(max-width:800px){#dock small{display:none}#dock button{padding:8px;font-size:13px}}
+#dock{width:max-content;max-width:96vw}#dock button{white-space:nowrap}

@@ -49,7 +49,7 @@ for (const c in CALLINGS) { const s = new Sim({ seed: 5, calling: c }); for (let
 for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: true }); for (let i = 0; i < 900; i++) s.step(1 / 30); }
 { const s = new Sim({ seed: 2, perks: ['secondwind'] }); s.damage(s.player, 500, s.actors[1], 'maul'); assert.equal(s.player.hp, 20); s.damage(s.player, 500, s.actors[1], 'maul'); assert(!s.player.alive); s.player.favour = 100; assert(s.meddle('stalkers', 40, s.actors[1])); assert(s.meddle('aid', 15, s.actors[1])); assert.equal(s.player.favour, 45); }
 { // Training islet
-  const y = new Yard({}), p = y.player; for (const r of y.world.crates) { p.x = r.x; p.z = r.z + 0.5; p.useCd = 0; y.interact(p); } assert.equal(p.weapons.length, 10);
+  const y = new Yard({}), p = y.player; for (const r of y.world.crates) { p.x = r.x; p.z = r.z + 0.5; p.useCd = 0; y.interact(p); } assert.equal(p.weapons.length, 13);
   p.x = 7; p.z = 10.5; p.useCd = 0; p.yaw = 0; y.interact(p); assert(y.trial); let won;
   for (let i = 0; i < 60 * 70 && won === undefined; i++) { y.step(1 / 60, idle); if (i % 30 === 0) { const f = y.beasts.find(b => b.kind === 'fish' && b.alive); if (f) y.damage(f, 5, p, 'knife'); } for (const e of y.events) if (e.type === 'trialEnd') won = e.won; y.events.length = 0; }
   assert.equal(won, true); p.x = -7; p.useCd = 0; y.interact(p); for (let i = 0; i < 60 * 40; i++) y.step(1 / 60, idle); assert(p.alive);
@@ -86,6 +86,11 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   assert(!canSee(s, t, p)); p.crouch = false; p.speed = 7; t.yaw = -Math.PI / 2; assert(canSee(s, t, p));
   p.crouch = true; p.speed = 0; s.actors.length = 2; s.beasts.length = 0; t.foes.set(p.id, 0); t.seen = { x: p.x, z: p.z, y: p.y, id: p.id, t: 0 }; t.food = t.water = 100; s.time = 1; think(s, t); assert.equal(t.plan.mode, 'go'); assert.equal(t.plan.to, t.seen);
   assert(new Sim({ seed: 5 }).world.crates.filter(c => c.kind === 'drop').length > 40);
+}
+{ // Injuries, their cures, and refilling a waterskin
+  const s = new Sim({ seed: 6 }), p = s.player; s.breakLeg(p); assert(p.leg > 0); s.give(p, { bandage: 1, tonic: 1, skin: 1 }); assert(s.use(p, 'bandage')); assert.equal(p.leg, 0);
+  p.bleed = 20; for (let i = 0; i < 600; i++) s.upkeep(p, 1 / 60); assert(p.infected); p.useCd = 0; assert(s.use(p, 'tonic')); assert(!p.infected);
+  p.useCd = 0; p.water = 20; assert(s.use(p, 'skin')); assert.equal(p.inv.flask, 1); const w = s.world.springs[0]; Object.assign(p, { x: w.x + 1.6, z: w.z, y: w.y, useCd: 0 }); p.yaw = Math.PI / 2; s.sea = 0; s.world.crates.length = s.world.nodes.length = 0; assert.equal(s.interact(p)?.kind, 'spring'); assert.equal(p.inv.flask, 0); assert.equal(p.inv.skin, 1);
 }
 { // Shelter keeps the storm off
   const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);

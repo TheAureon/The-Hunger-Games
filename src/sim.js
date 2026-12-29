@@ -18,7 +18,7 @@ class Actor {
       speed: 0, attack: null, draw: 0, drawing: false, blocking: false, crouch: false, swimming: false, rooted: 0,
       healLeft: 0, useCd: 0, hurtT: 9, tired: 0, pact: null, foes: new Map(), calling: null, isPlayer: false,
       dodge: 0, dodgeCd: 0, push: null, burn: 0, winding: false, held: false, struck: -99, recoil: 0, spent: 0, guardT: 9, lowT: 9, riposte: -1, buffer: 0, combo: 0, flurry: 0, lastSwing: -9,
-      bleed: 0, poison: 0, wet: 0, warmth: 100, fatigue: 0, still: 0, resting: false, lantern: false, perks: new Set(), hot: null,
+      leg: 0, bleedT: 0, infected: false, heat: false, bleed: 0, poison: 0, wet: 0, warmth: 100, fatigue: 0, still: 0, resting: false, lantern: false, perks: new Set(), hot: null,
     });
   }
 }
@@ -115,9 +115,9 @@ export class Sim {
     const len = Math.hypot(dx, dz);
     if (len > 0.01 && a.rooted <= 0) {
       if (len > 1) { dx /= len; dz /= len; }
-      const canRun = run && a.stam > 1 && a.tired <= 0 && !a.crouch && !a.blocking && !a.drawing;
+      const canRun = run && a.stam > 1 && a.tired <= 0 && a.leg <= 0 && !a.crouch && !a.blocking && !a.drawing;
       sp = a.crouch ? 2.1 : a.blocking || a.drawing ? 2.4 : canRun ? 7 : 4.3;
-      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= 0.55; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
+      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= 0.55; if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
       const rise = (w.height(a.x + dx, a.z + dz) - ground);
       if (!a.swimming && rise > 0) sp *= Math.max(0.4, 1 - rise * 0.45);
       if (canRun) { a.stam -= (a.calling === 'diver' ? 8 : 12) * dt; if (a.stam <= 1) a.tired = 1.5; }
@@ -134,9 +134,10 @@ export class Sim {
     const floor = Math.max(w.height(a.x, a.z), this.sea - 1.25);
     a.vy -= 20 * dt; a.y += a.vy * dt;
     a.ground = a.y <= floor + 0.02 || (a.vy <= 0 && a.y < floor + 0.35);
-    if (a.ground) { a.y = floor; a.vy = 0; }
+    if (a.ground) { if (a.vy < -12.5 && !a.swimming) { this.breakLeg(a); this.wither(a, (-a.vy - 10) * 4, 'a fall'); } a.y = floor; a.vy = 0; }
   }
-  jump(a) { if (a.ground && !a.swimming && a.rooted <= 0 && a.stam > 8) { a.vy = 7; a.stam -= 6; a.ground = false; } }
+  breakLeg(a) { if (a.leg <= 0) this.emit('leg', { a }); a.leg = 45; }
+  jump(a) { if (a.leg <= 0 && a.ground && !a.swimming && a.rooted <= 0 && a.stam > 8) { a.vy = 7; a.stam -= 6; a.ground = false; } }
 
   dodge(a, dx, dz) {
     if (a.dodge > 0 || a.dodgeCd > 0 || a.stam < 16 || !a.ground || a.swimming || a.rooted > 0) return false;
@@ -211,6 +212,7 @@ export class Sim {
     if (src && !blocked && t.kind !== 'dummy') {
       if (src.bleed && this.r() < src.bleed) t.bleed = Math.max(t.bleed || 0, by.perks?.has('redwork') ? 18 : 9);
       if (src.poison) t.poison = Math.max(t.poison || 0, src.poison * (t.perks?.has('ironbelly') ? 0.5 : 1));
+      if (src.blunt && by.heavy && !t.beast && this.r() < 0.4) this.breakLeg(t);
       if (src.stagger) { t.rooted = Math.max(t.rooted || 0, src.stagger); if (!t.beast) t.attack = null; }
     }
     if (by && kind !== 'snare') { this.shove(t, by.x, by.z, (blocked ? 1.2 : 1.6) + Math.min(3, n / 12) + (by.attack?.combo === 2 ? 2 : 0) + (by.heavy ? 3 : 0)); if (by.heavy && !blocked) t.rooted = Math.max(t.rooted || 0, 0.45); }
@@ -295,7 +297,7 @@ export class Sim {
     const { o, kind } = i;
     if (kind === 'crate') { this.openCrate(a, o); }
     else if (kind === 'post') this.emit('post', { id: o.id });
-    else if (kind === 'spring') { a.water = Math.min(100, a.water + 40); this.emit('drink', { a }); }
+    else if (kind === 'spring') { a.water = Math.min(100, a.water + 40); if (a.inv.flask > 0) { const n = a.inv.flask; a.inv.flask = 0; const left = this.give(a, { skin: n }); if (left) a.inv.flask = left.skin; this.emit('refill', { a, n }); } this.emit('drink', { a }); }
     else {
       o.charges--;
       const n = a.calling === 'gleaner' ? 2 : 1;
@@ -324,10 +326,10 @@ export class Sim {
   }
   use(a, what) {
     if (a.useCd > 0 || !(a.inv[what] > 0)) return false;
-    if (what === 'bandage') { if (a.hp >= 99 && a.bleed <= 0) return false; a.bleed = 0; a.healLeft = Math.min(80, a.healLeft + (a.perks.has('quickhands') ? 55 : 40)); }
-    else if (what === 'tonic') { if (a.poison <= 0 && a.warmth > 80 && a.fatigue < 30) return false; a.poison = 0; a.warmth = Math.min(100, a.warmth + 40); a.fatigue = Math.max(0, a.fatigue - 35); }
+    if (what === 'bandage') { if (a.hp >= 99 && a.bleed <= 0 && a.leg <= 0) return false; a.bleed = a.bleedT = a.leg = 0; a.healLeft = Math.min(80, a.healLeft + (a.perks.has('quickhands') ? 55 : 40)); }
+    else if (what === 'tonic') { if (a.poison <= 0 && !a.infected && a.warmth > 80 && a.fatigue < 30) return false; a.poison = 0; a.infected = false; a.warmth = Math.min(100, a.warmth + 40); a.fatigue = Math.max(0, a.fatigue - 35); }
     else if (what === 'food') { if (a.food > 97) return false; a.food = Math.min(100, a.food + (a.perks.has('ironbelly') ? 60 : 40)); }
-    else if (what === 'skin') { if (a.water > 97) return false; a.water = Math.min(100, a.water + 45); }
+    else if (what === 'skin') { if (a.water > 97) return false; a.water = Math.min(100, a.water + 45); this.give(a, { flask: 1 }); }
     else if (what === 'snare') {
       const x = a.x - Math.sin(a.yaw) * 1.2, z = a.z - Math.cos(a.yaw) * 1.2;
       this.snares.push({ x, z, y: this.world.height(x, z), by: a, armed: this.time + 1.2 });
@@ -367,7 +369,7 @@ export class Sim {
     p.favour -= cost;
     if (id === 'squall') { this.squall = 42; this.emit('squall'); }
     else if (id === 'stalkers') this.loosePack(near);
-    else { const g = id === 'aid' ? { name: 'Aid', inv: { food: 2, bandage: 2 } } : { name: 'Weapon', weapon: ['cutlass', 'glaive', 'maul'][Math.floor(this.r() * 3)], inv: {} }; this.gifts.push({ x: near.x + 3, z: near.z + 2, g, land: this.time + 5, y: this.world.height(near.x + 3, near.z + 2) }); this.emit('giftSent', { a: p, g }); }
+    else { const g = id === 'aid' ? { name: 'Aid', inv: { food: 2, bandage: 2 } } : { name: 'Weapon', weapon: ['cutlass', 'glaive', 'maul', 'trident', 'axe'][Math.floor(this.r() * 5)], inv: {} }; this.gifts.push({ x: near.x + 3, z: near.z + 2, g, land: this.time + 5, y: this.world.height(near.x + 3, near.z + 2) }); this.emit('giftSent', { a: p, g }); }
     return true;
   }
   loosePack(near) {
@@ -418,7 +420,7 @@ export class Sim {
   stepSquall(dt) {
     if (this.squallAt.length && this.time > this.squallAt[0]) { this.squallAt.shift(); this.squall = 42; this.emit('squall'); }
     if (this.squall > 0) {
-      this.squall -= dt; this.strikeCd -= dt;
+      this.squall -= dt; this.strikeCd -= dt; if (this.squall <= 0) this.emit('squallEnd');
       if (this.strikeCd <= 0) {
         this.strikeCd = 1.4 + this.r() * 1.8;
         const near = this.living(), a = near[Math.floor(this.r() * near.length)];
@@ -463,6 +465,7 @@ export class Sim {
     else if (storm) a.wet = Math.min(100, a.wet + dt * storm); else a.wet = Math.max(0, a.wet - dt * (fire ? 9 : 1.3));
     const want = Math.max(0, Math.min(100, (this.air(a) - a.wet * 0.08 + (fire ? 26 : 0) + (tent ? 9 : 0) + 2) * 5.5));
     a.warmth += Math.sign(want - a.warmth) * Math.min(Math.abs(want - a.warmth), dt * (want > a.warmth ? (fire ? 7 : 2) : a.perks.has('coldblood') ? 0.6 : 1.2));
+    a.heat = this.air(a) > 26 && a.wet < 10 && (a.heat ? a.water < 60 : a.water < 40);
     if (a.warmth < 8) this.wither(a, dt * 0.8, 'the cold');
     a.still = a.speed < 0.1 && a.crouch && a.hurtT > 3 ? a.still + dt : 0; a.resting = a.still > 1.5;
     a.fatigue = Math.max(0, Math.min(100, a.fatigue + dt * (a.resting ? (fire || tent ? -16 : -8) : a.speed > 5 ? 0.42 : 0.07 / this.pace)));
@@ -477,13 +480,17 @@ export class Sim {
       if (!a.attack.hit && a.attack.t > a.attack.dur * 0.45) { a.attack.hit = true; this.resolveSwing(a); }
       if (a.attack && a.attack.t >= a.attack.dur) a.attack = null;
     }
+    if (a.leg > 0) a.leg -= dt;
+    // A wound left open too long turns bad. It saps you but never finishes you off by itself.
+    if (a.bleed > 0 && !this.world.yard) { a.bleedT += dt; if (a.bleedT > 8 && !a.infected) { a.infected = true; this.emit('infected', { a }); } } else a.bleedT = Math.max(0, a.bleedT - dt * 0.2);
+    if (a.infected && a.hp > 30) a.hp -= dt * 0.35;
     if (a.bleed > 0) { a.bleed -= dt; this.wither(a, dt * 1.3, 'blood loss'); }
     if (a.burn > 0) { a.burn -= dt * (a.wet > 40 || a.swimming || a.dodge > 0 ? 6 : 1); this.wither(a, dt * 3, 'burns'); }
     if (a.poison > 0) { a.poison -= dt; this.wither(a, dt * 1.9, 'poison'); }
     if (this.world.yard) { a.food = a.water = 100; if (a.hurtT > 3) a.hp = Math.min(100, a.hp + dt * 20); }
     const slow = a.calling === 'gleaner' ? 0.7 : 1;
-    a.food = Math.max(0, a.food - (dt * 0.2 * slow) / Math.sqrt(this.pace)); a.water = Math.max(0, a.water - (dt * 0.29 * this.world.arena.thirst) / Math.sqrt(this.pace));
-    if (!a.swimming && !a.blocking && !a.attack && a.spent <= 0 && a.tired < 1) a.stam = Math.min(100, a.stam + dt * (a.food < 15 || a.water < 15 || a.warmth < 35 ? 7 : 15) * (a.speed > 5 ? 0.15 : 1));
+    a.food = Math.max(0, a.food - (dt * 0.2 * slow) / Math.sqrt(this.pace)); a.water = Math.max(0, a.water - (dt * (a.heat ? 0.5 : 0.29) * this.world.arena.thirst) / Math.sqrt(this.pace));
+    if (!a.swimming && !a.blocking && !a.attack && a.spent <= 0 && a.tired < 1) a.stam = Math.min(100, a.stam + dt * (a.food < 15 || a.water < 15 || a.warmth < 35 ? 7 : 15) * (a.infected || a.heat ? 0.6 : 1) * (a.speed > 5 ? 0.15 : 1));
     if (a.food <= 0) this.wither(a, dt * 0.7, 'hunger');
     if (a.water <= 0) this.wither(a, dt * 1.1, 'thirst');
     if (a.swimming) { a.stam = Math.max(0, a.stam - dt * (a.calling === 'diver' ? 5 : 10)); if (a.stam <= 0) this.wither(a, dt * 9, 'the sea'); }

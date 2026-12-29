@@ -161,8 +161,8 @@ export class World {
     for (const s of [1, -1]) for (let z = -20; z <= 20; z += 8) this.addCollider(s * (19.5 - Math.abs(z) * 0.32), z, 0.8, 9);
   }
   populateYard() {
-    const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts'];
-    ids.forEach((weapon, i) => { const a = -Math.PI / 2 + (i - 4) * 0.2, x = Math.cos(a) * 15, z = Math.sin(a) * 15 + 6; this.crates.push({ kind: 'rack', weapon, x, z, y: 4, inv: weapon === 'bow' ? { arrows: 15 } : weapon === 'darts' ? { darts: 10 } : {}, open: false, tier: 1, rot: Math.atan2(-x, -z - 6) }); });
+    const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts'];
+    ids.forEach((weapon, i) => { const a = -Math.PI / 2 + (i - (ids.length - 1) / 2) * 0.17, x = Math.cos(a) * 15, z = Math.sin(a) * 15 + 6; this.crates.push({ kind: 'rack', weapon, x, z, y: 4, inv: weapon === 'bow' ? { arrows: 15 } : weapon === 'darts' ? { darts: 10 } : {}, open: false, tier: 1, rot: Math.atan2(-x, -z - 6) }); });
     this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 });
     for (const p of this.posts) this.addCollider(p.x, p.z, 0.5, 3);
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, x = Math.cos(a) * 31, z = Math.sin(a) * 31; this.ruins.push({ x, z, h: i % 2 ? 2 : 5, r: 0.6 }); this.addCollider(x, z, 0.7, 5); }
@@ -179,8 +179,8 @@ export class World {
     if (r() < 0.65) give('food', 1); if (r() < 0.6) give('skin', 1);
     if (r() < 0.25 + tier * 0.15) give('bandage', 1);
     const roll = r();
-    if (tier === 3) c.weapon = ['cutlass', 'bow', 'glaive', 'maul', 'twins'][Math.floor(r() * 5)];
-    else if (roll < 0.5 + tier * 0.12) c.weapon = r() < 0.09 * tier ? ['cutlass', 'glaive', 'maul', 'twins'][Math.floor(r() * 4)] : ['knife', 'knife', 'hatchet', 'spear', 'bow'][Math.floor(r() * 5)];
+    if (tier === 3) c.weapon = ['cutlass', 'bow', 'glaive', 'maul', 'twins', 'trident', 'mace', 'axe'][Math.floor(r() * 8)];
+    else if (roll < 0.5 + tier * 0.12) c.weapon = r() < 0.09 * tier ? ['cutlass', 'glaive', 'maul', 'twins', 'trident', 'mace', 'axe'][Math.floor(r() * 7)] : ['knife', 'knife', 'hatchet', 'spear', 'bow'][Math.floor(r() * 5)];
     if (c.weapon === 'bow' || r() < 0.25) give('arrows', 4 + Math.floor(r() * 5));
     if (r() < 0.05 + tier * 0.07) c.armour = 60;
     if (r() < 0.35) give('fibre', 2);

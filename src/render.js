@@ -1,3 +1,4 @@
+import { WEAPONS } from './data.js';
 // Draws a Sim with three.js.
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
@@ -17,6 +18,7 @@ export const PAINT = {
   ash: { sand: '#2f2c2e', grass: '#4a4342', moss: '#383236', heath: '#5e3a30', trunk: '#231f20', crown: ['#3a2f2e', '#54403a'], sapling: ['#2d2828', '#6b4336'], cap: '#4d2a24', glow: ['#ff8a4a', '#ff4a1a'], rock: '#3b3a3f', fern: '#5e5140', blade: ['#4d4338', '#8a7350'], sea: '#2a3038', sky: ['#8a5a4a', 0.5], fall: ['#8c8583', 3, 0.1] },
   salt: { sand: '#e6dccb', grass: '#ddd0ba', moss: '#cdbb9d', heath: '#c79f86', trunk: '#8d7a68', crown: ['#7d8462', '#99a077'], sapling: ['#707a56', '#949a6c'], cap: '#a86a76', glow: ['#ffb8a4', '#ff7f6a'], rock: '#cfc2b2', fern: '#a7a472', blade: ['#a79a62', '#d9c98a'], sea: '#3c8088', sky: ['#e3b99a', 0.45], fall: ['#e8d2ac', 14, 0.35] },
 };
+const like = w => WEAPONS[w]?.like || w;
 const V = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 
 // One fern: arching fronds with paired leaflets.
@@ -296,7 +298,7 @@ export class View {
       if (!g) { g = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ff8a3a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glints.set(a, g); this.scene.add(g); }
       g.visible = true; g.position.set(a.x + Math.cos(a.yaw) * 0.4, a.y + 2.15, a.z - Math.sin(a.yaw) * 0.4); g.scale.set(0.6 + c * 0.6, 0.8 + c * 1.6, 0.6 + c * 0.6); g.rotation.y = t * 9;
     }
-    const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(s.player.weapon) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(s.player.weapon === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
+    const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(like(s.player.weapon)) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(like(s.player.weapon) === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.25 + nf * 0.75; this.motes.visible = mode !== 'menu';
     this.gulls.forEach((g, i) => { g.visible = mode !== 'menu'; const w = t * (0.35 - i * 0.1) + i * 2.6, R = 7 + i * 5; g.position.set(p.x + Math.cos(w) * R, p.y + 4.2 + i * 1.6 + Math.sin(t * 1.3 + i) * 0.5, p.z + Math.sin(w) * R); g.rotation.set(0.12, Math.atan2(g.position.x - p.x, g.position.z - p.z), 0); g.userData.wings.forEach((q, j) => (q.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.45)); });
     if (this.great) this.great.scale.setScalar(1 + Math.sin(t * 5) * 0.015);
@@ -348,11 +350,11 @@ export class View {
     if (this.handId !== a.weapon) { this.hand?.removeFromParent(); this.hand2?.removeFromParent(); this.hand2 = a.weapon === 'twins' ? weapon('twins') : null; if (this.hand2) this.vmL.add(this.hand2); this.handId = a.weapon; this.hand = a.weapon === 'fists' ? null : weapon(a.weapon); if (this.hand) (a.weapon === 'bow' ? this.vmL : this.vmR).add(this.hand); }
     const R = this.vmR, L = this.vmL, bob = Math.sin(t * a.speed * 2.2) * 0.012 * Math.min(1, a.speed / 4), k = a.attack ? a.attack.t / a.attack.dur : -1; R.rotation.set(0, 0, 0); L.rotation.set(0, 0, 0);
     if (a.weapon === 'bow') { L.position.set(-0.3 - (1 - a.draw) * 0.1, -0.2 + bob, -0.95); L.rotation.set(0, -0.16, 0.3); R.position.set(-0.08 + (1 - a.draw) * 0.3, -0.24 - (a.drawing ? 0 : 0.12), -0.5 + a.draw * 0.12); poseBow(this.hand, a); return; }
-    R.position.set(0.34, -0.34 + bob, -0.62); L.position.set(-0.36, -0.42 - bob, -0.6); R.rotation.set(a.weapon === 'spear' || a.weapon === 'glaive' ? 0.08 : a.weapon === 'darts' ? 0.3 + a.draw * 0.5 : 0.75, 0.15, 0); if (a.weapon === 'twins') L.rotation.set(0.75, -0.15, 0); if (a.weapon === 'darts') R.position.z += a.draw * 0.15;
+    R.position.set(0.34, -0.34 + bob, -0.62); L.position.set(-0.36, -0.42 - bob, -0.6); R.rotation.set(like(a.weapon) === 'spear' || like(a.weapon) === 'glaive' ? 0.08 : a.weapon === 'darts' ? 0.3 + a.draw * 0.5 : 0.75, 0.15, 0); if (a.weapon === 'twins') L.rotation.set(0.75, -0.15, 0); if (a.weapon === 'darts') R.position.z += a.draw * 0.15;
     if (a.blocking) { R.position.set(0.12, -0.18, -0.55); R.rotation.set(0.5, 1, 0.4); L.position.set(-0.18, -0.26, -0.55); }
     if (k >= 0) {
       const c0 = a.attack.charge && !a.attack.hit ? a.attack.charge : 0; R.rotation.x += c0 * 0.35; R.position.y += c0 * 0.08; const w = k < 0.32 ? k / 0.32 : 1 - (k - 0.32) / 0.68, hit = k > 0.32 ? Math.sin(Math.min(1, (k - 0.32) / 0.4) * Math.PI) : 0;
-      if (a.weapon === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { R.position.z += (k < 0.32 ? w * 0.22 : -hit * 0.55); R.position.x -= hit * 0.18; R.position.y += hit * 0.12; }
+      if (like(a.weapon) === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { R.position.z += (k < 0.32 ? w * 0.22 : -hit * 0.55); R.position.x -= hit * 0.18; R.position.y += hit * 0.12; }
       else { R.rotation.x += k < 0.32 ? w * 0.9 : -hit * 1.1 + w * 0.3; R.rotation.y += hit * 1.1; R.position.x -= hit * 0.3; R.position.y += k < 0.32 ? w * 0.18 : 0; R.position.z -= hit * 0.2; if (a.weapon === 'twins') { L.rotation.x -= hit; L.position.x += hit * 0.25; L.position.z -= hit * 0.2; } }
     }
   }
