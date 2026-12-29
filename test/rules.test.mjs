@@ -1,0 +1,57 @@
+// Checks individual rules.
+import assert from 'node:assert/strict';
+import { Sim, yawTo } from '../src/sim.js';
+import { CALLINGS, PERKS, PACK } from '../src/data.js';
+import { Yard, TRIAL } from '../src/yard.js';
+import * as P from '../src/profile.js';
+
+const idle = { x: 0, z: 0, yaw: 0, aim: { x: 0, y: 0, z: -1 } };
+// Rules
+{
+  const s = new Sim({ seed: 3 }), [p, t] = s.actors;
+  s.give(p, { wood: 2, stone: 1 });
+  assert(s.craft(p, 'spear')); assert.equal(p.weapon, 'spear'); assert.equal(p.inv.wood, 0); assert(!s.craft(p, 'spear'));
+  t.x = p.x; t.z = p.z - 2; t.y = p.y; p.yaw = yawTo(p, t); t.calling = 'diver'; t.pact = null;
+  s.swing(p); for (let i = 0; i < 20; i++) s.upkeep(p, 1 / 30);
+  assert(t.hp < 100, 'spear should connect');
+  const before = t.hp; t.blocking = true; t.yaw = yawTo(t, p); s.damage(t, 20, p, 'spear');
+  assert(before - t.hp < 6, 'block should absorb most of a hit');
+  t.blocking = false; t.foes.clear(); s.r = () => 0.01;
+  assert.equal(s.offerPact(p, t), 'sworn'); assert(s.allied(p, t));
+  s.damage(t, 5, p, 'spear'); assert(!s.allied(p, t), 'hitting an ally ends the pact');
+  p.favour = 30; assert(!s.buyGift(p, 'cutlass')); assert(s.buyGift(p, 'meal')); assert.equal(p.favour, 5);
+}
+for (const c in CALLINGS) { const s = new Sim({ seed: 5, calling: c }); for (let i = 0; i < 300; i++) s.step(1 / 30, idle); }
+{ // An idle player drowns or falls, and the match stays valid
+  const s = new Sim({ seed: 8 }); while (s.player.alive && s.time < 900) s.step(1 / 30, idle);
+  assert(!s.player.alive); console.log('idle player died at', Math.round(s.time), 'of', s.player.lastHit);
+}
+{ // Pack space
+  const s = new Sim({ seed: 4 }), p = s.player;
+  assert.equal(s.give(p, { wood: 5, food: 2 }), null); assert.equal(s.spaces(p), 2); assert.equal(p.hot[0], 'food');
+  const left = s.give(p, { stone: 500 }); assert.equal(s.spaces(p), PACK); assert.equal(left.stone, 500 - (PACK - 2) * 8);
+  assert(!s.addWeapon(p, 'maul')); assert(s.drop(p, 'stone')); assert(s.addWeapon(p, 'maul'));
+  const c = { kind: 'crate', x: 0, z: 0, inv: { wood: 900 }, weapon: 'bow', open: false }; s.openCrate(p, c);
+  assert(!c.open && c.inv.wood > 0, 'a full pack leaves the rest behind'); assert(p.weapons.includes('bow'));
+}
+{ // Body and wounds
+  const s = new Sim({ seed: 4 }), [p, t] = s.actors; p.wet = 100; s.time = 600;
+  for (let i = 0; i < 60 * 100; i++) { p.food = p.water = p.wet = 100; s.stepBody(p, 1 / 60); } assert(p.warmth < 8 && p.hp < 100, 'wet nights freeze');
+  s.fires.push({ x: p.x, z: p.z, y: p.y, until: 1e9 }); p.crouch = true; p.fatigue = 90; for (let i = 0; i < 60 * 25; i++) { p.hurtT = 9; s.stepBody(p, 1 / 60); } assert(p.warmth > 90 && p.wet < 5 && p.fatigue < 5, 'fire and rest help');
+  p.bleed = 9; p.hp = 60; p.inv.bandage = 1; p.useCd = 0; s.use(p, 'bandage'); assert.equal(p.bleed, 0);
+  p.poison = 9; p.inv.tonic = 1; p.useCd = 0; s.use(p, 'tonic'); assert.equal(p.poison, 0);
+  t.hp = 100; t.calling = 'diver'; s.damage(t, 5, p, 'darts'); assert(t.poison > 0); s.damage(t, 5, p, 'maul'); assert(t.rooted > 0);
+}
+for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: true }); for (let i = 0; i < 900; i++) s.step(1 / 30); }
+{ const s = new Sim({ seed: 2, perks: ['secondwind'] }); s.damage(s.player, 500, s.actors[1], 'maul'); assert.equal(s.player.hp, 20); s.damage(s.player, 500, s.actors[1], 'maul'); assert(!s.player.alive); s.player.favour = 100; assert(s.meddle('stalkers', 40, s.actors[1])); assert(s.meddle('aid', 15, s.actors[1])); assert.equal(s.player.favour, 45); }
+{ // Training islet
+  const y = new Yard({}), p = y.player; for (const r of y.world.crates) { p.x = r.x; p.z = r.z + 0.5; p.useCd = 0; y.interact(p); } assert.equal(p.weapons.length, 10);
+  p.x = 7; p.z = 10.5; p.useCd = 0; p.yaw = 0; y.interact(p); assert(y.trial); let won;
+  for (let i = 0; i < 60 * 70 && won === undefined; i++) { y.step(1 / 60, idle); if (i % 30 === 0) { const f = y.beasts.find(b => b.kind === 'fish' && b.alive); if (f) y.damage(f, 5, p, 'knife'); } for (const e of y.events) if (e.type === 'trialEnd') won = e.won; y.events.length = 0; }
+  assert.equal(won, true); p.x = -7; p.useCd = 0; y.interact(p); for (let i = 0; i < 60 * 40; i++) y.step(1 / 60, idle); assert(p.alive);
+}
+{ // Progress
+  const p = P.clean({ xp: 105, owned: ['bogus'] }); assert.equal(P.level(p).l, 2); assert.equal(P.points(p), 2); assert(P.unlock(p, 'pockets')); assert(P.unlock(p, 'hide')); assert(!P.unlock(p, 'rhythm'));
+  assert.deepEqual(p.worn, ['pockets']); assert(!P.wear(p, 'hide')); P.wear(p, 'pockets'); assert(P.wear(p, 'hide'));
+}
+console.log('ok');

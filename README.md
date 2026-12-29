@@ -11,13 +11,18 @@ An original single-player survival-arena game for the browser. Sixteen claimants
 | WASD, Shift, Space, C | Move, sprint, jump, crouch |
 | Left mouse | Attack; hold and release to fire a bow |
 | Right mouse | Block |
-| 1–6 or wheel | Change weapon |
+| 1–6 | Use a hotbar slot |
+| Wheel | Change weapon |
 | E | Gather, open crates, drink from springs |
-| Q / F / R / G | Bandage / eat / waterskin / set a snare |
-| T | Offer a pact to the rival you are looking at |
-| Tab / B | Craft / ask patrons for a gift |
+| Q / F / R | Bandage / eat / waterskin |
+| Tab | Backpack and crafting |
+| L | Lantern: helps you see, and be seen |
+| C, then stay still | Hide in tall grass and rest |
+| T / B | Offer a pact / ask patrons for a gift |
 | V | Switch first and third person |
 | P or Esc | Pause |
+
+After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The training islet has every weapon and a timed trial. Progress is saved in your browser.
 
 ## Working on it
 
@@ -29,5 +34,6 @@ npm test        # plays whole matches without graphics
 
 - `src/data.js`: weapons, recipes, gifts, rivals, difficulty and tide times. Most balance changes go here.
 - `src/sim.js`, `src/ai.js`, `src/world.js`: rules, rivals and the island. No graphics code.
+- `src/yard.js`, `src/profile.js`: the training islet, and levels and perks.
 - `src/render.js`, `src/models.js`, `src/audio.js`: drawing and sound.
 - `src/main.js`, `src/index.html`, `src/style.css`: input, interface and game loop.

@@ -12,8 +12,8 @@ export const CELL = 2, N = 216, HALF = (CELL * N) / 2;
 const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 export class World {
-  constructor(seed) {
-    this.seed = seed;
+  constructor(seed, yard = false) {
+    this.seed = seed; this.yard = yard;
     const r = (this.r = rng(seed));
     const perm = Array.from({ length: 1024 }, () => r());
     const hash = (x, y) => perm[(Math.imul(x, 73) ^ Math.imul(y, 179)) & 1023];
@@ -22,6 +22,7 @@ export class World {
       const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
       return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
     };
+    this.noise = noise;
     this.h = new Float32Array((N + 1) * (N + 1));
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const x = i * CELL - HALF, z = j * CELL - HALF;
@@ -33,6 +34,7 @@ export class World {
       y += (noise(x / 38, z / 38) * 3.4 + noise(x / 15 + 40, z / 15) * 1.1) * rough;
       const top = smooth(20, 11, d);          // flat summit court
       y = y * (1 - top) + 35.6 * top;
+      if (yard) y = d < 34 ? 4 : 4 - (d - 34) * 0.8;
       this.h[j * (N + 1) + i] = y;
     }
     this.colliders = [];
@@ -41,7 +43,8 @@ export class World {
     this.crates = [];
     this.springs = [];
     this.ruins = [];
-    this.populate();
+    this.posts = [];
+    yard ? this.populateYard() : this.populate();
   }
   // Height using the same triangles the mesh is drawn with, so feet touch the ground.
   height(x, z) {
@@ -49,6 +52,12 @@ export class World {
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, W = N + 1, h = this.h;
     const a = h[j * W + i], b = h[j * W + i + 1], c = h[(j + 1) * W + i], d = h[(j + 1) * W + i + 1];
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  }
+  // 0 = bare, 1 = growth tall enough to hide a crouching person.
+  cover(x, z) {
+    const d = Math.hypot(x, z), y = this.height(x, z);
+    if (this.yard || d < 19 || y < 2.2) return 0;
+    return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d);
   }
   slope(x, z) {
     return Math.hypot(this.height(x + 1, z) - this.height(x - 1, z), this.height(x, z + 1) - this.height(x, z - 1)) / 2;
@@ -113,11 +122,12 @@ export class World {
         if (Math.hypot(s.x, s.z) < 20) continue;
         const size = 0.75 + r() * 0.6;
         this.nodes.push({ ...s, type, charges, size, rot: r() * 6.28, id: this.nodes.length });
-        if (collide) this.addCollider(s.x, s.z, collide * size, type === 'rock' ? 1.6 : 6);
+        if (collide) this.addCollider(s.x, s.z, collide * size, type === 'rock' ? 1.6 : type === 'giant' ? 40 : 6);
       }
     };
-    add(300, 'cypress', 2.2, 33, 2, 0.45);
-    add(170, 'coral', 1.4, 22, 2, 0.5);
+    add(150, 'giant', 2.6, 31, 5, 1.35);
+    add(150, 'cypress', 2.2, 33, 2, 0.45);
+    add(110, 'coral', 1.6, 31, 2, 0.45);
     add(130, 'rock', 0.8, 34, 2, 1.0);
     add(95, 'fibre', 1.5, 34, 1, 0);
     add(60, 'herb', 5, 34, 1, 0);
@@ -125,18 +135,25 @@ export class World {
     for (let i = 0; i < 26; i++) { const s = this.spot(2, 31, 1); this.crate(s.x, s.z, 1); }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.5; this.crate(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 3); }
   }
+  populateYard() {
+    const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts'];
+    ids.forEach((weapon, i) => { const a = -Math.PI / 2 + (i - 4) * 0.2, x = Math.cos(a) * 15, z = Math.sin(a) * 15 + 6; this.crates.push({ kind: 'rack', weapon, x, z, y: 4, inv: weapon === 'bow' ? { arrows: 15 } : weapon === 'darts' ? { darts: 10 } : {}, open: false, tier: 1, rot: Math.atan2(-x, -z - 6) }); });
+    this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 });
+    for (const p of this.posts) this.addCollider(p.x, p.z, 0.5, 3);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, x = Math.cos(a) * 31, z = Math.sin(a) * 31; this.ruins.push({ x, z, h: i % 2 ? 2 : 5, r: 0.6 }); this.addCollider(x, z, 0.7, 5); }
+  }
   crate(x, z, tier) {
     const r = this.r, inv = {}, c = { x, z, y: this.height(x, z), kind: 'crate', tier, inv, open: false, rot: r() * 6.28 };
     const give = (k, n) => (inv[k] = (inv[k] || 0) + n);
     if (r() < 0.65) give('food', 1); if (r() < 0.6) give('skin', 1);
     if (r() < 0.25 + tier * 0.15) give('bandage', 1);
     const roll = r();
-    if (tier === 3) c.weapon = ['cutlass', 'bow', 'spear', 'cutlass', 'hatchet'][Math.floor(r() * 5)];
-    else if (roll < 0.5 + tier * 0.12) c.weapon = r() < 0.07 * tier ? 'cutlass' : ['knife', 'knife', 'hatchet', 'spear', 'bow'][Math.floor(r() * 5)];
+    if (tier === 3) c.weapon = ['cutlass', 'bow', 'glaive', 'maul', 'twins'][Math.floor(r() * 5)];
+    else if (roll < 0.5 + tier * 0.12) c.weapon = r() < 0.09 * tier ? ['cutlass', 'glaive', 'maul', 'twins'][Math.floor(r() * 4)] : ['knife', 'knife', 'hatchet', 'spear', 'bow'][Math.floor(r() * 5)];
     if (c.weapon === 'bow' || r() < 0.25) give('arrows', 4 + Math.floor(r() * 5));
     if (r() < 0.05 + tier * 0.07) c.armour = 60;
     if (r() < 0.35) give('fibre', 2);
-    if (r() < 0.2) give('snare', 1);
+    if (r() < 0.2) give('snare', 1); if (r() < 0.22) give('tonic', 1); if (r() < 0.16) give('darts', 5);
     this.crates.push(c);
   }
   shore(angle, level) {

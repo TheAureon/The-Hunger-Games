@@ -24,6 +24,10 @@ export function weapon(id) {
   if (id === 'hatchet') { part(w, 'box', [0.045, 0.05, 0.72], WOOD, 0, 0, -0.2); part(w, 'box', [0.035, 0.26, 0.15], IRON, 0, 0.1, -0.5); part(w, 'box', [0.02, 0.32, 0.05], '#e4ecea', 0, 0.12, -0.59); }
   if (id === 'spear') { part(w, 'cyl', [0.025, 0.025, 2.1, 5], ROPE, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cone', [0.065, 0.36, 4], IRON, 0, 0, -1.55).rotation.x = -Math.PI / 2; part(w, 'cyl', [0.045, 0.045, 0.12, 6], '#d8533c', 0, 0, -1.32).rotation.x = Math.PI / 2; }
   if (id === 'cutlass') { part(w, 'box', [0.04, 0.05, 0.16], '#3a2a2a'); part(w, 'box', [0.16, 0.13, 0.03], '#d9a441', 0, 0, -0.1); part(w, 'box', [0.025, 0.1, 0.55], IRON, 0, 0, -0.38); const t = part(w, 'box', [0.025, 0.09, 0.3], '#e4ecea', 0, 0.05, -0.76); t.rotation.x = 0.35; }
+  if (id === 'twins') { part(w, 'box', [0.045, 0.05, 0.3], '#3a2a2a'); const h = part(w, 'torus', [0.17, 0.028, 4, 8, 3.9], IRON, 0, 0.1, -0.34); h.rotation.set(0, Math.PI / 2, 0); }
+  if (id === 'maul') { part(w, 'cyl', [0.03, 0.035, 1.15, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cyl', [0.13, 0.13, 0.42, 6], '#6d7f86', 0, 0, -0.9); for (const y of [0.24, -0.24]) part(w, 'cone', [0.1, 0.2, 5], '#6d7f86', 0, y, -0.9).rotation.x = y > 0 ? 0 : Math.PI; }
+  if (id === 'glaive') { part(w, 'cyl', [0.028, 0.028, 1.9, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.03, 0.2, 0.75], IRON, 0, 0.03, -1.6); part(w, 'box', [0.02, 0.08, 0.7], '#e4ecea', 0, 0.16, -1.62); part(w, 'cyl', [0.05, 0.05, 0.14, 6], '#3ad6c0', 0, 0, -1.2).rotation.x = Math.PI / 2; }
+  if (id === 'darts') { for (const x of [-0.05, 0, 0.05]) { part(w, 'cone', [0.022, 0.34, 4], '#b06bd8', x, 0, -0.18).rotation.x = -Math.PI / 2; part(w, 'ico', [0.035, 0], '#3a2a2a', x, 0, 0.02); } }
   if (id === 'bow') {
     for (const s of [1, -1]) { const a = part(w, 'cyl', [0.018, 0.03, 0.62, 5], WOOD, 0, s * 0.28, 0.05); a.rotation.x = s * 0.32; }
     const str = part(w, 'cyl', [0.006, 0.006, 1.14, 3], '#f3ead6', 0, 0, 0.15); w.userData.string = str;
@@ -44,7 +48,7 @@ export const COATS = ['#e2553d', '#2f7f86', '#d9a441', '#7c5aa6', '#4d8f5b', '#c
 
 export class Person {
   constructor(i) {
-    const skin = SKIN[(i * 3) % 5], coat = COATS[i % 16], hair = HAIR[(i * 2 + 1) % 5], trouser = i % 2 ? '#4a3f3a' : '#33444a';
+    const skin = SKIN[(i * 3) % 5], bright = COATS[i % 16], coat = '#' + new THREE.Color(bright).lerp(new THREE.Color('#141d22'), 0.78).getHexString(), hair = HAIR[(i * 2 + 1) % 5], trouser = i % 2 ? '#2a2725' : '#1f2a2f';
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group());
     r.add(b); b.position.y = 0.86;
     part(b, 'cyl', [0.21, 0.27, 0.62, 7], coat, 0, 0.31, 0).scale.z = 0.72;
@@ -57,7 +61,8 @@ export class Person {
     if (i % 3 === 2) part(h, 'cone', [0.23, 0.38, 7], coat, 0, 0.13, 0.06).rotation.x = 0.3;
     else { part(h, 'ico', [0.18, 1], hair, 0, 0.09, 0.035).scale.set(0.98, 0.85, 1); if (i % 3 === 0) part(h, 'ico', [0.085, 0], hair, 0, 0.12, 0.2); }
     part(h, 'box', [0.03, 0.035, 0.02], '#1d1818', 0.055, 0.03, -0.15); part(h, 'box', [0.03, 0.035, 0.02], '#1d1818', -0.055, 0.03, -0.15);
-    part(b, 'torus', [0.17, 0.055, 5, 8], COATS[(i + 6) % 16], 0, 0.64, 0).rotation.x = Math.PI / 2;
+    part(b, 'torus', [0.17, 0.055, 5, 8], bright, 0, 0.64, 0).rotation.x = Math.PI / 2; part(b, 'box', [0.13, 0.42, 0.03], bright, -0.12, 0.42, 0.19);
+    this.lamp = part(b, 'ico', [0.075, 0], '#ffe2a0', 0.27, 0, 0.05, { emissive: '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
     const limb = (x, y, len, w, c1, c2) => { const p = new THREE.Group(); p.position.set(x, y, 0); part(p, 'cyl', [w, w * 0.8, len, 6], c1, 0, -len / 2, 0); part(p, 'box', [w * 1.7, w * 1.5, w * 2.1], c2, 0, -len, -w * 0.3); b.add(p); return p; };
     this.armR = limb(0.29, 0.56, 0.54, 0.065, coat, skin); this.armL = limb(-0.29, 0.56, 0.54, 0.065, coat, skin);
     this.legR = limb(0.11, -0.05, 0.76, 0.095, trouser, '#2b2020'); this.legL = limb(-0.11, -0.05, 0.76, 0.095, trouser, '#2b2020');
@@ -65,12 +70,12 @@ export class Person {
   }
   hold(id) {
     if (id === this.id) return;
-    this.id = id; if (this.held) this.held.removeFromParent();
+    this.id = id; if (this.held) this.held.removeFromParent(); this.off?.removeFromParent(); this.off = null; if (id === 'twins') { this.off = weapon('twins'); this.off.position.set(0, -0.56, 0); this.armL.add(this.off); }
     this.held = id === 'fists' ? null : weapon(id);
     if (this.held) { this.held.position.set(0, -0.56, 0); (id === 'bow' ? this.armL : this.armR).add(this.held); }
   }
   update(a, dt, time) {
-    this.hold(a.weapon); this.vest.visible = a.armour > 0;
+    this.hold(a.weapon); this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern;
     this.phase += dt * a.speed * 1.75;
     const s = Math.sin(this.phase), amp = Math.min(0.85, a.speed * 0.14), e = Math.min(1, dt * 14);
     const to = (o, k, v) => { o.rotation[k] += (v - o.rotation[k]) * e; };
@@ -81,22 +86,22 @@ export class Person {
     }
     to(this.legR, 'x', s * amp); to(this.legL, 'x', -s * amp);
     let r = -s * amp * 0.7 + 0.12, l = s * amp * 0.7 + 0.12, rz = 0.08, lz = -0.08, lean = a.speed > 5 ? -0.2 : 0, tw = 0;
-    if (a.crouch) lean = -0.5;
+    if (a.crouch) lean = a.resting ? -0.25 : -0.5;
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
     if (a.blocking) { r = 1.5; l = 1.3; rz = -0.5; lz = 0.4; }
     const bow = a.weapon === 'bow';
     if (bow && (a.drawing || a.attack)) { l = 1.55; r = 1.5; rz = -0.35 + a.draw * 0.5; tw = -0.35; }
     if (a.attack && !bow) {
       const k = a.attack.t / a.attack.dur;
-      if (a.weapon === 'spear' || a.weapon === 'fists') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
-      else { r = k < 0.32 ? 0.4 + k * 7 : 2.6 - (k - 0.32) * 4.4; tw = k < 0.32 ? -0.6 : 0.6; rz = k < 0.32 ? 0.5 : -0.45; }
+      if (a.weapon === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
+      else { r = k < 0.32 ? 0.4 + k * 7 : 2.6 - (k - 0.32) * 4.4; tw = k < 0.32 ? -0.6 : 0.6; rz = k < 0.32 ? 0.5 : -0.45; if (a.weapon === 'twins') l = r * 0.8; if (a.weapon === 'maul' || a.weapon === 'glaive') { l = r; lz = 0.5; } }
       this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 28);
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
     to(this.body, 'x', lean); to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8);
     this.body.position.y += ((a.crouch ? 0.68 : 0.86) + Math.abs(s) * amp * 0.06 - this.body.position.y) * e;
     if (this.held) {
-      if (this.id === 'spear') this.held.rotation.x = -this.armR.rotation.x + 0.05;
+      if (this.id === 'spear' || this.id === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
       if (bow) { this.held.rotation.x = -this.armL.rotation.x; poseBow(this.held, a); }
     }
   }
@@ -147,4 +152,38 @@ export function fire() {
 }
 export function snare() {
   const r = new THREE.Group(); part(r, 'torus', [0.42, 0.03, 4, 10], ROPE, 0, 0.05, 0).rotation.x = 1.57; for (let i = 0; i < 5; i++) part(r, 'cone', [0.03, 0.26, 4], WOOD, Math.cos(i * 1.26) * 0.42, 0.12, Math.sin(i * 1.26) * 0.42); return r;
+}
+
+export function stalker() { // long-legged wading hunter with a lit throat
+  const r = new THREE.Group(), b = new THREE.Group(); r.add(b); r.userData.legs = []; b.position.y = 0.95;
+  part(b, 'ico', [0.42, 1], '#27343a', 0, 0, 0.1).scale.set(0.62, 0.62, 1.5); part(b, 'cone', [0.16, 0.9, 5], '#1b252a', 0, 0.12, 0.95).rotation.x = 1.9;
+  const n = part(b, 'cyl', [0.09, 0.15, 0.7, 6], '#27343a', 0, 0.25, -0.62); n.rotation.x = -0.9; const h = new THREE.Group(); h.position.set(0, 0.46, -0.92); b.add(h); r.userData.head = h;
+  part(h, 'ico', [0.15, 0], '#33444a', 0, 0, 0); part(h, 'cone', [0.075, 0.6, 4], '#c9bfa8', 0, -0.04, -0.36).rotation.x = -1.57;
+  for (const s of [1, -1]) part(h, 'ico', [0.035, 0], '#ffd75a', s * 0.11, 0.05, -0.08, { emissive: '#ffb52a', emissiveIntensity: 3 });
+  part(b, 'ico', [0.09, 0], '#3ad6c0', 0, 0.12, -0.55, { emissive: '#3ad6c0', emissiveIntensity: 2 });
+  for (const [x, z] of [[0.2, -0.3], [-0.2, -0.3], [0.2, 0.45], [-0.2, 0.45]]) { const l = new THREE.Group(); l.position.set(x, 0, z); b.add(l); part(l, 'cyl', [0.06, 0.035, 0.55, 5], '#1b252a', 0, -0.25, 0.08).rotation.x = -0.3; part(l, 'cyl', [0.035, 0.03, 0.55, 5], '#1b252a', 0, -0.68, 0.06).rotation.x = 0.3; r.userData.legs.push(l); }
+  return r;
+}
+export function bogback() { // squat, moss-shelled ambusher
+  const r = new THREE.Group(), b = new THREE.Group(); r.add(b); r.userData.legs = []; b.position.y = 0.55;
+  part(b, 'ico', [0.95, 1], '#3b4a33', 0, 0.12, 0.15).scale.set(1.05, 0.72, 1.15); part(b, 'ico', [0.6, 1], '#55613f', 0, -0.05, -0.75).scale.set(1.2, 0.6, 0.9);
+  for (let i = 0; i < 7; i++) part(b, 'ico', [0.15 + (i % 3) * 0.05, 0], i % 2 ? '#b06bd8' : '#7a4fa0', Math.cos(i * 2.4) * 0.55, 0.62 + (i % 2) * 0.1, Math.sin(i * 2.4) * 0.55 + 0.15, { emissive: '#8a3fc0', emissiveIntensity: 0.9 });
+  for (const s of [1, -1]) part(b, 'ico', [0.1, 0], '#ffd75a', s * 0.36, 0.26, -0.95, { emissive: '#ffb52a', emissiveIntensity: 1.5 });
+  for (const [x, z] of [[0.8, -0.4], [-0.8, -0.4], [0.8, 0.7], [-0.8, 0.7]]) { const l = new THREE.Group(); l.position.set(x, -0.1, z); b.add(l); part(l, 'cyl', [0.2, 0.26, 0.5, 6], '#2c3827', 0, -0.2, 0); r.userData.legs.push(l); }
+  return r;
+}
+export function dummy() {
+  const r = new THREE.Group(); part(r, 'cyl', [0.05, 0.05, 1.9, 5], WOOD, 0, 0.95, 0); part(r, 'cyl', [0.24, 0.3, 0.8, 7], '#cdb37a', 0, 1, 0); part(r, 'box', [1.2, 0.12, 0.12], WOOD, 0, 1.25, 0); part(r, 'ico', [0.2, 1], '#cdb37a', 0, 1.65, 0); part(r, 'torus', [0.29, 0.03, 4, 9], '#3ad6c0', 0, 1, 0).rotation.x = 1.57; return r;
+}
+export function fish() {
+  const r = new THREE.Group(), m = { emissive: '#ffb04a', emissiveIntensity: 1.8 }; part(r, 'cyl', [0.03, 0.03, 1.2, 4], WOOD, 0, 0.4, 0); part(r, 'ico', [0.45, 1], '#ffd08a', 0, 1.2, 0, m).scale.set(0.45, 0.75, 1.2); const t = part(r, 'cone', [0.35, 0.5, 4], '#f0654a', 0, 1.2, 0.72, { emissive: '#f0654a', emissiveIntensity: 1.2 }); t.rotation.x = -1.57; t.scale.x = 0.3; return r;
+}
+export function rack(id) {
+  const r = new THREE.Group(); part(r, 'box', [0.9, 0.12, 0.5], '#26333a', 0, 0.06, 0); for (const x of [-0.38, 0.38]) part(r, 'box', [0.08, 1.1, 0.08], '#26333a', x, 0.6, 0); part(r, 'box', [0.9, 0.08, 0.1], '#3ad6c0', 0, 1.12, 0, { emissive: '#3ad6c0', emissiveIntensity: 0.5 });
+  const w = weapon(id); w.position.set(0, 0.95, 0.16); w.rotation.set(Math.PI / 2 - 0.1, 0, 0); w.position.y = id === 'bow' ? 1.3 : 0.75; if (id === 'bow') w.rotation.set(0, Math.PI / 2, 0); r.add(w); return r;
+}
+export function post(id) {
+  const r = new THREE.Group(); part(r, 'cyl', [0.1, 0.13, 2.4, 6], '#26333a', 0, 1.2, 0);
+  if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#d9a441', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], '#f0654a', 0.42, 2, 0); }
+  return r;
 }

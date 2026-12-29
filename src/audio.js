@@ -25,6 +25,7 @@ export const sfx = {
   thunder: v => { noise(0.12, 4000, 0.8 * v, 'highpass', 1500); noise(1.8, 260, 0.9 * v, 'lowpass', 40); }, open: () => { noise(0.18, 500, 0.3, 'bandpass', 250); tone(523, 0.12, 0.12, 'triangle', 523, 0.08); tone(784, 0.2, 0.12, 'triangle', 784, 0.16); },
   pick: () => noise(0.12, 1400, 0.25, 'bandpass', 600), chop: () => { noise(0.09, 1100, 0.45, 'lowpass', 200); tone(210, 0.08, 0.25, 'triangle', 120); }, eat: () => { noise(0.08, 1800, 0.2); setTimeout(() => noise(0.08, 1500, 0.2), 130); }, drink: () => [0, 0.12, 0.24].forEach((d, i) => tone(320 + i * 60, 0.09, 0.16, 'sine', 520, d)),
   craft: () => [0, 0.09, 0.2].forEach((d, i) => tone([392, 523, 659][i], 0.18, 0.15, 'triangle', undefined, d)), sworn: () => [392, 494, 587].forEach((f, i) => tone(f, 0.7, 0.13, 'sine', f, i * 0.13)), bad: () => [330, 311, 233].forEach((f, i) => tone(f, 0.5, 0.13, 'sawtooth', f, i * 0.15)),
+  howl: () => [0, 0.5, 0.9].forEach((d, i) => tone(300 + i * 60, 1.6, 0.13, 'sawtooth', 520 - i * 90, d)),
   win: () => [261, 329, 392, 523, 659, 784].forEach((f, i) => tone(f, 1.6, 0.16, 'triangle', f, i * 0.16)), lose: () => [220, 208, 165, 110].forEach((f, i) => tone(f, 1.4, 0.18, 'triangle', f, i * 0.3)),
 };
 let next = 0;

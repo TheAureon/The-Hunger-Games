@@ -1,6 +1,6 @@
 // Match rules. No rendering or DOM here, so whole matches can run headless in tests.
 import { World, rng } from './world.js';
-import { WEAPONS, RECIPES, GIFTS, RIVALS, TRAITS, DIFFICULTY, TIDES } from './data.js';
+import { WEAPONS, RECIPES, GIFTS, RIVALS, TRAITS, DIFFICULTY, TIDES, STACK, PACK, HOTBAR, USABLE, BEASTS } from './data.js';
 import { think, act } from './ai.js';
 
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -16,31 +16,35 @@ class Actor {
       weapon: 'fists', weapons: ['fists'], inv: {}, armour: 0, alive: true, kills: 0, crates: 0, favour: 0,
       speed: 0, attack: null, draw: 0, drawing: false, blocking: false, crouch: false, swimming: false, rooted: 0,
       healLeft: 0, useCd: 0, hurtT: 9, tired: 0, pact: null, foes: new Map(), calling: null, isPlayer: false,
+      bleed: 0, poison: 0, wet: 0, warmth: 100, fatigue: 0, still: 0, resting: false, lantern: false, perks: new Set(), hot: null,
     });
   }
 }
 
 export class Sim {
-  constructor({ seed = 1, calling = 'diver', difficulty = 'rough', autopilot = false } = {}) {
+  constructor({ seed = 1, calling = 'diver', difficulty = 'rough', autopilot = false, perks = [], yard = false } = {}) {
     nextId = 1;
-    this.world = new World(seed);
+    this.world = new World(seed, yard);
     this.r = rng(seed ^ 0x9e3779b9);
     this.diff = DIFFICULTY[difficulty];
     this.time = 0; this.sea = 0; this.phase = 0; this.over = false;
     this.events = []; this.arrows = []; this.loose = []; this.snares = []; this.fires = []; this.beasts = []; this.gifts = []; this.strikes = [];
     this.squallAt = [160 + this.r() * 60, 440 + this.r() * 60]; this.squall = 0; this.strikeCd = 0;
+    this.stalkAt = [400 + this.r() * 50, 540 + this.r() * 40];
     this.actors = [];
-    const roster = [['You', null], ...RIVALS], turn = this.r() * 6.28;
+    const roster = yard ? [['You', null]] : [['You', null], ...RIVALS], turn = this.r() * 6.28;
     const slots = roster.map((_, i) => i).sort(() => this.r() - 0.5);
     roster.forEach(([name, trait], i) => {
       const p = this.world.shore(turn + (slots[i] / roster.length) * Math.PI * 2, 1.6);
       const a = new Actor(name, p.x, p.z);
       a.y = this.world.height(p.x, p.z); a.yaw = yawTo(a, { x: 0, z: 0 }); a.landing = { ...p, yaw: a.yaw };
       if (trait) { a.trait = trait; a.aggr = Math.max(0.05, TRAITS[trait].aggr + this.diff.aggr); a.calling = Object.keys({ diver: 1, fowler: 1, mason: 1, gleaner: 1 })[i % 4]; }
-      else { a.isPlayer = true; a.calling = calling; a.auto = autopilot; a.trait = 'steadfast'; a.aggr = 0.4; if (calling === 'fowler') a.inv.snare = 1; }
+      else { a.isPlayer = true; a.calling = calling; a.auto = autopilot; a.trait = 'steadfast'; a.aggr = 0.4; a.perks = new Set(perks); a.hot = Array(HOTBAR).fill(null); if (a.perks.has('darling')) a.favour = 30; if (calling === 'fowler') this.give(a, { snare: 1 }); }
       this.actors.push(a);
     });
     this.player = this.actors[0];
+    if (yard) return;
+    for (const p of this.world.springs.filter((_, i) => i % 2)) this.spawnBeast('bogback', p.x + 5, p.z + 4);
     // A few rivals arrive already sworn to each other.
     const free = this.actors.slice(1).sort(() => this.r() - 0.5);
     for (let i = 0; i < 3; i++) { const a = free.pop(), b = free.pop(); a.pact = b.pact = 'r' + i; }
@@ -56,12 +60,38 @@ export class Sim {
   }
   isNight() { return this.time > 520; }
   has(a, need) { return Object.entries(need).every(([k, n]) => (a.inv[k] || 0) >= n); }
-  give(a, inv) { for (const k in inv) a.inv[k] = (a.inv[k] || 0) + inv[k]; }
-  addWeapon(a, w) {
-    if (a.weapons.includes(w)) return false;
-    a.weapons.push(w);
+  // Only a human player is held to pack space, cold and tiredness; rivals manage off-screen.
+  human(a) { return a.isPlayer && !a.auto; }
+  capacity(a) { return this.human(a) && !this.world.yard ? PACK + (a.perks.has('pockets') ? 4 : 0) : Infinity; }
+  spaces(a) { return a.weapons.filter(w => w !== 'fists' && w !== 'darts').length + Object.entries(a.inv).reduce((n, [k, v]) => n + Math.ceil(v / STACK[k]), 0); }
+  room(a, k) { const n = a.inv[k] || 0; return Math.max(0, this.capacity(a) - this.spaces(a)) * STACK[k] + ((STACK[k] - (n % STACK[k])) % STACK[k]); }
+  // Adds what fits and returns what didn't, or null.
+  give(a, inv, force = false) {
+    let left = null;
+    for (const k in inv) {
+      const n = force ? inv[k] : Math.min(inv[k], this.room(a, k));
+      if (n > 0) { a.inv[k] = (a.inv[k] || 0) + n; if (k === 'darts' && !a.weapons.includes('darts')) a.weapons.push('darts'); this.toHotbar(a, k); }
+      if (n < inv[k]) (left ??= {})[k] = inv[k] - n;
+    }
+    return left;
+  }
+  toHotbar(a, id) { if (!a.hot || a.hot.includes(id) || !(WEAPONS[id] || USABLE.includes(id))) return; const i = a.hot.indexOf(null); if (i >= 0) a.hot[i] = id; }
+  assign(a, id, slot) { const was = a.hot.indexOf(id); if (was >= 0) a.hot[was] = a.hot[slot]; a.hot[slot] = id; }
+  addWeapon(a, w, force = false) {
+    if (a.weapons.includes(w) || (!force && this.capacity(a) - this.spaces(a) < 1)) return false;
+    a.weapons.push(w); this.toHotbar(a, w);
     return true;
   }
+  drop(a, id) {
+    const c = { kind: 'pack', x: a.x - Math.sin(a.yaw) * 1.4, z: a.z - Math.cos(a.yaw) * 1.4, inv: {}, weapons: [], armour: 0, open: false, tier: 1, rot: a.yaw };
+    if (WEAPONS[id] && id !== 'darts') { if (id === 'fists' || !a.weapons.includes(id)) return false; a.weapons = a.weapons.filter(w => w !== id); c.weapons = [id]; }
+    else { if (!(a.inv[id] > 0)) return false; c.inv[id] = a.inv[id]; a.inv[id] = 0; }
+    if (!a.weapons.includes(a.weapon) || a.weapon === id) a.weapon = 'fists';
+    if (a.hot) a.hot = a.hot.map(h => (h === id ? null : h));
+    c.y = this.world.height(c.x, c.z); this.world.crates.push(c);
+    return true;
+  }
+  spawnBeast(kind, x, z) { const b = { beast: true, kind, id: 'b' + nextId++, name: BEASTS[kind].name, x, z, y: this.world.height(x, z), yaw: this.r() * 6, hp: BEASTS[kind].hp, alive: true, cd: 0, speed: 0, rooted: 0, bleed: 0, poison: 0 }; this.beasts.push(b); return b; }
   addFavour(a, n) { a.favour = Math.max(0, a.favour + n); if (a.isPlayer) this.emit('favour', { n }); }
 
   // ---- movement -------------------------------------------------------------
@@ -105,35 +135,46 @@ export class Sim {
   }
   resolveSwing(a) {
     const w = WEAPONS[a.weapon];
-    let best = null, bd = 99;
+    let best = null, bd = 99, landed = 0;
     for (const t of [...this.actors, ...this.beasts]) {
       if (t === a || !t.alive) continue;
       const d = dist(a, t) - (t.beast ? 0.7 : 0.35);
       if (d > w.reach || Math.abs(t.y - a.y) > 2.4) continue;
       if (d > 0.5 && Math.abs(angDiff(yawTo(a, t), a.yaw)) > w.arc) continue;
       if (this.allied(a, t) && !a.isPlayer) continue;
-      if (d < bd) { bd = d; best = t; }
+      if (w.sweep) { this.damage(t, w.dmg * (0.9 + this.r() * 0.2), a, a.weapon); landed++; } else if (d < bd) { bd = d; best = t; }
     }
-    if (best) this.damage(best, w.dmg * (0.9 + this.r() * 0.2), a, a.weapon);
+    if (best) { this.damage(best, w.dmg * (0.9 + this.r() * 0.2), a, a.weapon); landed++; }
+    if (landed && a.perks.has('rhythm')) a.stam = Math.min(100, a.stam + w.stam / 2);
   }
   shoot(a, dir, charge) {
-    if (!(a.inv.arrows > 0) || a.attack) return false;
-    a.inv.arrows--; a.stam = Math.max(0, a.stam - 5);
-    const v = 26 + 26 * charge;
-    this.arrows.push({ x: a.x + dir.x * 0.6, y: a.y + 1.5, z: a.z + dir.z * 0.6, vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, by: a, dmg: 12 + 24 * charge, t: 0, from: { x: a.x, z: a.z } });
+    const w = WEAPONS[a.weapon], ammo = w.ammo;
+    if (!ammo || !(a.inv[ammo] > 0) || a.attack) return false;
+    a.inv[ammo]--; a.stam = Math.max(0, a.stam - 5);
+    const dart = ammo === 'darts', v = dart ? 24 + 8 * charge : 26 + 26 * charge;
+    this.arrows.push({ x: a.x + dir.x * 0.6, y: a.y + 1.5, z: a.z + dir.z * 0.6, vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, by: a, kind: a.weapon, dmg: dart ? w.dmg : 12 + 24 * charge, t: 0, from: { x: a.x, z: a.z } });
     a.attack = { t: 0, dur: 0.35, hit: true };
+    if (dart && !a.inv.darts) { a.weapons = a.weapons.filter(x => x !== 'darts'); a.weapon = 'fists'; }
     this.emit('shoot', { a });
     return true;
   }
   damage(t, n, by, kind) {
     if (!t.alive || this.over) return;
     if (by && !by.beast && !by.isPlayer && t.isPlayer) n *= this.diff.dmg;
+    const w = by && !by.beast && kind !== 'snare' ? WEAPONS[kind] : null;
+    if (by?.beast && t.perks?.has('hide')) n *= 0.65;
     let blocked = false;
     if (t.blocking && by && kind !== 'snare' && t.stam > 4 && Math.abs(angDiff(yawTo(t, by), t.yaw)) < 1.2) {
-      n *= 0.25; t.stam -= t.calling === 'mason' ? 7 : 13; blocked = true;
+      n *= w?.stagger ? 0.55 : 0.25; t.stam -= t.calling === 'mason' ? 7 : 13; blocked = true;
     }
     if (t.calling === 'mason') n *= 0.85;
     if (t.armour > 0 && by) { const s = n * 0.35; t.armour -= s; n -= s; }
+    const src = w || (by?.beast && BEASTS[by.kind]) || null;
+    if (src && !blocked && t.kind !== 'dummy') {
+      if (src.bleed && this.r() < src.bleed) t.bleed = Math.max(t.bleed || 0, by.perks?.has('redwork') ? 18 : 9);
+      if (src.poison) t.poison = Math.max(t.poison || 0, src.poison * (t.perks?.has('ironbelly') ? 0.5 : 1));
+      if (src.stagger) { t.rooted = Math.max(t.rooted || 0, src.stagger); if (!t.beast) t.attack = null; }
+    }
     t.hp -= n; t.hurtT = 0; t.healLeft *= 0.5; t.lastHit = kind;
     this.emit('hit', { t, by, n, kind, blocked });
     if (by && !by.beast && !t.beast) {
@@ -144,14 +185,15 @@ export class Sim {
     if (t.hp <= 0) this.kill(t, by, kind);
   }
   kill(t, by, kind) {
+    if (t.perks?.has('secondwind') && !t.windUsed) { t.windUsed = true; t.hp = 20; t.bleed = t.poison = 0; this.emit('secondWind', { t }); return; }
     t.alive = false; t.hp = 0; t.diedAt = this.time;
-    if (t.beast) { this.emit('beastDown', { t, by }); if (by && !by.beast) { this.give(by, { food: 1 }); this.addFavour(by, 8); } return; }
+    if (t.beast) { this.emit('beastDown', { t, by }); if (by && !by.beast) { this.give(by, { food: 1 }); this.addFavour(by, t.kind === 'bogback' ? 15 : 8); } return; }
     // Hits soon before a drowning or fall still earn the kill.
     const killer = by && !by.beast ? by : null;
     t.place = this.living().length + 1;
     if (killer) { killer.kills++; this.addFavour(killer, 25); if (killer.hp > 0) killer.foes.delete(t.id); }
     const inv = { ...t.inv }; for (const k in inv) inv[k] = Math.ceil(inv[k] * 0.7);
-    this.world.crates.push({ kind: 'pack', x: t.x, z: t.z, y: Math.max(this.world.height(t.x, t.z), 0), inv, weapons: t.weapons.filter(w => w !== 'fists'), armour: t.armour > 15 ? t.armour : 0, open: false, tier: 2, rot: t.yaw });
+    this.world.crates.push({ kind: 'pack', x: t.x, z: t.z, y: Math.max(this.world.height(t.x, t.z), 0), inv, weapons: t.weapons.filter(w => w !== 'fists' && w !== 'darts'), armour: t.armour > 15 ? t.armour : 0, open: false, tier: 2, rot: t.yaw });
     this.emit('death', { t, by, kind, left: this.living().length });
     const left = this.living();
     if (left.length <= 3 && !this.pactsOver) this.endPacts();
@@ -197,11 +239,12 @@ export class Sim {
       const d = Math.hypot(o.x - a.x, o.z - a.z) + Math.abs(angDiff(yawTo(a, o), a.yaw)) * 0.5 - (kind === 'crate' ? 1 : 0);
       if (d < bd) { bd = d; best = { o, act, kind }; }
     };
-    for (const c of this.world.crates) if (!c.open) consider(c, 2.3, c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
+    for (const c of this.world.crates) if (!c.open) consider(c, 2.3, c.kind === 'rack' ? `Take the ${WEAPONS[c.weapon].name.toLowerCase()}` : c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
+    for (const p of this.world.posts) consider(p, 2.6, p.act, 'post');
     for (const s of this.world.springs) if (s.y > this.sea) consider(s, 2.6, 'Drink from the spring', 'spring');
     for (const n of this.world.nodes) if (n.charges > 0 && n.y > this.sea - 0.6) {
       if (Math.abs(n.x - a.x) > 3 || Math.abs(n.z - a.z) > 3) continue;
-      consider(n, 2.4, { cypress: 'Cut wood', coral: 'Cut wood', rock: 'Break stone', fibre: 'Pull fibre', herb: 'Pick herbs', fruit: 'Eat fruit' }[n.type], 'node');
+      consider(n, 2.4, { giant: 'Cut wood', cypress: 'Cut wood', coral: 'Cut wood', rock: 'Break stone', fibre: 'Pull fibre', herb: 'Pick herbs', fruit: 'Eat fruit' }[n.type], 'node');
     }
     return best;
   }
@@ -211,14 +254,16 @@ export class Sim {
     a.useCd = 0.45;
     const { o, kind } = i;
     if (kind === 'crate') { this.openCrate(a, o); }
+    else if (kind === 'post') this.emit('post', { id: o.id });
     else if (kind === 'spring') { a.water = Math.min(100, a.water + 40); this.emit('drink', { a }); }
     else {
       o.charges--;
       const n = a.calling === 'gleaner' ? 2 : 1;
       if (o.type === 'fruit') { a.food = Math.min(100, a.food + 20 * (n === 2 ? 1.5 : 1)); a.water = Math.min(100, a.water + 10); this.emit('eat', { a }); }
       else {
-        const k = { cypress: 'wood', coral: 'wood', rock: 'stone', fibre: 'fibre', herb: 'herb' }[o.type];
+        const k = { giant: 'wood', cypress: 'wood', coral: 'wood', rock: 'stone', fibre: 'fibre', herb: 'herb' }[o.type];
         const got = { [k]: k === 'fibre' ? 2 * n : n };
+        if (this.room(a, k) < 1) { o.charges++; this.emit('full', { a }); return i; }
         this.give(a, got); this.emit('gather', { a, got, node: o });
       }
       if (o.charges <= 0) this.emit('spent', { node: o });
@@ -226,25 +271,28 @@ export class Sim {
     return i;
   }
   openCrate(a, c) {
-    c.open = true; a.crates++;
-    this.give(a, c.inv);
-    const got = [];
-    for (const w of c.weapons || (c.weapon ? [c.weapon] : [])) if (this.addWeapon(a, w)) got.push(w);
-    if (c.armour > a.armour) { a.armour = c.armour; got.push('vest'); }
+    if (c.kind === 'rack') { this.addWeapon(a, c.weapon, true); this.give(a, c.inv, true); a.weapon = c.weapon; this.emit('loot', { a, inv: c.inv, got: [c.weapon], crate: c }); return; }
+    const got = [], stay = [], inv = {};
+    for (const w of c.weapons || (c.weapon ? [c.weapon] : [])) { if (this.addWeapon(a, w)) got.push(w); else if (!a.weapons.includes(w)) stay.push(w); }
+    if (c.armour > a.armour) { a.armour = c.armour; got.push('vest'); c.armour = 0; }
+    const left = this.give(a, c.inv);
+    for (const k in c.inv) { const n = c.inv[k] - (left?.[k] || 0); if (n > 0) inv[k] = n; }
     if (got.length && a.weapon === 'fists') a.weapon = got.find(w => WEAPONS[w]) || 'fists';
-    this.addFavour(a, 2);
-    this.emit('loot', { a, inv: c.inv, got, crate: c });
+    if (!c.counted) { c.counted = true; a.crates++; this.addFavour(a, 2); }
+    if (left || stay.length) { c.inv = left || {}; c.weapon = null; c.weapons = stay; this.emit('full', { a }); if (!got.length && !Object.keys(inv).length) return; } else c.open = true;
+    this.emit('loot', { a, inv, got, crate: c });
   }
   use(a, what) {
     if (a.useCd > 0 || !(a.inv[what] > 0)) return false;
-    if (what === 'bandage') { if (a.hp >= 99) return false; a.healLeft = Math.min(70, a.healLeft + 40); }
-    else if (what === 'food') { if (a.food > 97) return false; a.food = Math.min(100, a.food + 40); }
+    if (what === 'bandage') { if (a.hp >= 99 && a.bleed <= 0) return false; a.bleed = 0; a.healLeft = Math.min(80, a.healLeft + (a.perks.has('quickhands') ? 55 : 40)); }
+    else if (what === 'tonic') { if (a.poison <= 0 && a.warmth > 80 && a.fatigue < 30) return false; a.poison = 0; a.warmth = Math.min(100, a.warmth + 40); a.fatigue = Math.max(0, a.fatigue - 35); }
+    else if (what === 'food') { if (a.food > 97) return false; a.food = Math.min(100, a.food + (a.perks.has('ironbelly') ? 60 : 40)); }
     else if (what === 'skin') { if (a.water > 97) return false; a.water = Math.min(100, a.water + 45); }
     else if (what === 'snare') {
       const x = a.x - Math.sin(a.yaw) * 1.2, z = a.z - Math.cos(a.yaw) * 1.2;
       this.snares.push({ x, z, y: this.world.height(x, z), by: a, armed: this.time + 1.2 });
     } else return false;
-    a.inv[what]--; a.useCd = 0.7;
+    a.inv[what]--; a.useCd = a.perks.has('quickhands') ? 0.35 : 0.7;
     this.emit('use', { a, what });
     return true;
   }
@@ -252,8 +300,8 @@ export class Sim {
     const r = RECIPES.find(o => o.id === id);
     if (!r || !this.has(a, r.need) || (r.weapon && a.weapons.includes(r.weapon)) || (r.place && a.swimming)) return false;
     for (const k in r.need) a.inv[k] -= r.need[k];
-    if (r.give) this.give(a, r.give);
-    if (r.weapon) { this.addWeapon(a, r.weapon); if (a.weapon === 'fists') a.weapon = r.weapon; }
+    if (r.give) this.give(a, r.give, true);
+    if (r.weapon) { this.addWeapon(a, r.weapon, true); if (a.weapon === 'fists') a.weapon = r.weapon; }
     if (r.place) { const x = a.x - Math.sin(a.yaw) * 1.6, z = a.z - Math.cos(a.yaw) * 1.6; this.fires.push({ x, z, y: this.world.height(x, z), until: this.time + 75 }); }
     this.emit('craft', { a, r });
     return true;
@@ -273,11 +321,28 @@ export class Sim {
     return true;
   }
 
+  // Bought by a fallen player for whoever they are watching.
+  meddle(id, cost, near) {
+    const p = this.player; if (p.favour < cost || !near?.alive || this.over) return false;
+    p.favour -= cost;
+    if (id === 'squall') { this.squall = 42; this.emit('squall'); }
+    else if (id === 'stalkers') this.loosePack(near);
+    else { const g = id === 'aid' ? { name: 'Aid', inv: { food: 2, bandage: 2 } } : { name: 'Weapon', weapon: ['cutlass', 'glaive', 'maul'][Math.floor(this.r() * 3)], inv: {} }; this.gifts.push({ x: near.x + 3, z: near.z + 2, g, land: this.time + 5, y: this.world.height(near.x + 3, near.z + 2) }); this.emit('giftSent', { a: p, g }); }
+    return true;
+  }
+  loosePack(near) {
+    const an = this.r() * 6.28; let x = 0, z = 0;
+    for (let d = 45; d > 8; d -= 6) { x = near.x + Math.cos(an) * d; z = near.z + Math.sin(an) * d; if (this.world.height(x, z) > this.sea + 0.5) break; }
+    for (let i = 0; i < 3; i++) { const b = this.spawnBeast('stalker', x + i * 1.5, z + (i % 2)); b.hunt = near; b.huntT = this.time + 25; }
+    this.emit('stalkers');
+  }
+
   // ---- step -----------------------------------------------------------------
   step(dt, input) {
     if (this.over) return;
     this.time += dt;
-    this.stepSea(dt); this.stepSquall(dt);
+    if (!this.world.yard) { this.stepSea(dt); this.stepSquall(dt); }
+    if (this.stalkAt.length && this.time > this.stalkAt[0] && !this.world.yard) { this.stalkAt.shift(); const l = this.living(); this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : l[Math.floor(this.r() * l.length)]); }
     for (const a of this.actors) {
       if (!a.alive) continue;
       if (a.isPlayer && !a.auto) this.stepPlayer(a, input, dt);
@@ -299,9 +364,9 @@ export class Sim {
       if (this.phase === 6 && !this.pactsOver) this.endPacts();
       const n = this.phase < 6 ? 2 + (this.phase % 2) : 0;
       this.beasts = this.beasts.filter(b => b.alive || this.time - b.diedAt < 15);
-      for (let i = 0; i < n && this.beasts.filter(b => b.alive).length < 7; i++) {
+      for (let i = 0; i < n && this.beasts.filter(b => b.alive && b.kind === 'crawler').length < 7; i++) {
         const p = this.world.shore(this.r() * 6.28, this.sea + 0.3);
-        this.beasts.push({ beast: true, id: 'b' + nextId++, name: 'a tidecrawler', ...p, y: 0, yaw: 0, hp: 48, alive: true, cd: 0, speed: 0 });
+        this.spawnBeast('crawler', p.x, p.z);
       }
       for (const a of this.living()) if (a.isPlayer) this.addFavour(a, 8);
     }
@@ -333,11 +398,29 @@ export class Sim {
     const s = Math.sin(i.yaw), c = Math.cos(i.yaw);
     if (i.jump) this.jump(a);
     if (ranged) {
-      if (i.fire && a.inv.arrows > 0 && !a.attack && !a.swimming) { a.drawing = true; a.draw = Math.min(1, a.draw + dt / (a.calling === 'fowler' ? 0.65 : 0.95)); }
+      if (i.fire && a.inv[WEAPONS[a.weapon].ammo] > 0 && !a.attack && !a.swimming) { a.drawing = true; a.draw = Math.min(1, a.draw + dt / (a.weapon === 'darts' ? 0.35 : a.calling === 'fowler' ? 0.65 : 0.95)); }
       else if (a.drawing) { if (a.draw > 0.15 && !i.fire) this.shoot(a, i.aim, a.draw); a.drawing = false; a.draw = 0; }
     } else { a.drawing = false; a.draw = 0; if (i.fire && !a.swimming) this.swing(a); }
     this.move(a, i.x * c + i.z * s, -i.x * s + i.z * c, i.run, dt);
+    if (!this.world.yard) this.stepBody(a, dt);
   }
+  // Air temperature in °C where someone stands.
+  air(a) {
+    const t = this.time, day = t < 380 ? 19 : t < 560 ? 19 - ((t - 380) / 180) * 14 : 5;
+    return day - (this.squall > 0 ? 5 : 0) - a.y * 0.08;
+  }
+  stepBody(a, dt) {
+    const depth = this.sea - this.world.height(a.x, a.z), fire = this.fires.some(f => dist(a, f) < 4.5);
+    if (a.swimming) a.wet = 100; else if (depth > 0.4) a.wet = Math.min(100, Math.max(a.wet, 45) + dt * 8);
+    else if (this.squall > 0 && !fire) a.wet = Math.min(100, a.wet + dt * 5); else a.wet = Math.max(0, a.wet - dt * (fire ? 9 : 1.3));
+    const want = Math.max(0, Math.min(100, (this.air(a) - a.wet * 0.08 + (fire ? 26 : 0) + 2) * 5.5));
+    a.warmth += Math.sign(want - a.warmth) * Math.min(Math.abs(want - a.warmth), dt * (want > a.warmth ? (fire ? 7 : 2) : a.perks.has('coldblood') ? 0.6 : 1.2));
+    if (a.warmth < 8) this.wither(a, dt * 0.8, 'the cold');
+    a.still = a.speed < 0.1 && a.crouch && a.hurtT > 3 ? a.still + dt : 0; a.resting = a.still > 1.5;
+    a.fatigue = Math.max(0, Math.min(100, a.fatigue + dt * (a.resting ? (fire ? -16 : -8) : a.speed > 5 ? 0.42 : 0.07)));
+    a.stam = Math.min(a.stam, this.maxStam(a));
+  }
+  maxStam(a) { return 100 - Math.max(0, a.fatigue - 40) * 0.95; }
   upkeep(a, dt) {
     a.hurtT += dt; a.useCd -= dt; a.rooted -= dt; a.tired -= dt;
     if (a.attack) {
@@ -345,9 +428,12 @@ export class Sim {
       if (!a.attack.hit && a.attack.t > a.attack.dur * 0.45) { a.attack.hit = true; this.resolveSwing(a); }
       if (a.attack && a.attack.t >= a.attack.dur) a.attack = null;
     }
+    if (a.bleed > 0) { a.bleed -= dt; this.wither(a, dt * 1.3, 'blood loss'); }
+    if (a.poison > 0) { a.poison -= dt; this.wither(a, dt * 1.9, 'poison'); }
+    if (this.world.yard) { a.food = a.water = 100; if (a.hurtT > 3) a.hp = Math.min(100, a.hp + dt * 20); }
     const slow = a.calling === 'gleaner' ? 0.7 : 1;
     a.food = Math.max(0, a.food - dt * 0.2 * slow); a.water = Math.max(0, a.water - dt * 0.29);
-    if (!a.swimming && !a.blocking && !a.attack && a.tired < 1) a.stam = Math.min(100, a.stam + dt * (a.food < 15 || a.water < 15 ? 7 : 15) * (a.speed > 5 ? 0.15 : 1));
+    if (!a.swimming && !a.blocking && !a.attack && a.tired < 1) a.stam = Math.min(100, a.stam + dt * (a.food < 15 || a.water < 15 || a.warmth < 35 ? 7 : 15) * (a.speed > 5 ? 0.15 : 1));
     if (a.food <= 0) this.wither(a, dt * 0.7, 'hunger');
     if (a.water <= 0) this.wither(a, dt * 1.1, 'thirst');
     if (a.swimming) { a.stam = Math.max(0, a.stam - dt * (a.calling === 'diver' ? 5 : 10)); if (a.stam <= 0) this.wither(a, dt * 9, 'the sea'); }
@@ -356,7 +442,7 @@ export class Sim {
     if (a.food > 60 && a.water > 60 && a.hurtT > 12 && a.alive) a.hp = Math.min(100, a.hp + dt * 0.6);
     if (a.foes.size) for (const [id, t] of a.foes) if (this.time - t > 45) a.foes.delete(id);
     // Pick up spent arrows by walking over them.
-    for (const l of this.loose) if (!l.taken && Math.hypot(l.x - a.x, l.z - a.z) < 1.3 && Math.abs(l.y - a.y) < 2.5) { l.taken = true; this.give(a, { arrows: 1 }); this.emit('arrow', { a }); }
+    for (const l of this.loose) if (!l.taken && this.room(a, 'arrows') > 0 && Math.hypot(l.x - a.x, l.z - a.z) < 1.3 && Math.abs(l.y - a.y) < 2.5) { l.taken = true; this.give(a, { arrows: 1 }); this.emit('arrow', { a }); }
   }
   wither(a, n, kind) {
     if (!a.alive) return;
@@ -365,20 +451,27 @@ export class Sim {
   }
   stepBeasts(dt) {
     for (const b of this.beasts) {
-      if (!b.alive) continue;
-      b.cd -= dt; b.speed = 0;
+      if (!b.alive || !BEASTS[b.kind]) continue;
+      const K = BEASTS[b.kind]; b.cd -= dt; b.rooted -= dt; b.speed = 0;
+      for (const k of ['bleed', 'poison']) if (b[k] > 0) { b[k] -= dt; b.hp -= dt * 1.6; }
+      if (b.hp <= 0) { this.kill(b, null, 'blood loss'); continue; }
       const h = this.world.height(b.x, b.z);
-      let prey = null, pd = 20;
-      for (const a of this.actors) if (a.alive) { const d = dist(a, b) + (a.crouch ? 8 : 0); if (d < pd) { pd = d; prey = a; } }
-      let go = null, sp = 1.2;
-      if (h < this.sea - 0.8) { go = { x: 0, z: 0 }; sp = 4; } else if (prey) { go = prey; sp = 4.7; }
+      let prey = null, pd = b.hurtT !== undefined && b.hp < K.hp ? Math.max(18, K.sight) : K.sight;
+      for (const a of this.actors) if (a.alive) { const d = dist(a, b) + (a.crouch ? 8 : 0) + (a.perks.has('softtread') ? 4 : 0) - (a.lantern ? 6 : 0); if (d < pd) { pd = d; prey = a; } }
+      if (!prey && b.hunt?.alive && this.time < b.huntT) prey = b.hunt;
+      let go = null, sp = b.kind === 'bogback' ? 0 : 1.2;
+      if (h < this.sea - 0.8) { go = { x: 0, z: 0 }; sp = 4; } else if (prey) { go = prey; sp = K.speed; }
       else { b.wander = (b.wander ?? this.r() * 6) + (this.r() - 0.5) * dt * 3; go = { x: b.x + Math.cos(b.wander), z: b.z + Math.sin(b.wander) }; }
-      b.yaw += angDiff(yawTo(b, go), b.yaw) * Math.min(1, dt * 5);
-      if (prey && dist(prey, b) < 1.9) { if (b.cd <= 0) { b.cd = 1.5; b.snap = this.time; this.damage(prey, 11, b, 'tidecrawler'); } }
-      else { b.speed = sp; b.x -= Math.sin(b.yaw) * sp * dt; b.z -= Math.cos(b.yaw) * sp * dt; }
+      // A wounded fenstalker breaks off, then circles back.
+      if (b.kind === 'stalker' && prey && b.cd > 0.55) { go = { x: b.x * 2 - prey.x + 1, z: b.z * 2 - prey.z }; sp = 4; }
+      b.yaw += angDiff(yawTo(b, go), b.yaw) * Math.min(1, dt * 6);
+      if (b.rooted > 0) sp = 0;
+      if (prey && dist(prey, b) < K.reach && b.cd <= 0 && b.rooted <= 0) { b.cd = K.cd; b.snap = this.time; this.damage(prey, K.dmg, b, b.kind); }
+      else if (!prey || dist(prey, b) > K.reach * 0.8 || b.cd > 0.55) { b.speed = sp; b.x -= Math.sin(b.yaw) * sp * dt; b.z -= Math.cos(b.yaw) * sp * dt; }
       for (const c of this.world.near(b.x, b.z)) { const d = Math.hypot(b.x - c.x, b.z - c.z), m = c.r + 0.8; if (d < m) { b.x = c.x + ((b.x - c.x) / (d || 1)) * m; b.z = c.z + ((b.z - c.z) / (d || 1)) * m; } }
       b.y = this.world.height(b.x, b.z);
     }
+    this.beasts = this.beasts.filter(b => b.alive || this.time - b.diedAt < 15);
   }
   stepArrows(dt) {
     for (const p of this.arrows) {
@@ -392,14 +485,14 @@ export class Sim {
           if (Math.hypot(p.x - t.x, p.z - t.z) < (t.beast ? 0.9 : 0.5) && dy > 0 && dy < (t.crouch ? 1.4 : 1.95)) {
             const far = dist(p.from, t) > 28;
             if (p.by.isPlayer && far) this.addFavour(p.by, 6);
-            this.damage(t, p.dmg * (!t.beast && dy > 1.5 ? 1.5 : 1), p.by, 'bow'); p.done = true; break;
+            this.damage(t, p.dmg * (!t.beast && dy > 1.5 ? 1.5 : 1), p.by, p.kind); p.done = true; break;
           }
         }
         if (p.done) break;
         const g = this.world.height(p.x, p.z);
         if (p.y < g || this.world.near(p.x, p.z).some(c => Math.hypot(c.x - p.x, c.z - p.z) < c.r * 0.8 && p.y < c.top)) {
           p.done = true;
-          if (this.r() < 0.7) this.loose.push({ x: p.x, z: p.z, y: Math.max(g, p.y), vx: p.vx, vy: p.vy, vz: p.vz });
+          if (p.kind === 'bow' && (this.r() < 0.7 || p.by.perks.has('fletcher'))) this.loose.push({ x: p.x, z: p.z, y: Math.max(g, p.y), vx: p.vx, vy: p.vy, vz: p.vz });
         } else if (p.y < this.sea || p.t > 6) p.done = true;
       }
     }

@@ -2,14 +2,17 @@
 import { WEAPONS, WEAPON_RANK, TRAITS } from './data.js';
 import { dist, angDiff, yawTo } from './sim.js';
 
-const best = a => a.weapons.filter(w => w !== 'bow' || a.inv.arrows > 0).reduce((m, w) => (WEAPON_RANK[w] > WEAPON_RANK[m] ? w : m), 'fists');
+const best = a => a.weapons.filter(w => !WEAPONS[w].ammo || a.inv[WEAPONS[w].ammo] > 0).reduce((m, w) => (WEAPON_RANK[w] > WEAPON_RANK[m] ? w : m), 'fists');
 const power = a => (0.25 + a.hp / 130) * WEAPON_RANK[a.weapon === 'bow' && !(a.inv.arrows > 0) ? 'fists' : a.weapon] * (a.armour > 0 ? 1.25 : 1);
 
 export function canSee(sim, a, t) {
   const d = dist(a, t);
   let range = sim.isNight() ? 27 : 44;
   if (sim.squall > 0) range *= 0.7;
-  if (t.crouch) range *= 0.45;
+  const hidden = sim.world.cover(t.x, t.z) > 0.55;
+  if (t.crouch) range *= hidden ? 0.2 : 0.45; else if (hidden) range *= 0.8;
+  if (t.lantern) range = Math.max(range, 20) * (sim.isNight() ? 1.7 : 1.1);
+  if (t.perks.has('softtread')) range *= 0.75;
   if (d > range) return false;
   if (d > 7 && Math.abs(angDiff(yawTo(a, t), a.yaw)) > 1.25) return false;
   for (let k = 0.2; k < 1; k += 0.2) {
@@ -23,7 +26,8 @@ export function think(sim, a) {
   const w = sim.world, r = sim.r, T = TRAITS[a.trait], ground = w.height(a.x, a.z), safe = sim.dangerLevel() + 1.2;
   const left = sim.living().length, late = Math.min(0.9, sim.time / 700);
   a.crouch = false;
-  if (a.healLeft <= 0 && a.hp < 55 && a.hurtT > 2) sim.use(a, 'bandage');
+  if (a.healLeft <= 0 && (a.hp < 55 || (a.bleed > 4 && a.hp < 80)) && a.hurtT > 2) sim.use(a, 'bandage');
+  if (a.poison > 3) sim.use(a, 'tonic');
   if (a.food < 45) sim.use(a, 'food');
   if (a.water < 45) sim.use(a, 'skin');
   if (!a.attack && !a.drawing) a.weapon = best(a);
@@ -49,7 +53,7 @@ export function think(sim, a) {
 
   if (a.strike = sim.strikes.find(s => !s.done && dist(a, s) < s.r + 1)) { a.plan = { mode: 'dodge', from: a.strike }; return; }
 
-  const crab = sim.beasts.find(b => b.alive && dist(a, b) < 5);
+  const crab = sim.beasts.find(b => b.alive && dist(a, b) < (b.kind === 'stalker' ? 9 : 5) && (b.kind !== 'bogback' || b.hp < 90));
   if (foe) {
     const d = dist(a, foe), grudge = a.foes.has(foe.id);
     const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0);
@@ -74,7 +78,7 @@ export function think(sim, a) {
   if (a.water < 45) to = pick(w.springs, 110);
   if (!to && a.food < 45) to = pick(w.nodes, 80, n => n.type === 'fruit' && n.charges > 0);
   if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : 55, c => !c.open);
-  if (!to && a.weapons.length === 1) to = pick(w.nodes, 40, n => n.charges > 0 && n.type === (a.inv.wood >= 2 ? 'rock' : 'cypress'));
+  if (!to && a.weapons.length === 1) to = pick(w.nodes, 40, n => n.charges > 0 && (a.inv.wood >= 2 ? n.type === 'rock' : n.type === 'cypress' || n.type === 'giant'));
   if (!to && !(a.inv.bandage > 0)) to = pick(w.nodes, 30, n => n.charges > 0 && n.type === (a.inv.herb > 0 ? 'fibre' : 'herb'));
   if (to) { a.plan = { mode: 'errand', to, until: sim.time + 14 + dist(a, to) / 3 }; return; }
   if (a.plan?.mode === 'roam' && dist(a, a.plan.to) > 3 && a.plan.until > sim.time) return;
@@ -100,11 +104,12 @@ export function act(sim, a, dt) {
     face = yawTo(a, f);
     a.side = a.side || (sim.r() < 0.5 ? -1 : 1); if (sim.r() < dt * 0.5) a.side *= -1;
     if (w.ranged) {
-      if (d > 26) { toward(f); run = d > 34; } else if (d < 9) toward(f, -1); else { toward(f); [tx, tz] = [-tz * a.side * 0.7, tx * a.side * 0.7]; }
-      if (d < 32 && !a.attack && !a.swimming && Math.abs(angDiff(face, a.yaw)) < 0.3) {
+      const far = a.weapon === 'darts' ? 14 : 26;
+      if (d > far) { toward(f); run = d > far + 8; } else if (d < 9) toward(f, -1); else { toward(f); [tx, tz] = [-tz * a.side * 0.7, tx * a.side * 0.7]; }
+      if (d < far + 6 && !a.attack && !a.swimming && Math.abs(angDiff(face, a.yaw)) < 0.3) {
         a.drawing = true; a.draw = Math.min(1, a.draw + dt / 1.25);
         if (a.draw >= 1) {
-          const t = d / 50, err = sim.diff.aim + (f.speed > 5 ? 0.03 : 0), g = () => (sim.r() - 0.5) * 2 * err;
+          const t = d / (a.weapon === 'darts' ? 30 : 47), err = sim.diff.aim + (f.speed > 5 ? 0.03 : 0), g = () => (sim.r() - 0.5) * 2 * err;
           const fx = f.x - Math.sin(f.yaw) * f.speed * t * 0.5, fz = f.z - Math.cos(f.yaw) * f.speed * t * 0.5;
           let dx = fx - a.x, dz = fz - a.z, dy = f.y + (f.beast ? 0.5 : 1.1) - (a.y + 1.5) + 4.5 * t * t; const L = Math.hypot(dx, dy, dz);
           sim.shoot(a, { x: dx / L + g(), y: dy / L + g() * 0.5, z: dz / L + g() }, 0.8);
@@ -126,7 +131,7 @@ export function act(sim, a, dt) {
   else if (p.mode === 'dodge') { toward(p.from, -1); run = true; }
   else if (p.mode === 'climb') { if (Math.hypot(a.x, a.z) > 5) toward(p.to); run = sim.world.height(a.x, a.z) < sim.sea + 3 && a.stam > 15; }
   else if (p.mode === 'errand') {
-    if (dist(a, p.to) > 1.7) toward(p.to);
+    if (dist(a, p.to) > (p.to.type === 'giant' ? 2.3 : 1.7)) toward(p.to);
     else { a.yaw = yawTo(a, p.to); const i = sim.interact(a); if (i && (i.kind !== 'spring' || a.water > 90)) a.plan = null; }
   } else if (p.mode === 'go') { if (dist(a, p.to) > p.near) toward(p.to); run = p.run; }
   else if (p.mode === 'roam') { if (dist(a, p.to) > 2) toward(p.to); }

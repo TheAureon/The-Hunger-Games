@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Conquest</title>
-<meta name="claude:search" content="Conquest is a 3D survival-arena game played alone against fifteen computer rivals. Scavenge, craft, fight and make pacts on a low-poly island while the sea rises in stages, in third or first person. A battle royale with keyboard and mouse.">
+<meta name="claude:search" content="Conquest is a 3D survival-arena game played alone against fifteen computer rivals. Scavenge, craft, fight and make pacts in a dark drowned forest lit by glowing fungus while the sea rises in stages, in third or first person. Earn perks between matches and practise on a training islet. A battle royale with keyboard and mouse.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Texturina:opsz,wght@12..72,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;700&family=Saira+Condensed:wght@700;800&display=swap">
 <style>
 /*CSS*/
 </style>
@@ -17,14 +17,24 @@
 <section id="menu" class="sheet">
   <h1>Conquest</h1>
   <p>Sixteen claimants land on a drowning island. The sea climbs in seven tides, and the throne at the summit goes to whoever is left alive.</p>
+  <button id="begin" class="go">Land on the island</button>
+  <button id="train">Visit the training islet</button>
+  <div id="rank"><b id="lvl"></b><div id="xp"><i></i></div><span id="xpn"></span></div>
+  <button id="openperks">Perks</button>
   <fieldset><legend>Your calling</legend><div id="callings" class="picks"></div><p id="perk" aria-live="polite"></p></fieldset>
   <fieldset><legend>Difficulty</legend><div id="levels" class="picks three"></div></fieldset>
-  <button id="begin" class="go">Land on the island</button>
   <p id="record"></p>
   <p class="touch">Conquest needs a keyboard and mouse, so play it on a computer.</p>
   <details><summary>Controls</summary><dl class="keys"></dl></details>
 </section>
 
+<section id="perks" class="sheet" hidden>
+  <h2>Perks</h2><p id="perkinfo" aria-live="polite"></p>
+  <div id="perklist"></div>
+  <button id="perksback" class="go">Done</button>
+</section>
+
+<div id="bars" hidden><p id="caption"></p><p id="skip"><kbd>Space</kbd> Skip</p></div>
 <div id="hud">
   <div id="hurt"></div>
   <div id="status"><b id="left"></b><span id="tide"></span></div>
@@ -34,8 +44,11 @@
   <div id="target"></div>
   <div id="prompt"></div>
   <div id="toast" aria-live="polite"></div>
+  <div id="fx"></div>
   <div id="needs"></div>
-  <div id="belt"><div id="arms"></div><div id="bag"></div></div>
+  <div id="belt"></div>
+  <div id="keys2"></div>
+  <div id="watchbar"></div>
   <div id="panel" hidden></div>
   <div id="count"></div>
 </div>
@@ -46,12 +59,13 @@
   <label for="sens">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
   <label for="mute"><input id="mute" type="checkbox"> Mute sound</label>
   <dl class="keys"></dl>
-  <button id="quit">Give up this match</button>
+  <button id="quit">Leave</button>
 </section>
 
 <section id="end" class="sheet" hidden>
   <h2 id="verdict"></h2><p id="how"></p>
   <dl id="tally"></dl>
+  <p id="gain"></p>
   <button id="again" class="go">Play again</button>
   <button id="watch">Watch the rest</button>
   <button id="home">Change calling</button>
