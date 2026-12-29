@@ -17,6 +17,10 @@ export const PAINT = {
   reef: { sand: '#c4d2d6', grass: '#dfe9ec', moss: '#b4c9d2', heath: '#93aab8', trunk: '#4b5560', crown: ['#8fb0bd', '#c9dde4'], sapling: ['#3d6470', '#d5e6ea'], cap: '#7b5f86', glow: ['#e39ab8', '#ff5f9a'], rock: '#8ea3b0', fern: '#8fb3b8', blade: ['#8fa9ad', '#dbe8e6'], sea: '#28566b', sky: ['#a9c4d6', 0.5], fall: ['#ffffff', 5, 0.1] },
   ash: { sand: '#2f2c2e', grass: '#4a4342', moss: '#383236', heath: '#5e3a30', trunk: '#231f20', crown: ['#3a2f2e', '#54403a'], sapling: ['#2d2828', '#6b4336'], cap: '#4d2a24', glow: ['#ff8a4a', '#ff4a1a'], rock: '#3b3a3f', fern: '#5e5140', blade: ['#4d4338', '#8a7350'], sea: '#2a3038', sky: ['#8a5a4a', 0.5], fall: ['#8c8583', 3, 0.1] },
   salt: { sand: '#e6dccb', grass: '#ddd0ba', moss: '#cdbb9d', heath: '#c79f86', trunk: '#8d7a68', crown: ['#7d8462', '#99a077'], sapling: ['#707a56', '#949a6c'], cap: '#a86a76', glow: ['#ffb8a4', '#ff7f6a'], rock: '#cfc2b2', fern: '#a7a472', blade: ['#a79a62', '#d9c98a'], sea: '#3c8088', sky: ['#e3b99a', 0.45], fall: ['#e8d2ac', 14, 0.35] },
+  town: { sand: '#8d8a86', grass: '#6b6f63', moss: '#575e58', heath: '#6a625c', trunk: '#443a38', crown: ['#3c4a3a', '#586348'], sapling: ['#3a4a40', '#5d6a4c'], cap: '#5a4a66', glow: ['#ffc070', '#ff9a3a'], rock: '#7b7f82', fern: '#5f6f4c', blade: ['#5c6648', '#959a6c'], sea: '#22404e', sky: ['#7f8fa6', 0.3], fall: ['#cfdbe6', 24, 0.6] },
+  splits: { sand: '#c98f62', grass: '#b0664a', moss: '#8f4d3c', heath: '#d08a5e', trunk: '#6a4636', crown: ['#5f6a40', '#7d8450'], sapling: ['#56643c', '#858a52'], cap: '#4a7f86', glow: ['#7fe0d8', '#3ac8c0'], rock: '#a35a40', fern: '#8c8a4e', blade: ['#8d7a44', '#c9a964'], sea: '#1f6470', sky: ['#e0a27c', 0.35], fall: ['#d8a27a', 12, 0.3] },
+  tangle: { sand: '#a39a6c', grass: '#3f6a2a', moss: '#2a5224', heath: '#55602e', trunk: '#4d3f2c', crown: ['#1f4a1e', '#357028'], sapling: ['#23561f', '#4d8a2e'], cap: '#8a3a6a', glow: ['#f07ac0', '#e83aa0'], rock: '#59634a', fern: '#3f8a2c', blade: ['#356a20', '#86b03e'], sea: '#1a5a4c', sky: ['#a9bf7e', 0.3], fall: ['#d8f0c8', 24, 0.6] },
+  fen: { sand: '#6f6b52', grass: '#5c5f3a', moss: '#444a30', heath: '#514a3a', trunk: '#3a352e', crown: ['#39422c', '#525a38'], sapling: ['#3a4630', '#5e663c'], cap: '#6a5a3a', glow: ['#c8e860', '#9ad02a'], rock: '#5a5e52', fern: '#5f6b38', blade: ['#5a5c30', '#a39c58'], sea: '#26352c', sky: ['#8f9a7c', 0.45], fall: ['#b8c49a', 4, 0.08] },
 };
 const like = w => WEAPONS[w]?.like || w;
 const V = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -107,12 +111,13 @@ export class View {
   }
   buildLand() {
     const w = this.sim.world, W = N + 1, pos = new Float32Array(W * W * 3), col = new Float32Array(W * W * 3), idx = [];
-    const c = new THREE.Color(), sand = C(this.paint.sand), grass = C(this.paint.grass), moss = C(this.paint.moss), heath = C(this.paint.heath), stone = C('#a9aca4'), dark = C('#4c5256');
+    const c = new THREE.Color(), sand = C(this.paint.sand), grass = C(this.paint.grass), moss = C(this.paint.moss), heath = C(this.paint.heath), stone = C('#a9aca4'), dark = C(w.arena.ravines ? '#7a3524' : '#4c5256'), bog = C('#15170f');
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
       const k = j * W + i, x = i * CELL - HALF, z = j * CELL - HALF, y = w.h[k]; pos.set([x, y, z], k * 3);
       const n = Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * 0.5 + Math.sin(z * 0.13 + x * 0.05) * 0.5, sl = w.slope(x, z);
       if (y < 2.4) c.copy(sand); else c.copy(grass).lerp(moss, Math.max(0, n)).lerp(heath, THREE.MathUtils.smoothstep(y + n * 6, 20, 36));
       if (y > 1.8 && y < 3.4) c.lerp(sand, 1 - (y - 1.8) / 1.6);
+      const mi = w.mire(x, z); if (mi) c.lerp(bog, mi * 0.88);
       c.lerp(dark, THREE.MathUtils.smoothstep(sl, 0.42, 0.75)); if (Math.hypot(x, z) < 17) c.lerp(stone, 0.9);
       const v = 0.94 + ((Math.imul(i, 374761) ^ Math.imul(j, 668265)) & 255) / 2100; col.set([c.r * v, c.g * v, c.b * v], k * 3);
       if (i < N && j < N) idx.push(k, k + W, k + 1, k + 1, k + W, k + W + 1);
@@ -182,7 +187,7 @@ export class View {
     this.grassAt = { x: px, z: pz }; const w = this.sim.world, S = 0.68, R = this.grassR ?? 34, a = Math.floor(px / S), b = Math.floor(pz / S), k = Math.ceil(R / S), c = new THREE.Color(), lo = C(this.paint.blade[0]), hi = C(this.paint.blade[1]); let n = 0;
     for (let i = -k; i <= k && n < this.grassMax; i++) for (let j = -k; j <= k && n < this.grassMax; j++) {
       const q = i + a, r = j + b, h = (Math.imul(q, 374761393) ^ Math.imul(r, 668265263)) >>> 0, r1 = (h & 1023) / 1023, r2 = ((h >>> 10) & 1023) / 1023, r3 = ((h >>> 20) & 1023) / 1023, x = (q + r1) * S, z = (r + r2) * S, d = Math.hypot(x - px, z - pz); if (d > R) continue;
-      const cv = w.cover(x, z); if (cv < 0.04 && r3 > 0.22) continue; const y = w.height(x, z); if (y < this.sim.sea || Math.hypot(x, z) < 19 || y < 2.4) continue;
+      const cv = w.cover(x, z) * (1 - w.mire(x, z) * 0.7); if (cv < 0.04 && r3 > 0.22) continue; const y = w.height(x, z); if (y < this.sim.sea || Math.hypot(x, z) < 19 || y < 2.4) continue;
       const s = (0.3 + cv * 1.05) * (0.75 + r3 * 0.5) * Math.min(1, (R - d) / 7 + 0.05); this.grass.setMatrixAt(n, M4.compose(V.set(x, y - 0.04, z), Q.setFromEuler(E.set(0, r1 * 6.28, 0)), this.sc.set(0.8 + s * 0.5, s, 0.8 + s * 0.5))); this.grass.setColorAt(n, c.copy(lo).lerp(hi, r2 * 0.7)); n++;
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.grass.instanceColor.needsUpdate = true;
@@ -195,12 +200,25 @@ export class View {
     put('#7c8482', r => { V.set(r.x, w.height(r.x, r.z) + r.h + 0.05, r.z); r.h > 3 ? this.sc.set(r.r * 1.35, 0.35, r.r * 1.35) : this.sc.set(0, 0, 0); });
     this.flags = []; for (const p of w.posts) { const m = this.hall ? station(p.id) : post(p.id); if (this.hall) { m.rotation.y = Math.atan2(-p.x, -p.z); if (p.z > 15) m.rotation.y = 0; const l = this.label(p.label, p.act); l.position.set(p.x, p.y + 4.4, p.z); l.scale.multiplyScalar(2); s.add(l); } m.position.set(p.x, p.y, p.z); s.add(m); }
     if (w.yard) return;
+    if (w.towers.length) this.buildTowers();
     const T = new THREE.Group(), y = w.height(0, 0); T.position.y = y; s.add(T);
     part(T, 'cyl', [2.6, 3, 0.35, 8], '#7c8482', 0, 0.1, 0); part(T, 'box', [1.7, 0.75, 1.4], '#9aa29d', 0, 0.6, 0); part(T, 'box', [1.8, 3.6, 0.4], '#9aa29d', 0, 2, 0.6); part(T, 'cone', [0.95, 1.3, 4], '#d9a441', 0, 4.4, 0.6, { metalness: 0.6, roughness: 0.35 });
     for (const x of [-0.95, 0.95]) part(T, 'box', [0.3, 0.6, 1.4], '#d9a441', x, 1.15, 0, { metalness: 0.6, roughness: 0.35 });
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.6, x = Math.cos(a) * 9.4, z = Math.sin(a) * 9.4; part(T, 'cyl', [0.07, 0.09, 8, 5], '#5d4336', x, 4, z); const f = part(T, 'box', [1.3, 3.4, 0.05], '#e2553d', x + 0.7, 6, z); this.flags.push(f); }
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 150, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#7ff0dc', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.beam.position.y = 78; T.add(this.beam);
     for (const p of w.springs) { const g = new THREE.Group(); g.position.set(p.x, p.y, p.z); part(g, 'torus', [1.05, 0.24, 5, 9], '#9aa29d', 0, 0.18, 0).rotation.x = 1.57; part(g, 'cyl', [1, 1, 0.12, 9], '#58d0d6', 0, 0.2, 0, { roughness: 0.2, emissive: '#1f8f98', emissiveIntensity: 0.5 }); part(g, 'cyl', [0.12, 0.2, 1.3, 6], '#9aa29d', 0, 0.7, 0.9); part(g, 'ico', [0.26, 0], '#58d0d6', 0, 1.45, 0.9, { emissive: '#2fb8c0', emissiveIntensity: 1 }); s.add(g); }
+  }
+  // Round stone houses: some still roofed and lamp-lit, most broken open at the top.
+  buildTowers() {
+    const w = this.sim.world, L = w.towers, box = new THREE.BoxGeometry(1, 1, 1), whole = t => t.h > 5.5, up = f => t => { Q.setFromEuler(E.set(0, t.rot, 0)); f(t); };
+    this.inst(new THREE.CylinderGeometry(0.94, 1, 1, 11), '#8a847c', L, up(t => { V.set(t.x, t.y + t.h / 2 - 1, t.z); this.sc.set(t.r, t.h + 2, t.r); }));
+    this.inst(new THREE.CylinderGeometry(1, 1.04, 1, 11), '#6d6862', L, up(t => { V.set(t.x, t.y + 0.1, t.z); this.sc.set(t.r * 1.06, 1.1, t.r * 1.06); }));
+    this.inst(new THREE.ConeGeometry(1, 1, 11), '#4a4f5e', L.filter(whole), up(t => { V.set(t.x, t.y + t.h + t.r * 0.55, t.z); this.sc.set(t.r * 1.2, t.r * 1.2, t.r * 1.2); }));
+    const stub = L.filter(t => !whole(t)).flatMap(t => [0, 1.1, 2.6, 3.9].map((a, i) => ({ ...t, a: a + t.rot, k: 0.5 + ((i * 7 + Math.floor(t.rot * 9)) % 5) * 0.35 })));
+    this.inst(box, '#7d776f', stub, s => { V.set(s.x + Math.cos(s.a) * s.r * 0.78, s.y + s.h + s.k / 2 - 0.1, s.z + Math.sin(s.a) * s.r * 0.78); Q.setFromEuler(E.set(0, -s.a, 0)); this.sc.set(0.5, s.k, 1.3); });
+    const at = (dy, sx, sy) => t => { V.set(t.x + Math.cos(t.rot) * t.r * 0.95, t.y + dy(t), t.z + Math.sin(t.rot) * t.r * 0.95); Q.setFromEuler(E.set(0, -t.rot, 0)); this.sc.set(0.3, sy, sx); };
+    this.inst(box, '#2b2624', L, at(() => 1, 1.15, 2.2)); const lamps = L.filter(t => t.lit && whole(t)).flatMap(t => [0, 1.6, 3.1, 4.7].map(k => ({ ...t, rot: t.rot + k })));
+    this.inst(box, new THREE.MeshBasicMaterial({ color: '#ffb45a' }), lamps, at(t => t.h * 0.72, 0.6, 0.9), false); this.inst(box, '#2b2624', L.filter(t => !t.lit && whole(t)), at(t => t.h * 0.72, 0.6, 0.9));
   }
   buildSea() {
     const g = new THREE.PlaneGeometry(1300, 1300, 70, 70); g.rotateX(-Math.PI / 2);

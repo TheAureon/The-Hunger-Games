@@ -118,6 +118,7 @@ export class Sim {
       const canRun = run && a.stam > 1 && a.tired <= 0 && a.leg <= 0 && !a.crouch && !a.blocking && !a.drawing;
       sp = a.crouch ? 2.1 : a.blocking || a.drawing ? 2.4 : canRun ? 7 : 4.3;
       if (a.attack && !WEAPONS[a.weapon].ranged) sp *= 0.55; if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
+      if (!a.swimming && w.arena.mire) sp *= 1 - 0.45 * w.mire(a.x, a.z);
       const rise = (w.height(a.x + dx, a.z + dz) - ground);
       if (!a.swimming && rise > 0) sp *= Math.max(0.4, 1 - rise * 0.45);
       if (canRun) { a.stam -= (a.calling === 'diver' ? 8 : 12) * dt; if (a.stam <= 1) a.tired = 1.5; }
@@ -432,7 +433,7 @@ export class Sim {
     }
     for (const s of this.strikes) if (!s.done && this.time > s.at) {
       s.done = true; this.emit('strike', { s });
-      for (const a of [...this.living(), ...this.beasts]) if (a.alive && Math.hypot(a.x - s.x, a.z - s.z) < s.r) { this.damage(a, 34, null, this.world.arena.strike.name); if (!a.beast) a.burn = this.world.arena.strike.burn; }
+      for (const a of [...this.living(), ...this.beasts]) if (a.alive && Math.hypot(a.x - s.x, a.z - s.z) < s.r) { const k = this.world.arena.strike; this.damage(a, k.dmg || 34, null, k.name); if (a.beast) continue; a.burn = k.burn; if (k.poison) a.poison = Math.max(a.poison, k.poison); if (k.bleed) a.bleed = Math.max(a.bleed, k.bleed); if (k.leg && a.alive && this.r() < 0.5) this.breakLeg(a); }
     }
     this.strikes = this.strikes.filter(s => this.time < s.at + 0.35);
   }
@@ -462,6 +463,7 @@ export class Sim {
   stepBody(a, dt) {
     const depth = this.sea - this.world.height(a.x, a.z), fire = this.fires.some(f => dist(a, f) < 4.5), tent = (a.sheltered = this.tents.some(f => dist(a, f) < 2.6)), storm = this.squall > 0 && !fire && !tent ? this.world.arena.strike.wet : 0;
     if (a.swimming) a.wet = 100; else if (depth > 0.4) a.wet = Math.min(100, Math.max(a.wet, 45) + dt * 8);
+    else if (this.world.mire(a.x, a.z) > 0.5 && a.wet < 50) a.wet = Math.min(50, a.wet + dt * 5);
     else if (storm) a.wet = Math.min(100, a.wet + dt * storm); else a.wet = Math.max(0, a.wet - dt * (fire ? 9 : 1.3));
     const want = Math.max(0, Math.min(100, (this.air(a) - a.wet * 0.08 + (fire ? 26 : 0) + (tent ? 9 : 0) + 2) * 5.5));
     a.warmth += Math.sign(want - a.warmth) * Math.min(Math.abs(want - a.warmth), dt * (want > a.warmth ? (fire ? 7 : 2) : a.perks.has('coldblood') ? 0.6 : 1.2));

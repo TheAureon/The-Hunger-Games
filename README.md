@@ -32,7 +32,7 @@ Every claimant fights for a home harbour, whose prize is a sea wall. All twenty-
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
 
-There are four arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens) and two match lengths.
+There are eight arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens, Lantern Town, The Splits, The Tangle, Black Fen) and two match lengths.
 
 ## Working on it
 

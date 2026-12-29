@@ -92,6 +92,12 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   p.bleed = 20; for (let i = 0; i < 600; i++) s.upkeep(p, 1 / 60); assert(p.infected); p.useCd = 0; assert(s.use(p, 'tonic')); assert(!p.infected);
   p.useCd = 0; p.water = 20; assert(s.use(p, 'skin')); assert.equal(p.inv.flask, 1); const w = s.world.springs[0]; Object.assign(p, { x: w.x + 1.6, z: w.z, y: w.y, useCd: 0 }); p.yaw = Math.PI / 2; s.sea = 0; s.world.crates.length = s.world.nodes.length = 0; assert.equal(s.interact(p)?.kind, 'spring'); assert.equal(p.inv.flask, 0); assert.equal(p.inv.skin, 1);
 }
+{ // What sets the newer arenas apart: towers block sight, mire slows, ravines cut the slopes
+  const t = new Sim({ seed: 3, arena: 'town' }).world, k = t.towers.find(o => o.h > 4); assert(t.towers.length > 60); assert(t.walled({ x: k.x - 6, z: k.z }, { x: k.x + 6, z: k.z }));
+  const s = new Sim({ seed: 3, arena: 'fen' }), w = s.world, p = s.player; let bog, firm; for (let i = 0; i < 9000 && !(bog && firm); i++) { const q = w.spot(6, 20, 2), m = w.mire(q.x, q.z); if (m > 0.95) bog ||= q; if (!m) firm ||= q; }
+  const pace = q => { Object.assign(p, { x: q.x, z: q.z, y: q.y, stam: 100 }); s.sea = 0; s.move(p, 0.001, 0, false, 1 / 60); s.move(p, 0.5, 0, false, 1 / 60); return p.speed; }; assert(pace(bog) < pace(firm));
+  const a = new Sim({ seed: 3, arena: 'splits' }).world, b = new Sim({ seed: 3 }).world; let deep = 0; for (let i = 0; i < a.h.length; i++) if (b.h[i] - a.h[i] > 4) deep++; assert(deep > 400, 'ravines ' + deep);
+}
 { // Shelter keeps the storm off
   const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);
 }

@@ -38,7 +38,7 @@ function picks(id, data, get, set) {
 picks('callings', CALLINGS, () => calling, v => store.set('calling', (calling = v)));
 picks('levels', DIFFICULTY, () => level, v => store.set('level', (level = v)));
 picks('paces', PACES, () => pace, v => store.set('pace', (pace = v)));
-function drawArenas() { $('arenas').innerHTML = Object.entries(ARENAS).map(([k, a]) => `<button type="button" id="a-${k}" style="--c:${{ forest: '#2f7d6d', reef: '#bfe0ec', ash: '#ff6a3a', salt: '#eec9a4' }[k]}" aria-pressed="${k === arena}"><b>${a.name}</b><small>${a.text}</small></button>`).join(''); }
+function drawArenas() { $('arenas').innerHTML = Object.entries(ARENAS).map(([k, a]) => `<button type="button" id="a-${k}" style="--c:${a.hue}" aria-pressed="${k === arena}"><b>${a.name}</b><small>${a.text}</small></button>`).join(''); }
 $('arenas').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('arena', (arena = b.id.slice(2))); drawArenas(); $(b.id).focus(); } }; drawArenas();
 function record() { const r = store.get('record', null); $('record').textContent = r ? `${r.wins} ${r.wins === 1 ? 'win' : 'wins'} in ${r.played} ${r.played === 1 ? 'match' : 'matches'}. Best finish: ${ord(r.best)}.` : ''; }
 const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -148,7 +148,7 @@ $('dock').onclick = e => { const b = e.target.closest('button'); if (b) goTo(b.d
 function line(box, text, ms, max) { const p = document.createElement('p'); p.textContent = text; if ($(box).lastChild?.textContent === text) $(box).lastChild.remove(); $(box).append(p); while ($(box).children.length > max) $(box).firstChild.remove(); setTimeout(() => p.remove(), ms); }
 const toast = t => line('toast', t, 3800, 3), feed = t => line('feed', t, 9000, 6);
 const vol = o => Math.max(0, 1 - Math.hypot(o.x - view.camera.position.x, o.z - view.camera.position.z) / 45);
-const cause = { hunger: 'starved', thirst: 'died of thirst', 'the sea': 'drowned', lightning: 'was struck by lightning', 'falling ice': 'was crushed by falling ice', 'a steam vent': 'was caught by a steam vent', 'dry lightning': 'was struck by lightning', burns: 'burned to death', 'a fall': 'died in a fall', crawler: 'was killed by a tidecrawler', stalker: 'was run down by fenstalkers', bogback: 'was crushed by a bogback', 'blood loss': 'bled out', poison: 'died of poison', 'the cold': 'froze' };
+const cause = { hunger: 'starved', thirst: 'died of thirst', 'the sea': 'drowned', lightning: 'was struck by lightning', 'falling ice': 'was crushed by falling ice', 'a steam vent': 'was caught by a steam vent', 'dry lightning': 'was struck by lightning', 'falling slates': 'was killed by falling slates', 'a falling boulder': 'was crushed by a boulder', 'a spore burst': 'was killed by a spore burst', 'marsh fire': 'burned in a marsh fire', burns: 'burned to death', 'a fall': 'died in a fall', crawler: 'was killed by a tidecrawler', stalker: 'was run down by fenstalkers', bogback: 'was crushed by a bogback', 'blood loss': 'bled out', poison: 'died of poison', 'the cold': 'froze' };
 function handle(e) {
   const me = sim.player, mine = e.a === me;
   switch (e.type) {
@@ -189,7 +189,7 @@ function finish(e) {
   $('tally').innerHTML = [['Survived', sim.pace > 1 ? `Day ${1 + Math.floor(sim.time / 560)}` : clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Favour', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
   const r = store.get('record', { wins: 0, played: 0, best: 24 }); store.set('record', { wins: r.wins + won, played: r.played + 1, best: Math.min(r.best, p.place) });
   const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 1 ? 1.5 : 1)), was = P.level(prof).l; prof.xp += xp;
-  tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (sim.pace > 1 && p.place <= 3) tick('longThree');
+  tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (p.place <= 10 && !(prof.seen ||= []).includes(sim.world.arenaId)) { prof.seen.push(sim.world.arenaId); tick('islands'); } if (sim.pace > 1 && p.place <= 3) tick('longThree');
   const done = P.judge(prof, run); run = {}; saveProf(); const now = P.level(prof).l; $('gain').textContent = `+${xp} XP${now > was ? `. You reached level ${now} and earned a perk point` : ''}${done.length ? `. Challenge complete: ${done.map(k => `${CHALLENGES[k].name} (+${CHALLENGES[k].xp} XP)`).join(', ')}` : ''}`;
 }
 
@@ -221,7 +221,7 @@ function drawMap() {
   if (Math.abs(sim.sea - mapSea) > 0.25 || warn !== drawMap.w) {
     const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), Z = PAINT[w.arenaId], land = [Z.sand, Z.grass, Z.heath].map(rgb);
     mapSea = sim.sea; drawMap.w = warn; const im = baseC.createImageData(75, 75);
-    for (let j = 0; j < 75; j++) for (let i = 0; i < 75; i++) { const h = w.height((i / 75) * 2 * R - R, (j / 75) * 2 * R - R), k = (j * 75 + i) * 4, b = 1 - (Math.floor(h / 5) % 2) * 0.09; const c = h < sim.sea ? [16, 44, 52] : h < warn ? [190, 74, 54] : h < 3 ? land[0] : h < 16 ? land[1] : h < 34 ? land[2] : [190, 198, 188]; im.data.set([c[0] * b, c[1] * b, c[2] * b, 255], k); }
+    for (let j = 0; j < 75; j++) for (let i = 0; i < 75; i++) { const h = w.height((i / 75) * 2 * R - R, (j / 75) * 2 * R - R), k = (j * 75 + i) * 4, b = 1 - (Math.floor(h / 5) % 2) * 0.09; const mx = (i / 75) * 2 * R - R, mz = (j / 75) * 2 * R - R; const c = h < sim.sea ? [16, 44, 52] : w.towers.some(t => Math.abs(t.x - mx) < 2.7 && Math.abs(t.z - mz) < 2.7) ? [70, 66, 62] : w.mire(mx, mz) > 0.5 ? [34, 36, 26] : h < warn ? [190, 74, 54] : h < 3 ? land[0] : h < 16 ? land[1] : h < 34 ? land[2] : [190, 198, 188]; im.data.set([c[0] * b, c[1] * b, c[2] * b, 255], k); }
     baseC.putImageData(im, 0, 0);
   }
   const X = v => ((v + R) / (2 * R)) * S, dot = (o, c, r) => { mapC.fillStyle = c; mapC.beginPath(); mapC.arc(X(o.x), X(o.z), r, 0, 7); mapC.fill(); }, p = focus || sim.player;

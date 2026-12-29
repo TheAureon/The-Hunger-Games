@@ -120,14 +120,22 @@ export const DAY = 760; // seconds in a match's dawn-to-night arc
 // Each arena changes the plants, temperature, thirst, beasts and what falls from the sky.
 // mix: how many of each thing grow. air: degrees added to the day and the night.
 export const ARENAS = {
-  forest: { name: 'Drowned forest', text: 'Dark, close woods full of places to hide. Squalls bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
+  forest: { hue: '#2f7d6d', name: 'Drowned forest', text: 'Dark, close woods full of places to hide. Squalls bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
     mix: { giant: 215, cypress: 230, coral: 110, rock: 130, fibre: 95, herb: 60, fruit: 65 }, strike: { name: 'lightning', warn: 'A squall blows in. Lightning marks the ground before it hits.', wet: 5, burn: 0 } },
-  reef: { name: 'Frozen reef', text: 'Snow over dead coral. Light fires or freeze. Ice falls in the whiteouts.', cover: 0.45, air: [-13, -10], thirst: 0.8, beasts: ['stalker', 'stalker'],
+  reef: { hue: '#bfe0ec', name: 'Frozen reef', text: 'Snow over dead coral. Light fires or freeze. Ice falls in the whiteouts.', cover: 0.45, air: [-13, -10], thirst: 0.8, beasts: ['stalker', 'stalker'],
     mix: { giant: 45, cypress: 190, coral: 170, rock: 200, fibre: 95, herb: 70, fruit: 55 }, strike: { name: 'falling ice', warn: 'Whiteout. Ice is coming down, so watch for the marks.', wet: 3, burn: 0 } },
-  ash: { name: 'Ash coast', text: 'Burnt trunks on black sand. Steam vents burst and set you alight.', cover: 0.6, air: [7, 6], thirst: 1.35, beasts: ['bogback', 'crawler'],
+  ash: { hue: '#ff6a3a', name: 'Ash coast', text: 'Burnt trunks on black sand. Steam vents burst and set you alight.', cover: 0.6, air: [7, 6], thirst: 1.35, beasts: ['bogback', 'crawler'],
     mix: { giant: 130, cypress: 60, coral: 90, rock: 230, fibre: 90, herb: 65, fruit: 60 }, strike: { name: 'a steam vent', warn: 'The ground is venting. Get off the marks before they burst.', wet: 0, burn: 5 } },
-  salt: { name: 'Salt barrens', text: 'Open white ground with little cover. Hot days, bitter nights, constant thirst.', cover: 0.22, air: [13, -7], thirst: 1.7, beasts: ['crawler', 'stalker'],
+  salt: { hue: '#eec9a4', name: 'Salt barrens', text: 'Open white ground with little cover. Hot days, bitter nights, constant thirst.', cover: 0.22, air: [13, -7], thirst: 1.7, beasts: ['crawler', 'stalker'],
     mix: { giant: 18, cypress: 50, coral: 130, rock: 270, fibre: 110, herb: 65, fruit: 80 }, strike: { name: 'dry lightning', warn: 'A dust storm rolls over. Dry lightning marks the ground first.', wet: 0, burn: 3 } },
+  town: { hue: '#e0a052', name: 'Lantern Town', text: 'Streets of broken round towers. Every corner hides someone, and slates fall in storms.', cover: 0.4, air: [0, -2], thirst: 1.1, beasts: ['crawler', 'stalker'], towers: true,
+    mix: { giant: 25, cypress: 90, coral: 45, rock: 150, fibre: 100, herb: 65, fruit: 65 }, strike: { name: 'falling slates', warn: 'The towers are coming apart. Falling slates mark the ground first.', wet: 4, burn: 0, bleed: 7 } },
+  splits: { hue: '#c4573a', name: 'The Splits', text: 'Red rock cut by deep ravines. Each tide floods them, and boulders fall in storms.', cover: 0.35, air: [8, -4], thirst: 1.4, beasts: ['stalker', 'crawler'], ravines: true,
+    mix: { giant: 40, cypress: 110, coral: 60, rock: 250, fibre: 105, herb: 65, fruit: 75 }, strike: { name: 'a falling boulder', warn: 'The cliffs are giving way. Boulders mark the ground before they land.', wet: 0, burn: 0, leg: true } },
+  tangle: { hue: '#4fa83a', name: 'The Tangle', text: 'Hot growth so thick you hear rivals before you see them. Spore pods burst with poison.', cover: 1.12, air: [9, 9], thirst: 1.25, beasts: ['bogback', 'bogback'],
+    mix: { giant: 270, cypress: 190, coral: 190, rock: 80, fibre: 110, herb: 95, fruit: 95 }, strike: { name: 'a spore burst', warn: 'The pods are swelling. Get clear of the marks before they burst.', wet: 6, burn: 0, poison: 7, dmg: 18 } },
+  fen: { hue: '#8a8f4a', name: 'Black Fen', text: 'Low, misty ground. The dark mire slows and soaks you, and marsh gas catches fire.', cover: 0.75, air: [-4, -4], thirst: 0.9, beasts: ['bogback', 'stalker'], mire: true,
+    mix: { giant: 95, cypress: 150, coral: 150, rock: 90, fibre: 130, herb: 85, fruit: 65 }, strike: { name: 'marsh fire', warn: 'Marsh gas is rising. It burns where the ground is marked.', wet: 0, burn: 5, dmg: 26 } },
 };
 export const PACES = { short: { name: 'One day', k: 1 }, long: { name: 'Three days', k: 2.2 } };
 
@@ -143,10 +151,11 @@ export const CHALLENGES = {
   oath: { name: 'Sworn', text: 'Swear 5 pacts.', stat: 'pacts', need: 5, xp: 60 },
   dodger: { name: 'Untouched', text: 'Dodge 5 blows.', stat: 'dodges', need: 5, xp: 60 },
   winter: { name: 'Wintered', text: 'Reach the last five on the Frozen reef.', stat: 'reefFive', need: 1, xp: 100 },
+  wayfarer: { name: 'Wayfarer', text: 'Reach the last ten on every island.', stat: 'islands', need: 8, xp: 200 },
   survivor: { name: 'Long haul', text: 'Reach the last three in a three-day match.', stat: 'longThree', need: 1, xp: 120 },
 };
 export const LOOKS = {
   coat: { oilskin: ['Oilskin', '#4a2a28'], moss: ['Moss', '#2f4230', 'firstfall'], ink: ['Ink', '#1b2136', 'reaper'], bone: ['Bone', '#b9b3a0', 'winter'], rust: ['Rust', '#8a4526', 'maker'], royal: ['Throne', '#5a3a78', 'throne'] },
   scarf: { coral: ['Coral', '#e2553d'], foam: ['Foam', '#5fe6d0', 'hunter'], gold: ['Gold', '#e9b44c', 'bowless'], white: ['White', '#eef1ea', 'dodger'], violet: ['Violet', '#a77be0', 'oath'] },
-  lamp: { amber: ['Amber', '#ffc878'], sea: ['Sea', '#6fe8ff', 'longshot'], ember: ['Ember', '#ff6a4a', 'survivor'] },
+  lamp: { amber: ['Amber', '#ffc878'], sea: ['Sea', '#6fe8ff', 'longshot'], ember: ['Ember', '#ff6a4a', 'survivor'], moon: ['Moon', '#dfe6ff', 'wayfarer'] },
 };

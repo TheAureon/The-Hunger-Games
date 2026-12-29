@@ -9,7 +9,7 @@ export function canSee(sim, a, t) {
   const d = dist(a, t);
   // A sprint carries through the trees whichever way they face.
   if (t.speed > 5 && !t.perks.has('softtread') && d < (sim.squall > 0 ? 7 : 13)) return true;
-  const c = sim.world.arena.cover; let range = sim.isNight() ? 25 - c * 9 : 44 - c * 13;
+  const c = Math.min(1, sim.world.arena.cover); let range = sim.isNight() ? 25 - c * 9 : 44 - c * 13;
   if (sim.squall > 0) range *= 0.7;
   const hidden = sim.world.cover(t.x, t.z) > 0.55;
   if (t.crouch) range *= hidden ? 0.16 : 0.45; else if (hidden) range *= 0.6;
@@ -17,6 +17,7 @@ export function canSee(sim, a, t) {
   if (t.perks.has('softtread')) range *= 0.75;
   if (d > range) return false;
   if (d > 7 && Math.abs(angDiff(yawTo(a, t), a.yaw)) > 1.25) return false;
+  if (sim.world.walled(a, t)) return false;
   for (let k = 0.2; k < 1; k += 0.2) {
     const x = a.x + (t.x - a.x) * k, z = a.z + (t.z - a.z) * k;
     if (d > 9 && sim.world.cover(x, z) > 0.6 && (range -= 2.5) < d) return false; // undergrowth in the way

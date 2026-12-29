@@ -33,7 +33,9 @@ export class World {
       const t = d / coast;
       let y = t < 1 ? 35 * Math.pow(1 - t, 0.92) + 0.4 : -(t - 1) * 60 + 0.4;
       const rough = smooth(0.08, 0.3, t) * (1 - smooth(0.85, 1, t));
-      y += (noise(x / 38, z / 38) * 3.4 + noise(x / 15 + 40, z / 15) * 1.1) * rough;
+      y += (noise(x / 38, z / 38) * 3.4 + noise(x / 15 + 40, z / 15) * 1.1) * rough * (this.arena.mire ? 0.45 : 1);
+      // Ravines wind between the slopes; their floors flood long before the ground above them.
+      if (this.arena.ravines) y -= Math.min(7, Math.max(0, y - 2.6)) * smooth(0.17, 0.07, Math.abs(noise(x / 58 + 20, z / 58 + 20))) * smooth(0.14, 0.24, t) * smooth(0.92, 0.8, t);
       const top = smooth(20, 11, d);          // flat summit court
       y = y * (1 - top) + 35.6 * top;
       if (yard) y = d < 34 ? 4 : 4 - (d - 34) * 0.8;
@@ -46,6 +48,7 @@ export class World {
     this.crates = [];
     this.springs = [];
     this.ruins = [];
+    this.towers = [];
     this.posts = [];
     yard === 'hall' ? this.populateHall() : yard ? this.populateYard() : this.populate();
   }
@@ -61,6 +64,17 @@ export class World {
     const d = Math.hypot(x, z), y = this.height(x, z);
     if (this.yard || d < 19 || y < 2.2 || (this.barge && Math.hypot(x - this.barge.x, z - this.barge.z) < 12)) return 0;
     return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
+  }
+  // 0 = firm, 1 = deep mire. Only the fen has any.
+  mire(x, z) {
+    if (!this.arena.mire || this.yard || Math.hypot(x, z) < 24 || (this.barge && Math.hypot(x - this.barge.x, z - this.barge.z) < 14)) return 0;
+    const y = this.height(x, z); return smooth(0.08, 0.26, this.noise(x / 21 + 150, z / 21 + 30)) * smooth(2.4, 3.4, y) * smooth(30, 26, y);
+  }
+  // True if a tower stands between two points.
+  walled(a, b) {
+    if (!this.towers.length) return false;
+    const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz || 1;
+    return this.towers.some(t => { const k = ((t.x - a.x) * dx + (t.z - a.z) * dz) / L; return k > 0 && k < 1 && t.h > 2.5 && Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z) < t.r * 0.9; });
   }
   slope(x, z) {
     return Math.hypot(this.height(x + 1, z) - this.height(x - 1, z), this.height(x, z + 1) - this.height(x, z - 1)) / 2;
@@ -99,11 +113,17 @@ export class World {
       this.ruins.push({ x, z, h: i % 3 === 1 ? 2.2 : 5, r: 0.6 });
       this.addCollider(x, z, 0.7, 5);
     }
+    // Lantern Town: towers on a loose street grid, with lanes left open between them.
+    if (this.arena.towers) for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) {
+      const x = i * 16 + (r() - 0.5) * 5, z = j * 16 + (r() - 0.5) * 5, d = Math.hypot(x, z), R = 2.5 + r() * 1.5, h = 3 + r() * r() * 13, y = this.height(x, z), skip = r() < 0.27;
+      if (skip || d < 27 || y < 3.6 || this.slope(x, z) > 0.75) continue;
+      this.towers.push({ x, z, y, r: R, h, rot: r() * 6.28, lit: r() < 0.45 }); this.addCollider(x, z, R, h);
+    }
     // Ruined halls scattered over the slopes.
     this.halls = [];
     for (let k = 0; k < 9; k++) {
       let s;
-      for (let t = 0; t < 40; t++) { s = this.spot(4, 29, 1); if (this.halls.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 42)) break; }
+      for (let t = 0; t < 40; t++) { s = this.spot(4, 29, this.towers.length ? 3.5 : 1); if (this.halls.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 42)) break; }
       this.halls.push(s);
       const rot = r() * Math.PI;
       for (let i = 0; i < 8; i++) {
@@ -143,7 +163,7 @@ export class World {
   wreck(angle) {
     const s = this.shore(angle, 1.6), d = Math.hypot(s.x, s.z), k = (d - 27) / d, x = s.x * k, z = s.z * k, yaw = Math.atan2(-x, -z);
     const clear = o => Math.hypot(o.x - x, o.z - z) > 13;
-    this.nodes = this.nodes.filter(clear); this.ruins = this.ruins.filter(clear); this.crates = this.crates.filter(clear); this.springs = this.springs.filter(clear); this.colliders = this.colliders.filter(clear); for (const [q, g] of this.grid) this.grid.set(q, g.filter(clear));
+    this.nodes = this.nodes.filter(clear); this.ruins = this.ruins.filter(clear); this.towers = this.towers.filter(clear); this.crates = this.crates.filter(clear); this.springs = this.springs.filter(clear); this.colliders = this.colliders.filter(clear); for (const [q, g] of this.grid) this.grid.set(q, g.filter(clear));
     this.barge = { x, z, y: this.height(x, z), yaw };
     const at = (u, v) => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
     for (const u of [-8, -5.5, 5.5, 8]) this.addCollider(...at(u, 0), 1.7, 4);
