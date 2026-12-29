@@ -15,7 +15,7 @@ for (let seed = from; seed <= to; seed++) {
   assert(s.over, `seed ${seed} never ended`);
   assert.equal(s.living().length, 1);
   for (const a of s.actors) for (const k of ['x', 'y', 'z', 'hp', 'stam']) assert(Number.isFinite(a[k]), `${a.name}.${k}`);
-  assert.deepEqual(s.actors.map(a => a.place).sort((a, b) => a - b), Array.from({ length: 16 }, (_, i) => i + 1));
+  assert.deepEqual(s.actors.map(a => a.place).sort((a, b) => a - b), Array.from({ length: 24 }, (_, i) => i + 1));
   ends.push(Math.round(s.time));
 }
 console.log('match lengths (s):', ends.join(' '));

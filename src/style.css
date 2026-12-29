@@ -91,3 +91,10 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 .hall #cast,.menu #cast,.end #cast,.end #roll{display:none}
 @media(max-width:1000px){#cast{bottom:128px;width:min(260px,34vw)}#say{font-size:14px}}
 #hud:has(#roll.on) #toast{top:215px}
+/* A quiet screen: the map and favour appear with M, and most lines only when they matter. */
+#clock{top:16px;right:18px;font-size:15px;font-weight:700;text-shadow:0 1px 4px #000;opacity:.85}#left{font-size:19px}#status{opacity:.9;text-shadow:0 1px 4px #000}
+#corner{top:46px}#hud:not(.map) #corner{display:none}.watch #corner,.end #corner{display:block!important}
+#feed{opacity:.85}#cast{transition:opacity .6s}#cast.off{opacity:0}#keys2.off{display:none}
+#vig{background:radial-gradient(ellipse at 50% 46%,transparent 38%,#01060999 78%,#010609e6)}
+.hall #clock,.menu #clock{display:none}
+#toast{font-size:16px;font-weight:500;opacity:.92}

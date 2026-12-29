@@ -59,7 +59,7 @@ export class World {
   // 0 = bare, 1 = growth tall enough to hide a crouching person.
   cover(x, z) {
     const d = Math.hypot(x, z), y = this.height(x, z);
-    if (this.yard || d < 19 || y < 2.2) return 0;
+    if (this.yard || d < 19 || y < 2.2 || (this.barge && Math.hypot(x - this.barge.x, z - this.barge.z) < 12)) return 0;
     return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
   }
   slope(x, z) {
@@ -148,6 +148,9 @@ export class World {
     const at = (u, v) => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
     for (const u of [-8, -5.5, 5.5, 8]) this.addCollider(...at(u, 0), 1.7, 4);
     for (const [u, v] of [[-2, 0], [0, -1.6], [2, 0], [-1, 2], [1.4, 2.2]]) this.crate(...at(u, v), 3);
+    // Loose supplies: a trail from the beach to the wreck, and more lying about the woods.
+    for (let i = 0; i < 16; i++) this.drop(...at((this.r() - 0.5) * 34, 9 + this.r() * 13));
+    for (let i = 0; i < 46; i++) { const q = this.spot(3, 32, 1); this.drop(q.x, q.z); }
     for (const [u, v] of [[-5, 4], [5, 4.4], [-8, -4], [8, -4.4], [0, 7]]) this.crate(...at(u, v), 2);
   }
   populateHall() {
@@ -163,6 +166,12 @@ export class World {
     this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 });
     for (const p of this.posts) this.addCollider(p.x, p.z, 0.5, 3);
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, x = Math.cos(a) * 31, z = Math.sin(a) * 31; this.ruins.push({ x, z, h: i % 2 ? 2 : 5, r: 0.6 }); this.addCollider(x, z, 0.7, 5); }
+  }
+  drop(x, z) {
+    const r = this.r(), c = { x, z, y: this.height(x, z), kind: 'drop', tier: 1, inv: {}, open: false, rot: this.r() * 6.28 };
+    if (r < 0.24) c.weapon = ['knife', 'knife', 'hatchet', 'spear'][Math.floor(this.r() * 4)];
+    else { const [k, n] = [['food', 1], ['skin', 1], ['bandage', 1], ['arrows', 4], ['darts', 3], ['wood', 2], ['fibre', 2], ['tonic', 1]][Math.floor(this.r() * 8)]; c.inv[k] = n; }
+    this.crates.push(c);
   }
   crate(x, z, tier) {
     const r = this.r, inv = {}, c = { x, z, y: this.height(x, z), kind: 'crate', tier, inv, open: false, rot: r() * 6.28 };

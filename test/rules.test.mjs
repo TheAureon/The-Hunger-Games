@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Sim, yawTo } from '../src/sim.js';
 import { CALLINGS, PERKS, PACK } from '../src/data.js';
 import { Yard, TRIAL } from '../src/yard.js';
+import { canSee, think } from '../src/ai.js';
 import { Cast } from '../src/cast.js';
 import { duel } from './duel.mjs';
 import { Hall } from '../src/hall.js';
@@ -74,10 +75,17 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   [s, p, t] = mk(); t.x += 50; s.addWeapon(p, 'cutlass'); p.weapon = 'cutlass'; s.step(1 / 60, { ...idle, pressed: true }); assert(p.attack); const first = p.attack; for (let i = 0; i < 28; i++) s.step(1 / 60, idle); s.step(1 / 60, { ...idle, pressed: true }); assert.equal(p.attack, first); for (let i = 0; i < 12; i++) s.step(1 / 60, idle); assert(p.attack && p.attack !== first);
   const won = k => { let hp = 0; for (let i = 0; i < 12; i++) hp += duel(k, 'cutlass', 'hatchet', 'rough', i).hp; return hp / 12; }; const m = won('mash'), b = won('block'), d = won('dodge'); assert(b > m + 5 && d > m + 5, `mash ${m} block ${b} dodge ${d}`);
 }
-{ // One beach, one wreck, sixteen harbours
-  for (let seed = 1; seed < 9; seed++) { const s = new Sim({ seed, home: 'Eelgate' }), b = s.world.barge; assert(s.actors.every(a => Math.hypot(a.x - b.x, a.z - b.z) < 65)); assert.equal(new Set(s.actors.map(a => a.home)).size, 16); assert(s.world.crates.filter(c => Math.hypot(c.x - b.x, c.z - b.z) < 12).length >= 10); assert(s.world.nodes.every(n => Math.hypot(n.x - b.x, n.z - b.z) > 13)); }
+{ // One beach, one wreck, twenty-four harbours
+  for (let seed = 1; seed < 9; seed++) { const s = new Sim({ seed, home: 'Eelgate' }), b = s.world.barge; assert(s.actors.every(a => Math.hypot(a.x - b.x, a.z - b.z) < 65)); assert.equal(new Set(s.actors.map(a => a.home)).size, 24); assert(s.world.crates.filter(c => Math.hypot(c.x - b.x, c.z - b.z) < 12).length >= 10); assert(s.world.nodes.every(n => Math.hypot(n.x - b.x, n.z - b.z) > 13)); }
   const s = new Sim({ seed: 4 }), said = [], c = new Cast(s, (w, t) => said.push(w + t)); for (const k of ['open', 'go', 'first', 'kill', 'death', 'low', 'five', 'two', 'gift', 'bored']) for (let i = 0; i < 4; i++) { c.say(k, { t: 'A', home: 'B', n: 3 }); c.wait = 0; c.tick(0.1); }
-  assert.equal(said.length, 40); assert(said.every(l => !/[{}]|undefined/.test(l)), said.join('|')); assert(c.viewers > 2);
+  assert(said.length >= 24); assert(said.every(l => !/[{}]|undefined/.test(l)), said.join('|')); assert(c.viewers > 2);
+}
+{ // Stealth: undergrowth hides, sprinting is heard, and a lost quarry is searched for
+  const s = new Sim({ seed: 5 }), [p, t] = s.actors, w = s.world; let at = null; for (let i = 0; i < 9000 && !at; i++) { const x = Math.cos(i) * (40 + i % 90), z = Math.sin(i) * (40 + i % 90); if (w.cover(x, z) > 0.8 && w.slope(x, z) < 0.2) at = { x, z }; } assert(at);
+  Object.assign(p, at, { y: w.height(at.x, at.z), crouch: true, speed: 0 }); Object.assign(t, { x: at.x + 9, z: at.z, y: w.height(at.x + 9, at.z), pact: null }); t.yaw = Math.PI / 2;
+  assert(!canSee(s, t, p)); p.crouch = false; p.speed = 7; t.yaw = -Math.PI / 2; assert(canSee(s, t, p));
+  p.crouch = true; p.speed = 0; s.actors.length = 2; s.beasts.length = 0; t.foes.set(p.id, 0); t.seen = { x: p.x, z: p.z, y: p.y, id: p.id, t: 0 }; t.food = t.water = 100; s.time = 1; think(s, t); assert.equal(t.plan.mode, 'go'); assert.equal(t.plan.to, t.seen);
+  assert(new Sim({ seed: 5 }).world.crates.filter(c => c.kind === 'drop').length > 40);
 }
 { // Shelter keeps the storm off
   const s = new Sim({ seed: 9, arena: 'reef' }), p = s.player; s.squall = 99; s.stepBody(p, 1); assert(p.wet > 0); p.wet = 0; s.give(p, { wood: 4, fibre: 2 }); assert(s.craft(p, 'tent')); s.stepBody(p, 1); assert.equal(p.wet, 0);

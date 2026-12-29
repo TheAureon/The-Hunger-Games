@@ -1,6 +1,6 @@
 // The Long Watch: two hosts who talk over the match, and the size of their audience.
 const LINES = {
-  open: ['Bel: Sixteen boats on the sand. By nightfall most of them will be driftwood.', 'Orrin: There is the wreck. Everything worth having, and everyone who wants it.', 'Bel: Look at their hands. You can always tell from the hands.'],
+  open: ['Bel: Twenty-four boats on the sand. By nightfall most of them will be driftwood.', 'Orrin: There is the wreck. Everything worth having, and everyone who wants it.', 'Bel: Look at their hands. You can always tell from the hands.'],
   go: ['Orrin: And they are off! Who runs for the wreck, and who runs for their life?', 'Bel: Go on, then. Show us who you are.'],
   first: ['Bel: First blood. {t} of {home}. Somebody over there has stopped watching.', 'Orrin: And that is our first! {home} had such hopes for {t}.'],
   kill: ['Orrin: {you} does it! They felt that one in {myhome}.', 'Bel: No hesitation from {you}. I am not sure whether to clap.', 'Orrin: {t} is finished, and {you} is still standing!', 'Bel: {home} will remember the name {you}.'],
@@ -17,19 +17,21 @@ const LINES = {
   two: ['Bel: Two left. One sea wall. You know the rules.', 'Orrin: And then there were two! Nobody is going to bed now!'],
   gift: ['Orrin: A kite for {you}! Somebody out there is in love.', 'Bel: A gift. They only feed the ones they enjoy.'],
 };
-const RANK = { hide: 0, crit: 1, pact: 1, gift: 1, squall: 1, death: 2, low: 2, kill: 3, tide: 3, bored: 3, open: 4, go: 4, first: 4, betrayal: 4, five: 5, two: 6 };
+const RANK = { hide: 0, crit: 1, pact: 1, gift: 1, squall: 1, death: 2, low: 2, kill: 3, tide: 3, bored: 4, open: 4, go: 4, first: 4, betrayal: 4, five: 5, two: 6 };
 export class Cast {
   constructor(sim, show) { this.sim = sim; this.show = show; this.t = 0; this.wait = 0; this.next = null; this.heat = 0; this.used = {}; this.fallen = []; this.hideT = 0; this.lowSaid = -99; }
+  // They only break the silence for the big moments.
   say(kind, v = {}) {
+    if (RANK[kind] < 4) return;
     if (this.next && RANK[this.next[0]] > RANK[kind]) return;
     this.next = [kind, v, this.t];
   }
   stir(n) { this.heat = Math.min(9, this.heat + n); }
   // Audience in millions: grows with favour, blood and a thinning field.
-  get viewers() { return 3 + this.sim.player.favour / 25 + (16 - this.sim.living().length) * 0.35 + this.heat; }
+  get viewers() { return 3 + this.sim.player.favour / 25 + (this.sim.actors.length - this.sim.living().length) * 0.25 + this.heat; }
   death(e) {
     const left = this.sim.living().length, me = this.sim.player; this.fallen.push(e.t); this.stir(1.2); if (e.t === me) return;
-    this.say(left === 15 ? 'first' : left === 2 ? 'two' : left === 5 ? 'five' : e.by === me ? 'kill' : 'death', { t: e.t.name, home: e.t.home, n: left });
+    this.say(left === this.sim.actors.length - 1 ? 'first' : left === 2 ? 'two' : left === 5 ? 'five' : e.by === me ? 'kill' : 'death', { t: e.t.name, home: e.t.home, n: left });
   }
   // Names lost since the last call.
   roll() { const f = this.fallen; this.fallen = []; return f; }

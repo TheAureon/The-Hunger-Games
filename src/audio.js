@@ -11,11 +11,11 @@ export function start() {
 export function mute(v) { muted = v; if (out) out.gain.value = v ? 0 : 0.55; }
 function noise(dur, freq, vol, type = 'bandpass', to = freq, q = 1) {
   if (!ac || vol < 0.005) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(place || out); s.start(t, Math.random()); s.stop(t + dur);
 }
 function tone(freq, dur, vol, type = 'sine', to = freq, delay = 0) {
   if (!ac || vol < 0.004) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
-  g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
+  g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(place || out); o.start(t); o.stop(t + dur + 0.05);
 }
 export const sfx = {
   step: v => noise(0.07, 300, 0.09 * v, 'lowpass', 120), swing: v => noise(0.2, 700, 0.3 * v, 'bandpass', 2200, 2),
@@ -32,9 +32,23 @@ export const sfx = {
   howl: () => [0, 0.5, 0.9].forEach((d, i) => tone(300 + i * 60, 1.6, 0.13, 'sawtooth', 520 - i * 90, d)),
   win: () => [261, 329, 392, 523, 659, 784].forEach((f, i) => tone(f, 1.6, 0.16, 'triangle', f, i * 0.16)), lose: () => [220, 208, 165, 110].forEach((f, i) => tone(f, 1.4, 0.18, 'triangle', f, i * 0.3)),
 };
+// Sounds made by others, placed left or right of the listener: footfalls, brushed leaves, snapped twigs.
+let place = null;
+export function near(kind, v, pan) {
+  if (!ac || v < 0.02) return; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); place = p;
+  if (kind === 'step') noise(0.09, 260, 0.3 * v, 'lowpass', 90); if (kind === 'rustle') { noise(0.28, 3200, 0.16 * v, 'bandpass', 1900, 0.8); noise(0.1, 240, 0.16 * v, 'lowpass', 90); } if (kind === 'twig') { noise(0.035, 2400, 0.75 * v, 'bandpass', 1500, 1.5); noise(0.05, 700, 0.3 * v, 'lowpass', 200); }
+  place = null; setTimeout(() => p.disconnect(), 900);
+}
 let next = 0;
-const scale = [146.8, 174.6, 196, 220, 261.6, 293.7];
-export function ambience(danger, storm) { // sparse plucks that quicken as the field thins
-  if (!ac) return; windGain.gain.value += ((storm ? 0.2 : 0.055 + danger * 0.05) - windGain.gain.value) * 0.02;
-  if (ac.currentTime > next) { next = ac.currentTime + 1.6 + Math.random() * (5 - danger * 3.5); const f = scale[Math.floor(Math.random() * 6)]; tone(f, 2.2, 0.045, 'triangle'); if (Math.random() < 0.4) tone(f * 1.5, 2, 0.03, 'sine', f * 1.5, 0.35); if (danger > 0.6) tone(73, 0.5, 0.12, 'sine', 55); }
+// The woods: wind, far-off creaks and calls, insects after dark, and a low pulse when few are left.
+export function ambience(danger, storm, night = false, woods = true) {
+  if (!ac) return; windGain.gain.value += ((storm ? 0.2 : 0.05 + danger * 0.03) - windGain.gain.value) * 0.02;
+  if (ac.currentTime < next) return; next = ac.currentTime + 3 + Math.random() * 8;
+  const r = Math.random(), p = Math.random() * 1.6 - 0.8; const s = ac.createStereoPanner(); s.pan.value = p; s.connect(out); place = s;
+  if (danger > 0.8 && r < 0.4) { tone(49, 1.4, 0.2, 'sine', 44); tone(49, 1.2, 0.14, 'sine', 43, 0.45); }
+  else if (night && r < 0.65) for (let i = 0; i < 5; i++) tone(3900 + p * 300, 0.05, 0.018, 'sine', 3800, i * 0.09);
+  else if (woods && r < 0.6) tone(88 + p * 20, 1.1, 0.05, 'sawtooth', 61 + p * 12);
+  else if (r < 0.8) { tone(520 + p * 90, 0.5, 0.03, 'sine', 430); tone(430, 0.8, 0.025, 'sine', 380, 0.7); }
+  else noise(2.4, 500, 0.05, 'bandpass', 260, 1);
+  place = null; setTimeout(() => s.disconnect(), 4000);
 }

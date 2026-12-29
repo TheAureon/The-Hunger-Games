@@ -14,7 +14,7 @@ export const slots = p => { const { l } = level(p); return 1 + (l >= 3) + (l >= 
 export const points = p => level(p).l - 1 + p.bonus - p.spent;
 export function unlock(p, k) { if (points(p) < 1 || p.owned.includes(k)) return false; p.owned.push(k); p.spent++; if (p.worn.length < slots(p)) p.worn.push(k); return true; }
 export function wear(p, k) { if (!p.owned.includes(k)) return false; if (p.worn.includes(k)) p.worn = p.worn.filter(x => x !== k); else if (p.worn.length < slots(p)) p.worn.push(k); else return false; return true; }
-export const earned = (a, time, won) => Math.round(15 + (16 - a.place) * 6 + a.kills * 20 + a.crates * 2 + time / 12 + (won ? 80 : 0));
+export const earned = (a, time, won) => Math.round(15 + (24 - a.place) * 4 + a.kills * 20 + a.crates * 2 + time / 12 + (won ? 80 : 0));
 export const owns = (p, kind, id) => { const l = LOOKS[kind]?.[id]; return !!l && (!l[2] || p.done.includes(l[2])); };
 // Adds a match's totals and returns the challenges it finished.
 export function judge(p, add) {

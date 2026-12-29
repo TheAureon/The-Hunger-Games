@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, wreck, gull, crate, kite, skiff, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, thing, wreck, gull, crate, kite, skiff, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -26,6 +26,11 @@ function fernGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
 }
 
+// Something dropped on the ground, with a faint glint so it can be found in the dark.
+function lying(c) {
+  const g = new THREE.Group(), id = c.weapon || Object.keys(c.inv)[0], m = thing(id); m.position.y = 0.22; if (!c.weapon) m.scale.setScalar(0.55); else m.rotation.z = 1.4; g.add(m);
+  const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: '#e9dfb8', transparent: true, opacity: 0.75 })); b.position.y = 0.62; g.add(b); return g;
+}
 export class View {
   constructor(canvas) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -143,9 +148,9 @@ export class View {
     const crown = Z.crown[0]; for (const [f, w, h] of [[0.62, 5.4, 6], [0.8, 4.6, 7], [0.98, 3, 8]]) this.inst(cone, f > 0.7 ? Z.crown[1] : crown, gi, n => { flat(n, 30 * n.size * f, w * n.size, h * n.size); });
     this.glow = new THREE.MeshStandardMaterial({ color: Z.glow[0], emissive: Z.glow[1], emissiveIntensity: 0.5, flatShading: true });
     const shelf = gi.filter((_, i) => i % 2); this.inst(ico, this.glow, shelf, n => { const a = n.rot * 3; V.set(n.x + Math.cos(a) * 1.15 * n.size, n.y + 2.4 + n.size, n.z + Math.sin(a) * 1.15 * n.size); Q.identity(); this.sc.set(0.5, 0.13, 0.5); }, false);
-    const fr = []; for (let i = 0; i < 1700 * w.arena.cover + 100; i++) { const a = w.r() * 6.28, d = 20 + Math.sqrt(w.r()) * 155, x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.cover(x, z) > 0.2) fr.push({ x, z, y: w.height(x, z), size: 0.8 + w.r() * 0.9, rot: w.r() * 6 }); }
+    const fr = []; for (let i = 0; i < 3600 * w.arena.cover + 100; i++) { const a = w.r() * 6.28, d = 20 + Math.sqrt(w.r()) * 155, x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.cover(x, z) > 0.2) fr.push({ x, z, y: w.height(x, z), size: (0.8 + w.r() * 0.9) * (1 + THREE.MathUtils.smoothstep(w.cover(x, z), 0.45, 0.85) * 1.4), rot: w.r() * 6 }); }
     const fern = new THREE.MeshStandardMaterial({ color: Z.fern, side: THREE.DoubleSide, roughness: 1 });
-    fern.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 fo=instanceMatrix*vec4(0.,0.,0.,1.);transformed*=smoothstep(1.,2.6,length(fo.xz-cameraPosition.xz));'); };
+    fern.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 fo=instanceMatrix*vec4(0.,0.,0.,1.);transformed*=smoothstep(1.8,5.,length(fo.xz-cameraPosition.xz));'); };
     this.inst(fernGeo(), fern, fr, n => at(n, 0, 1));
     this.inst(cyl, '#3f342e', cy, n => at(n, 0.6, 0.17, 1.6, 0.17)); this.inst(cone, Z.sapling[0], cy, n => at(n, 3.1, 1.05, 4.6)); this.inst(cone, Z.sapling[1], cy, n => at(n, 4.7, 0.72, 3.4, 0.72));
     this.inst(cyl, '#b9c4b4', co, n => at(n, 1.4, 0.2, 3.1, 0.2, 0.06)); this.inst(ico1, Z.cap, co, n => at(n, 3.5, 2.1, 0.62)); this.inst(ico1, this.glow, co, n => at(n, 4.1, 1.3, 0.55));
@@ -242,10 +247,15 @@ export class View {
     if (this.paint.sky) { const n = 1 - 0.8 * THREE.MathUtils.smoothstep(mt, 480, 580), c = C(this.paint.sky[0]).multiplyScalar(n); this.skyU.low.value.lerp(c, this.paint.sky[1]); this.skyU.top.value.lerp(c, this.paint.sky[1] * 0.6); }
     this.scene.fog.color.copy(this.skyU.low.value).lerp(this.skyU.top.value, 0.25); nf = THREE.MathUtils.smoothstep(mt, 480, 580); this.scene.fog.near = mode === 'menu' ? 60 : 9; this.scene.fog.far = mode === 'menu' ? 430 : mode === 'intro' || this.hall ? 300 : (135 + (1 - s.world.arena.cover) * 70 - nf * 60) * (1 - storm * 0.35); this.glow.emissiveIntensity = 0.45 + nf * 1.6; if (this.beam) this.beam.material.opacity = 0.1 + nf * 0.12;
     this.sun.color.copy(A[3]).lerp(B[3], u); this.sun.intensity = (A[4] + (B[4] - A[4]) * u) * (1 - storm * 0.55); this.hemi.intensity = A[5] + (B[5] - A[5]) * u + this.flash * 4 + (this.nightEyes ? nf * 0.55 : 0); this.flash = Math.max(0, this.flash - dt * 4);
+    // Under the canopy: little daylight, close fog, and black nights.
+    if (mode !== 'menu' && !s.world.yard) {
+      const c = s.world.arena.cover, q = 1 - c * 0.5; this.sun.intensity *= q * (1 - nf * 0.35); this.hemi.intensity *= (1 - c * 0.42) * (1 - nf * (this.nightEyes ? -0.4 : -0.7));
+      this.scene.fog.color.multiplyScalar((1 - c * 0.45) * (1 - nf * 0.45)); if (mode !== 'intro') { this.scene.fog.near = 5; this.scene.fog.far *= 1 - c * 0.42; }
+    }
     this.skyU.glow.value.copy(this.sun.color).multiplyScalar(1 - storm);
     const day = mt / 560, el = mt < 560 ? Math.sin(Math.min(1, 0.1 + day * 0.85) * Math.PI) * 1.05 + 0.12 : 0.8, az = 0.5 + day * 2.6; const sd = this.skyU.sun.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
 
-    this.lamp.intensity += ((p.lantern && p.alive ? 9 : 0) - this.lamp.intensity) * Math.min(1, dt * 8); this.lamp.position.set(p.x + Math.cos(p.yaw) * 0.4, p.y + 1.5, p.z - Math.sin(p.yaw) * 0.4);
+    this.lamp.intensity += ((p.lantern && p.alive ? 10 : 0) - this.lamp.intensity) * Math.min(1, dt * 8); this.lamp.position.set(p.x + Math.cos(p.yaw) * 0.4, p.y + 1.5, p.z - Math.sin(p.yaw) * 0.4);
     this.grassU.tm.value = t; this.grassU.who.value.set(p.x, p.y, p.z); if (mode !== 'menu') this.plantGrass(p.x, p.z);
 
     // People
@@ -263,7 +273,7 @@ export class View {
     this.sync(s.beasts.filter(b => b.kind === 'dummy'), 'dummy', dummy, (m, b) => { m.position.set(b.x, b.y, b.z); m.rotation.x += ((b.alive ? (b.hurtT = (b.hurtT ?? 9) + dt) < 0.2 ? -0.25 : 0 : -1.4) - m.rotation.x) * Math.min(1, dt * 12); });
     this.sync(s.beasts.filter(b => b.kind === 'fish' && b.alive), 'fish', fish, (m, b) => { m.position.set(b.x, b.y, b.z); m.rotation.y = t * 1.5; });
     const nearP = o => Math.hypot(o.x - p.x, o.z - p.z) < 130;
-    this.sync(s.world.crates.filter(nearP), 'crate', c => { const m = c.kind === 'rack' ? rack(c.weapon) : crate(c.tier, c.kind); m.position.set(c.x, c.y - 0.05, c.z); m.rotation.y = c.rot; return m; }, (m, c) => { if (c.kind === 'rack') return; const l = m.userData.lid; if (c.kind === 'pack') l.visible = !c.open; else l.rotation.x += ((c.open ? 1.9 : 0) - l.rotation.x) * Math.min(1, dt * 7); });
+    this.sync(s.world.crates.filter(nearP), 'crate', c => { const m = c.kind === 'drop' ? lying(c) : c.kind === 'rack' ? rack(c.weapon) : crate(c.tier, c.kind); m.position.set(c.x, c.y - 0.05, c.z); m.rotation.y = c.rot; return m; }, (m, c) => { if (c.kind === 'rack') return; if (c.kind === 'drop') { m.visible = !c.open; return; } const l = m.userData.lid; if (c.kind === 'pack') l.visible = !c.open; else l.rotation.x += ((c.open ? 1.9 : 0) - l.rotation.x) * Math.min(1, dt * 7); });
     this.sync(s.arrows, 'arrow', arrow, (m, a) => { m.position.set(a.x, a.y, a.z); m.lookAt(a.x - a.vx, a.y - a.vy, a.z - a.vz); });
     this.sync(s.loose, 'arrow', arrow, (m, a) => { m.position.set(a.x, a.y, a.z); m.lookAt(a.x - a.vx, a.y - a.vy, a.z - a.vz); });
     this.sync(s.snares, 'snare', snare, (m, a) => m.position.set(a.x, a.y, a.z));
@@ -321,7 +331,7 @@ export class View {
     this.rain.visible = storm > 0.1; if (this.rain.visible) { const a = this.rain.geometry.attributes.position; this.drops.forEach((d, i) => { d[1] -= dt * this.paint.fall[1]; if (this.paint.fall[1] < 9) d[0] += Math.sin(t + i) * dt * 2; if (d[1] < -4) d[1] += 20; a.setXYZ(i * 2, d[0], d[1], d[2]); a.setXYZ(i * 2 + 1, d[0] + 0.08, d[1] + this.paint.fall[2], d[2]); }); a.needsUpdate = true; this.rain.position.copy(cam.position); }
     this.gl.render(this.scene, cam); this.adapt(dt);
   }
-  // Arrival: sixteen lamp-lit skiffs run in through the fog. k goes 0..1.
+  // Arrival: the lamp-lit skiffs run in through the fog. k goes 0..1.
   stageIntro(k) {
     this.intro = k; const out = Math.pow(1 - k, 1.6) * 110;
     this.sim.actors.forEach((a, i) => { const b = this.boats[i], h = b.userData, l = a.landing, dx = Math.sin(l.yaw), dz = Math.cos(l.yaw), e = Math.min(1, out / 6), y = this.sim.sea + 0.1 + Math.sin(this.t * 1.7 + i) * 0.14;

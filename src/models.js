@@ -206,7 +206,7 @@ export function station(id) {
   return r;
 }
 // Item models used only for their pictures.
-function thing(id) {
+export function thing(id) {
   if (['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'bow', 'darts'].includes(id)) { const w = weapon(id); if (id === 'bow') w.userData.arrow.visible = false; return w; }
   const r = new THREE.Group();
   if (id === 'fists') { part(r, 'box', [0.4, 0.42, 0.46], '#c98f66', 0, 0, 0); for (let i = 0; i < 4; i++) part(r, 'box', [0.09, 0.2, 0.12], '#dba57c', i * 0.1 - 0.15, 0.08, -0.26); part(r, 'cyl', [0.16, 0.19, 0.35, 7], '#4a2a28', 0, 0, 0.38).rotation.x = 1.57; }

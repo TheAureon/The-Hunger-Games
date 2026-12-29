@@ -95,6 +95,9 @@ export const RIVALS = [
   ['Sabela Roux', 'opportunist', 'Rouxhaven'], ['Corin Ashdown', 'wary', 'Ashdown Pier'], ['Yevka Thorne', 'proud', 'Thornmouth'],
   ['Lucan Obery', 'opportunist', 'Obery Sound'], ['Mirren Stole', 'steadfast', 'Stolewick'], ['Dace Halloran', 'proud', 'Hallow Bar'],
   ['Fenna Brisk', 'wary', 'Briskwater'], ['Osric Lamb', 'steadfast', 'Lambs Landing'], ['Zell Whitlow', 'opportunist', 'Whitlow Reach'],
+  ['Hesper Croy', 'wary', 'Croy Shallows'], ['Joss Tenby', 'proud', 'Tenby Wall'], ['Maud Ferrow', 'opportunist', 'Ferrow Point'],
+  ['Piran Sall', 'steadfast', 'Sallwick'], ['Edda Lorne', 'wary', 'Lorne Ferry'], ['Garrick Moyle', 'proud', 'Moyle Deep'],
+  ['Wren Astley', 'opportunist', 'Astley Weir'], ['Tobin Rusk', 'steadfast', 'Rusk Harbour'],
 ];
 
 // guard, heavy: how often rivals block or wind up a heavy blow. tell: speed of their wind-up. tempo: gap between their swings.
@@ -113,8 +116,8 @@ export const DAY = 760; // seconds in a match's dawn-to-night arc
 // Each arena changes the plants, temperature, thirst, beasts and what falls from the sky.
 // mix: how many of each thing grow. air: degrees added to the day and the night.
 export const ARENAS = {
-  forest: { name: 'Drowned forest', text: 'Giant trees and grass to hide in. Squalls bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
-    mix: { giant: 170, cypress: 150, coral: 110, rock: 130, fibre: 95, herb: 60, fruit: 65 }, strike: { name: 'lightning', warn: 'A squall blows in. Lightning marks the ground before it hits.', wet: 5, burn: 0 } },
+  forest: { name: 'Drowned forest', text: 'Dark, close woods full of places to hide. Squalls bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
+    mix: { giant: 215, cypress: 230, coral: 110, rock: 130, fibre: 95, herb: 60, fruit: 65 }, strike: { name: 'lightning', warn: 'A squall blows in. Lightning marks the ground before it hits.', wet: 5, burn: 0 } },
   reef: { name: 'Frozen reef', text: 'Snow over dead coral. Light fires or freeze. Ice falls in the whiteouts.', cover: 0.45, air: [-13, -10], thirst: 0.8, beasts: ['stalker', 'stalker'],
     mix: { giant: 45, cypress: 190, coral: 170, rock: 200, fibre: 95, herb: 70, fruit: 55 }, strike: { name: 'falling ice', warn: 'Whiteout. Ice is coming down, so watch for the marks.', wet: 3, burn: 0 } },
   ash: { name: 'Ash coast', text: 'Burnt trunks on black sand. Steam vents burst and set you alight.', cover: 0.6, air: [7, 6], thirst: 1.35, beasts: ['bogback', 'crawler'],

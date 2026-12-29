@@ -1,5 +1,5 @@
 // Match rules. No rendering or DOM here, so whole matches can run headless in tests.
-import { HOMES } from './data.js';
+import { HOMES, ITEMS } from './data.js';
 import { World, rng } from './world.js';
 import { WEAPONS, RECIPES, GIFTS, RIVALS, TRAITS, DIFFICULTY, TIDES, STACK, PACK, HOTBAR, USABLE, BEASTS } from './data.js';
 import { think, act } from './ai.js';
@@ -40,12 +40,13 @@ export class Sim {
     // Everyone lands on one beach, in a crescent below the wreck.
     if (!yard) this.world.wreck(turn); this.quiet = 0; this.meddled = 0;
     roster.forEach(([name, trait, from], i) => {
-      const p = this.world.shore(turn + (slots[i] - (roster.length - 1) / 2) * 0.038, 1.6);
+      const p = this.world.shore(turn + (slots[i] - (roster.length - 1) / 2) * 0.027, 1.6);
       const a = new Actor(name, p.x, p.z);
       a.y = this.world.height(p.x, p.z); a.yaw = yawTo(a, { x: 0, z: 0 }); a.landing = { ...p, yaw: a.yaw };
       a.home = from || home;
       if (trait) { a.trait = trait; a.aggr = Math.max(0.05, TRAITS[trait].aggr + this.diff.aggr); a.calling = Object.keys({ diver: 1, fowler: 1, mason: 1, gleaner: 1 })[i % 4]; }
       else { a.isPlayer = true; a.calling = calling; a.auto = autopilot; a.trait = 'steadfast'; a.aggr = 0.4; a.perks = new Set(perks); a.hot = Array(HOTBAR).fill(null); if (a.perks.has('darling')) a.favour = 30; if (calling === 'fowler') this.give(a, { snare: 1 }); }
+      a.carry = this.r() < 0.4; // carries a lit lantern after dark
       a.rush = !!trait && this.r() < 0.3 + a.aggr * 0.7;
       this.actors.push(a);
     });
@@ -278,7 +279,7 @@ export class Sim {
       const d = Math.hypot(o.x - a.x, o.z - a.z) + Math.abs(angDiff(yawTo(a, o), a.yaw)) * 0.5 - (kind === 'crate' ? 1 : 0);
       if (d < bd) { bd = d; best = { o, act, kind }; }
     };
-    for (const c of this.world.crates) if (!c.open) consider(c, 2.3, c.kind === 'rack' ? `Take the ${WEAPONS[c.weapon].name.toLowerCase()}` : c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
+    for (const c of this.world.crates) if (!c.open) consider(c, 2.3, c.kind === 'rack' ? `Take the ${WEAPONS[c.weapon].name.toLowerCase()}` : c.kind === 'drop' ? `Pick up ${(c.weapon ? WEAPONS[c.weapon].name : ITEMS[Object.keys(c.inv)[0]]).toLowerCase()}` : c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
     for (const p of this.world.posts) consider(p, 2.6, p.act, 'post');
     for (const s of this.world.springs) if (s.y > this.sea) consider(s, 2.6, 'Drink from the spring', 'spring');
     for (const n of this.world.nodes) if (n.charges > 0 && n.y > this.sea - 0.6) {
@@ -317,7 +318,7 @@ export class Sim {
     const left = this.give(a, c.inv);
     for (const k in c.inv) { const n = c.inv[k] - (left?.[k] || 0); if (n > 0) inv[k] = n; }
     if (got.length && a.weapon === 'fists') a.weapon = got.find(w => WEAPONS[w]) || 'fists';
-    if (!c.counted) { c.counted = true; a.crates++; this.addFavour(a, 2); }
+    if (!c.counted && c.kind !== 'drop') { c.counted = true; a.crates++; this.addFavour(a, 2); }
     if (left || stay.length) { c.inv = left || {}; c.weapon = null; c.weapons = stay; this.emit('full', { a }); if (!got.length && !Object.keys(inv).length) return; } else c.open = true;
     this.emit('loot', { a, inv, got, crate: c });
   }

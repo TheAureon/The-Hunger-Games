@@ -1,6 +1,6 @@
 # Conquest
 
-An original single-player survival-arena game for the browser. Sixteen claimants land on a drowning island; the sea climbs in seven tides, and whoever is left alive takes the throne.
+An original single-player survival-arena game for the browser. Twenty-four claimants land on a drowning island; the sea climbs in seven tides, and whoever is left alive takes the throne.
 
 **To play:** open `dist/index.html` in a desktop browser. No install or server is needed.
 
@@ -11,6 +11,7 @@ An original single-player survival-arena game for the browser. Sixteen claimants
 | WASD, Shift, Space, C | Move, sprint, jump, crouch |
 | Left mouse | Attack; hold for a heavy blow, or to draw a bow |
 | X | Dodge |
+| M | Show or hide the map and favour |
 | Right mouse | Block |
 | 1–6 | Use a hotbar slot |
 | Wheel | Change weapon |
@@ -27,7 +28,7 @@ After you die, watch the survivors and spend favour to help or hinder them. Matc
 
 Between matches you walk around the Upturned Hull: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the skiffs lead to a match or the training islet.
 
-Every claimant fights for a home harbour, whose prize is a sea wall. All sixteen land on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
+Every claimant fights for a home harbour, whose prize is a sea wall. All twenty-four land on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
 
 There are four arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens) and two match lengths.
 
