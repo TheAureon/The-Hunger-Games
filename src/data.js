@@ -104,11 +104,12 @@ export const RIVALS = [
   ['Wren Astley', 'opportunist', 'Astley Weir'], ['Tobin Rusk', 'steadfast', 'Rusk Harbour'],
 ];
 
+// react: seconds a rival takes to respond. turn: how fast they can swing round, in radians a second.
 // guard, heavy: how often rivals block or wind up a heavy blow. tell: speed of their wind-up. tempo: gap between their swings.
 export const DIFFICULTY = {
-  calm:   { name: 'Easy',  dmg: 0.6, aggr: -0.15, aim: 0.11, guard: 0.2, heavy: 0.15, tell: 0.6, tempo: 1.2 },
-  rough:  { name: 'Normal', dmg: 0.85, aggr: 0,    aim: 0.06, guard: 0.32, heavy: 0.25, tell: 0.72, tempo: 0.9 },
-  deadly: { name: 'Hard', dmg: 1.1, aggr: 0.2,   aim: 0.03, guard: 0.45, heavy: 0.32, tell: 0.85, tempo: 0.65 },
+  calm:   { react: 0.42, turn: 4.6, name: 'Easy',  dmg: 0.6, aggr: -0.15, aim: 0.11, guard: 0.2, heavy: 0.15, tell: 0.6, tempo: 1.2 },
+  rough:  { react: 0.3, turn: 6, name: 'Normal', dmg: 0.85, aggr: 0,    aim: 0.06, guard: 0.32, heavy: 0.25, tell: 0.72, tempo: 0.9 },
+  deadly: { react: 0.21, turn: 7.5, name: 'Hard', dmg: 1.1, aggr: 0.2,   aim: 0.03, guard: 0.45, heavy: 0.32, tell: 0.85, tempo: 0.65 },
 };
 
 // The sea climbs in steps: [time the rise starts, seconds it takes, new level]

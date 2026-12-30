@@ -145,4 +145,11 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
     return [end.score, shots, y.range]; };
   assert.deepEqual(run(8), [100, 10, null]); assert.deepEqual(run(8, 0.5), [60, 10, null]); assert.deepEqual(run(8, 2), [0, 10, null]); assert.equal(run(4)[0], 0);
 }
+{ // Rivals have human hands: sideways movement spoils most of their arrows, and circling spoils most of their swings
+  const rate = (weapon, gap, side) => { let tries = 0, hits = 0; for (let k = 0; k < 6; k++) { const s = new Sim({ seed: 60 + k, difficulty: 'deadly' }), [p, t] = s.actors; s.actors.length = 2; s.beasts.length = 0; s.world.colliders.length = 0; s.world.grid.clear(); s.stalkAt = []; s.squallAt = []; s.dropAt = []; s.stockAt = 1e9; s.time = 5; s.world.height = () => 20; s.world.cover = () => 0;
+    [p, t].forEach((a, i) => Object.assign(a, { x: 40 + i * gap, z: 40, y: 20, pact: null })); Object.assign(t, { weapons: ['fists', weapon], weapon, inv: { arrows: 99 }, trait: 'proud', aggr: 1 }); t.foes.set(p.id, 0);
+    while (s.time < 30) { p.hp = t.hp = p.stam = 100; p.bleed = 0; s.step(1 / 60, { ...idle, x: side(s.time), yaw: Math.atan2(p.x - t.x, p.z - t.z) }); for (const e of s.events) { if ((e.type === 'shoot' || e.type === 'swing') && e.a === t) tries++; if (e.type === 'hit' && e.t === p) hits++; } s.events.length = 0; } }
+    assert(tries > 20); return hits / tries; };
+  assert(rate('bow', 16, t => (Math.floor(t / 1.1) % 2 ? 1 : -1)) < 0.35); assert(rate('cutlass', 5, () => 1) < 0.45);
+}
 console.log('ok');

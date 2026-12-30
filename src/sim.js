@@ -164,7 +164,8 @@ export class Sim {
     // Step into the swing when someone is just out of reach.
     let near = null, nd = w.reach + 1.3;
     for (const t of [...this.actors, ...this.beasts]) { const d = dist(a, t); if (t !== a && t.alive && d < nd && !this.allied(a, t) && Math.abs(angDiff(yawTo(a, t), a.yaw)) < 0.7) { near = t; nd = d; } }
-    if (near && nd > 1.3 && a.ground) this.shove(a, near.x, near.z, -Math.min(8, (nd - 1.2) * 9));
+    // Rivals only lunge the way they are facing. The step does not steer them on to anyone.
+    if (near && nd > 1.3 && a.ground) { const n = Math.min(8, (nd - 1.2) * 9); a.isPlayer && !a.auto ? this.shove(a, near.x, near.z, -n) : this.shove(a, a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw), n * 0.8); }
     this.emit('swing', { a });
     return true;
   }

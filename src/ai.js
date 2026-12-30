@@ -26,6 +26,19 @@ export function canSee(sim, a, t) {
   return true;
 }
 
+// Everyone has their own hands: some rivals are quick and steady, others slow and clumsy. Lower is better.
+const hands = (sim, a) => (a.hands ??= 0.7 + sim.r() * 0.75);
+const bell = sim => sim.r() + sim.r() + sim.r() - 1.5; // roughly a bell curve, from -1.5 to 1.5
+// Where they believe someone is: a little behind the truth, with a hand that never quite holds still.
+function watch(sim, a, f, dt) {
+  const lag = sim.diff.react * hands(sim, a), nerves = 1 + (a.hp < 40 ? 0.6 : 0) + (a.hurtT < 0.6 ? 0.8 : 0);
+  if (!a.eye || a.eye.id !== f.id) a.eye = { id: f.id, x: f.x, z: f.z, vx: 0, vz: 0, sway: bell(sim) * 0.2, to: 0, next: 0, shots: 0, since: sim.time };
+  const e = a.eye, k = 1 - Math.exp(-dt / (lag * 0.55)), ox = e.x, oz = e.z; e.x += (f.x - e.x) * k; e.z += (f.z - e.z) * k;
+  const q = Math.min(1, dt * 5); e.vx += ((e.x - ox) / dt - e.vx) * q; e.vz += ((e.z - oz) / dt - e.vz) * q;
+  if (sim.time > e.next) { e.next = sim.time + 0.25 + sim.r() * 0.5; e.to = bell(sim) * 0.12 * hands(sim, a) * nerves; } e.sway += (e.to - e.sway) * Math.min(1, dt * 4);
+  return e;
+}
+
 export function think(sim, a) {
   const w = sim.world, r = sim.r, T = TRAITS[a.trait], ground = w.height(a.x, a.z), safe = sim.dangerLevel() + 1.2;
   const left = sim.living().length, late = Math.min(0.9, sim.clock / 700);
@@ -51,6 +64,9 @@ export function think(sim, a) {
     const s = -dist(a, t) - t.hp * 0.12 + (a.foes.has(t.id) ? 22 : 0) - (t.isPlayer ? (a.shy ? 24 : a.warm ? 10 : 0) : 0);
     if (s > score) { score = s; foe = t; }
   }
+  // It takes a moment to notice somebody, longer from the corner of the eye or in the dark, and a blow wakes them up fast.
+  if (foe && !(a.spot?.id === foe.id && sim.time - a.spot.last < 5)) a.spot = { id: foe.id, at: sim.time + sim.diff.react * hands(sim, a) * (a.hurtT < 1 ? 0.6 : (Math.abs(angDiff(yawTo(a, foe), a.yaw)) > 0.7 ? 2 : 1.2) * (sim.isNight() ? 1.4 : 1) * (0.7 + r() * 0.9)), last: sim.time };
+  if (foe) { a.spot.last = sim.time; if (sim.time < a.spot.at && dist(a, foe) > 2.5) { a.glance = yawTo(a, foe); a.glanceT = 0.6; foe = null; } }
   // Defend and follow sworn friends.
   const friend = a.pact ? sim.actors.find(o => o !== a && o.alive && o.pact === a.pact && (!a.isPlayer) && (o.isPlayer || o.id < a.id)) : null;
   if (friend && friend.lastFoe?.alive && friend.foes.has(friend.lastFoe.id) && !sim.allied(a, friend.lastFoe) && dist(a, friend.lastFoe) < 35) { foe = friend.lastFoe; a.foes.set(foe.id, sim.time); }
@@ -127,7 +143,7 @@ const climb = () => ({ mode: 'climb', to: { x: 0, z: 0 } });
 
 export function act(sim, a, dt) {
   const p = a.plan;
-  a.blocking = false;
+  const guarding = a.blocking; a.blocking = false; a.pause = (a.pause || 0) - dt; a.glanceT = (a.glanceT || 0) - dt;
   if (!p) return sim.move(a, 0, 0, false, dt);
   let tx = 0, tz = 0, run = false, face = null;
   const toward = (o, s = 1) => { const d = dist(a, o) || 1; tx = ((o.x - a.x) / d) * s; tz = ((o.z - a.z) / d) * s; };
@@ -135,44 +151,58 @@ export function act(sim, a, dt) {
   if (p.mode === 'fight') {
     const f = p.foe, d = dist(a, f), w = WEAPONS[a.weapon];
     if (!f.alive) { a.plan = null; return sim.move(a, 0, 0, false, dt); }
-    face = yawTo(a, f);
+    const e = watch(sim, a, f, dt), H = hands(sim, a); face = yawTo(a, e) + e.sway; const off = Math.abs(angDiff(face, a.yaw));
     a.side = a.side || (sim.r() < 0.5 ? -1 : 1); if (sim.r() < dt * 0.5) a.side *= -1;
     if (w.ranged) {
-      const far = a.weapon === 'darts' ? 14 : 26;
-      if (d > far) { toward(f); run = d > far + 8; } else if (d < 9) toward(f, -1); else { toward(f); [tx, tz] = [-tz * a.side * 0.7, tx * a.side * 0.7]; }
-      if (d < far + 6 && !a.attack && !a.swimming && Math.abs(angDiff(face, a.yaw)) < 0.3) {
-        a.drawing = true; a.draw = Math.min(1, a.draw + dt / 1.25);
-        if (a.draw >= 1) {
-          const t = d / (a.weapon === 'darts' ? 30 : 47), err = sim.diff.aim + (f.speed > 5 ? 0.03 : 0), g = () => (sim.r() - 0.5) * 2 * err;
-          const fx = f.x - Math.sin(f.yaw) * f.speed * t * 0.5, fz = f.z - Math.cos(f.yaw) * f.speed * t * 0.5;
-          let dx = fx - a.x, dz = fz - a.z, dy = f.y + (f.beast ? 0.5 : 1.1) - (a.y + 1.5) + 4.5 * t * t; const L = Math.hypot(dx, dy, dz);
-          sim.shoot(a, { x: dx / L + g(), y: dy / L + g() * 0.5, z: dz / L + g() }, 0.8);
-          a.drawing = false; a.draw = 0;
+      const far = a.weapon === 'darts' ? 14 : 26, clear = (a.clearT = (a.clearT || 0) - dt) > 0 ? a.clear : ((a.clearT = 0.3), (a.clear = f.beast ? !sim.world.walled(a, f) : canSee(sim, a, f)));
+      if (d > far || !clear) { toward(f); run = d > far + 8; } else if (d < 9) toward(f, -1); else if (sim.time % 5 < 2.6) { toward(f); [tx, tz] = [-tz * a.side * 0.6, tx * a.side * 0.6]; }
+      if (d < far + 6 && clear && !a.attack && !a.swimming && a.pause <= 0 && off < 0.4) {
+        if (!a.drawing) a.hold = 1 + sim.r() * 0.7 * H; // how long they steady themselves before letting go
+        a.drawing = true; a.draw = Math.min(1, a.draw + dt / 1.25); a.hold -= dt / 1.25;
+        if (a.draw >= 1 && a.hold <= 0 && off < 0.14) {
+          // They judge range and lead by eye, shake more when hurt or moving, and get their eye in shot by shot.
+          const dart = a.weapon === 'darts', guess = d * (1 + bell(sim) * 0.13 * H), t = guess / (dart ? 30 : 47), lead = 0.45 + sim.r() * 0.6, settle = 1.5 - Math.min(0.6, e.shots++ * 0.2);
+          const err = (sim.diff.aim + 0.014 + (Math.hypot(e.vx, e.vz) > 1.5 ? 0.022 : 0) + (a.speed > 1 ? 0.012 : 0) + (a.hurtT < 1.5 ? 0.02 : 0)) * H * settle, yaw = Math.atan2(-(e.x + e.vx * t * lead - a.x), -(e.z + e.vz * t * lead - a.z)) + bell(sim) * err;
+          const rise = Math.atan2(f.y + (f.beast ? 0.5 : f.crouch ? 0.8 : 1.15) - (a.y + 1.5) + 4.5 * t * t, d) + bell(sim) * err * 0.55;
+          sim.shoot(a, { x: -Math.sin(yaw) * Math.cos(rise), y: Math.sin(rise), z: -Math.cos(yaw) * Math.cos(rise) }, 0.8);
+          a.drawing = false; a.draw = 0; a.pause = 0.25 + sim.r() * 0.9 * H;
         }
-      }
+      } else if (a.drawing && (!clear || a.swimming)) { a.drawing = false; a.draw = 0; }
     } else {
-      const reach = w.reach * 0.88;
-      if (d > reach) { toward(f); run = d > 5 && a.stam > 25; }
-      else {
-        toward(f); [tx, tz] = [-tz * a.side * 0.6, tx * a.side * 0.6];
-        a.waitT = (a.waitT ?? 0) - dt;
-        if (f.recoil > 0.3 && a.waitT > 0.1) a.waitT = 0.1; // punish an opening
-        if (f.isPlayer && f.flurry > 1 && a.hurtT < 0.2 && !a.attack && sim.r() < sim.diff.guard * dt * 12) sim.dodge(a, a.x - f.x, a.z - f.z); // back out of a beating
-        if (a.waitT <= 0 && Math.abs(angDiff(face, a.yaw)) < 0.4 && sim.swing(a)) { a.winding = sim.r() < sim.diff.heavy * (f.blocking ? 2 : 1); a.waitT = w.dur + (a.winding ? 0.55 : 0) + (0.2 + sim.r() * 0.6) * sim.diff.tempo; }
+      // They misjudge reach, throw one to three blows, then step off to breathe. Being hurt makes them back away or flail.
+      const reach = w.reach * (a.gauge ??= 0.8 + sim.r() * 0.32); a.waitT = (a.waitT ?? 0) - dt;
+      const rest = a.pause > 0;
+      if (rest) { toward(f, d < w.reach + 1.1 ? -0.8 : 0.15); if (d > w.reach + 0.6) [tx, tz] = [tx * 0.4 - tz * a.side * 0.5, tz * 0.4 + tx * a.side * 0.5]; }
+      else if (d > reach) { toward(f); run = d > 5 && a.stam > 25; }
+      else { toward(f, d < 1.2 ? -0.5 : 0); const cx = (f.x - a.x) / (d || 1), cz = (f.z - a.z) / (d || 1); if (sim.time % 3.1 > 1.2) { tx -= cz * a.side * 0.5; tz += cx * a.side * 0.5; } }
+      if (a.hurtT < dt * 1.5) { const x = sim.r(); if (x < 0.22) a.pause = 0.4 + sim.r() * 0.6; else if (x < 0.4 && a.stam > 35) { if (f.isPlayer && f.flurry > 1) sim.dodge(a, a.x - f.x, a.z - f.z); } else if (x < 0.55) a.waitT = Math.min(a.waitT, 0.12); }
+      if (f.recoil > 0.3 && a.waitT > 0.25 * H) a.waitT = Math.max(0.12, sim.diff.react * H * 0.8); // see the opening, then take it
+      if (!rest && d < reach + 0.35 && a.waitT <= 0 && off < 0.5 && !guarding && sim.swing(a)) {
+        a.gauge = 0.8 + sim.r() * 0.32; a.winding = sim.r() < sim.diff.heavy * (f.blocking ? 2 : 1); a.string = (a.string || 0) > 0 ? a.string - 1 : Math.floor(sim.r() * 3);
+        if (a.string > 0) a.waitT = w.dur + (a.winding ? 0.55 : 0) + 0.04 + sim.r() * 0.16; else { a.waitT = w.dur + (a.winding ? 0.55 : 0) + (0.25 + sim.r() * 0.8) * sim.diff.tempo; if (sim.r() < 0.4) a.pause = w.dur + 0.3 + sim.r() * 0.7 * sim.diff.tempo; }
       }
-      if (!a.attack && d < 4 && f.attack && !f.attack.hit && a.guard !== f.attack) { a.guard = f.attack; a.guardOn = sim.r() < (f.isPlayer ? sim.diff.guard : 0.3) + Math.min(3, f.flurry || 0) * 0.2; }
-      if (a.guard === f.attack && f.attack && !a.guardOn && !a.rolled && !a.attack && d < 3 && a.stam > 45 && sim.r() < dt * 1.6) { a.rolled = f.attack; sim.dodge(a, -tz * a.side, tx * a.side); }
-      if (!f.attack) a.rolled = null;
-      a.blocking = !a.attack && f.attack && a.guard === f.attack && a.guardOn && a.stam > 15;
+      // A blow has to be seen before it can be answered, and the guard stays up a beat too long.
+      if (f.attack && !f.attack.hit && d < 4 && a.guard !== f.attack) { a.guard = f.attack; a.guardOn = !a.attack && sim.r() < (f.isPlayer ? sim.diff.guard : 0.3) + Math.min(3, f.flurry || 0) * 0.17; a.guardAt = sim.time + sim.diff.react * H * (f.flurry > 0 ? 0.35 : 0.75) * (0.6 + sim.r() * 0.6); if (!a.guardOn && a.stam > 45 && sim.r() < 0.18) a.rollAt = a.guardAt; }
+      if (a.rollAt && sim.time > a.rollAt) { a.rollAt = 0; if (!a.attack && d < 3.2) sim.dodge(a, -(f.z - a.z) * a.side, (f.x - a.x) * a.side); }
+      if (a.guardOn && sim.time > a.guardAt && f.attack === a.guard) a.guardEnd = sim.time + 0.15 + sim.r() * 0.3;
+      // Between blows they sometimes put a guard up on a guess, more often once you keep swinging.
+      if (!a.attack && d < 3.2 && a.stam > 40 && sim.time > (a.guardEnd || 0) + 0.5 && sim.r() < dt * sim.diff.guard * (1.6 + Math.min(3, f.flurry || 0) * 1.5)) a.guardEnd = sim.time + 0.35 + sim.r() * 0.5;
+      a.blocking = !a.attack && a.stam > 15 && d < 4.5 && sim.time < (a.guardEnd || 0);
     }
   } else if (p.mode === 'flee') { toward(p.foe, -1); const c = Math.hypot(a.x, a.z) || 1; tx -= (a.x / c) * 0.7; tz -= (a.z / c) * 0.7; run = true; }
   else if (p.mode === 'dodge') { toward(p.from, -1); run = true; }
   else if (p.mode === 'climb') { if (Math.hypot(a.x, a.z) > 5) toward(p.to); run = sim.world.height(a.x, a.z) < sim.sea + 3 && a.stam > 15; }
   else if (p.mode === 'errand') {
     if (dist(a, p.to) > (p.to.type === 'giant' ? 2.3 : 1.7)) { toward(p.to); run = sim.clock < 25 && a.stam > 25; }
-    else { a.yaw = yawTo(a, p.to); const i = sim.interact(a); if (i && (i.kind !== 'spring' || a.water > 90)) a.plan = null; }
+    else { a.yaw = yawTo(a, p.to); const i = sim.interact(a); if (i && (i.kind !== 'spring' || a.water > 90)) { a.plan = null; if (sim.clock > 40) a.pause = 0.3 + sim.r() * 1.1; } }
   } else if (p.mode === 'go') { if (dist(a, p.to) > p.near) toward(p.to); run = p.run; }
   else if (p.mode === 'roam') { if (dist(a, p.to) > 2) toward(p.to); }
+  // Out of a fight they stop to look over what they found, glance about, and never walk a ruler-straight line.
+  if (p.mode !== 'fight' && p.mode !== 'flee' && p.mode !== 'dodge') {
+    if (p.mode === 'roam' && a.pause < -8 && sim.r() < dt * 0.12) { a.pause = 0.8 + sim.r() * 1.8; a.glance = a.yaw + (sim.r() < 0.5 ? -1 : 1) * (0.7 + sim.r() * 1.2); a.glanceT = a.pause; }
+    if (a.pause > 0 && p.mode !== 'climb') tx = tz = 0; else if (tx || tz) { const v = Math.sin(sim.time * 0.7 + a.id) * 0.16 + Math.sin(sim.time * 1.9 + a.id * 2) * 0.07; [tx, tz] = [tx - tz * v, tz + tx * v]; }
+    if (a.glanceT > 0) face = a.glance;
+  }
 
   // Slip round obstacles when progress stalls.
   const moving = Math.hypot(tx, tz) > 0.1;
@@ -181,7 +211,8 @@ export function act(sim, a, dt) {
   if (a.detour > 0) { a.detour -= dt; [tx, tz] = [tx * 0.3 - tz * a.detourSide, tz * 0.3 + tx * a.detourSide]; }
   a.lastX = a.x; a.lastZ = a.z;
   if (face === null && moving) face = Math.atan2(-tx, -tz);
-  if (face !== null) a.yaw += angDiff(face, a.yaw) * Math.min(1, dt * 9);
+  // Turning takes time, and once a swing has begun there is little steering it.
+  if (face !== null) { const cap = sim.diff.turn * dt * (a.attack ? 0.22 : a.drawing ? 0.6 : 1), t = angDiff(face, a.yaw) * Math.min(1, dt * 9); a.yaw += Math.max(-cap, Math.min(cap, t)); }
   sim.move(a, tx, tz, run, dt);
   // Hop low ledges now and then when stuck on them.
   if (a.detour > 0.65 && sim.r() < 0.3) sim.jump(a);
