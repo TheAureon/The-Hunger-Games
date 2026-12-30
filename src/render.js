@@ -79,7 +79,7 @@ export class View {
     this.lamp = new THREE.PointLight('#ffc878', 0, 20, 1.3); s.add(this.lamp);
     this.people = sim.actors.map((a, i) => { const p = new Person(i, i ? null : this.look); s.add(p.root); return p; });
     this.badges = sim.actors.map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: '#7ff0d8' })); m.visible = false; s.add(m); return m; });
-    this.live = new Map(); this.bits = []; this.hand = null; this.handId = '';
+    this.live = new Map(); this.bits = []; this.nums = []; this.facing = this.eye = undefined; this.hand = null; this.handId = '';
     this.craft = null;
     if (this.hall) { const c = (this.craft = hovercraft()); s.add(c); c.position.set(1, 1.9, -39); c.rotation.y = Math.PI + 0.2; c.userData.ramp.rotation.x = -1.75; c.userData.ramp.scale.y = 0.9; }
     if (!sim.world.yard) this.hatches();
@@ -92,7 +92,7 @@ export class View {
     // Drifting motes: pollen by day, fireflies by night.
     const mg = new THREE.BufferGeometry(); this.motePos = Float32Array.from({ length: 360 }, () => Math.random() * 40); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(360), 3));
     this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#b8bdb4', size: 0.05, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); this.motes.frustumCulled = false; this.motes.userData.own = true; s.add(this.motes);
-    this.slash = new THREE.Mesh(new THREE.RingGeometry(0.9, 2, 20, 1, 0, 2.4), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
+    this.slash = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.86, 28, 1, 0, 2.1), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
     if (sim.world.hub) { const b = sim.world.hub, m = breakwater(b, sim.world.fins), l = new THREE.PointLight('#cdeeed', 60, 26, 1.5); m.position.set(b.x, b.y, b.z); l.position.set(b.x, b.y + 7, b.z); s.add(m, l); }
     this.lampost = null; this.bars = new Map(); if (this.hall) this.buildHall(); else if (sim.world.yard) this.buildBasin();
   }
@@ -327,6 +327,11 @@ export class View {
 
   dress(look) { this.look = look; const o = this.people[0]; o.root.removeFromParent(); this.people[0] = new Person(0, look); this.scene.add(this.people[0].root); this.lamp.color.set(look.lamp); }
   spent(n) { for (const m of this.plantMesh[n.type] || []) { m.getMatrixAt(n.slot, M4); M4.scale(V.set(0.001, 0.001, 0.001)); m.setMatrixAt(n.slot, M4); m.instanceMatrix.needsUpdate = true; } }
+  // The damage of a hit, drifting up from where it landed.
+  number(x, y, z, n, color, big) {
+    const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = c.height = 96; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '700 64px "Saira Condensed","Arial Narrow",sans-serif'; q.lineWidth = 9; q.strokeStyle = '#0c0f10'; q.fillStyle = color; q.strokeText(n, 48, 50); q.fillText(n, 48, 50);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, fog: false })); m.renderOrder = 12; m.scale.setScalar(big ? 0.75 : 0.5); m.position.set(x + (Math.random() - 0.5) * 0.5, y, z + (Math.random() - 0.5) * 0.5); this.scene.add(m); this.nums.push({ m, t: 0.8 });
+  }
   burst(x, y, z, color, n = 8, v = 3) {
     for (let i = 0; i < n && this.bits.length < 140; i++) { const m = part(this.scene, 'ico', [0.028 + (i % 3) * 0.009, 0], color, x, y, z); m.castShadow = false; this.bits.push({ m, vx: (Math.random() - 0.5) * v * 2, vy: Math.random() * v + 1, vz: (Math.random() - 0.5) * v * 2, t: 0.7 }); }
   }
@@ -379,7 +384,15 @@ export class View {
     s.actors.forEach((a, i) => {
       if (!this.people[i]) { this.people[i] = new Person(i + 3); this.scene.add(this.people[i].root); const m = this.badges[0].clone(); this.badges[i] = m; this.scene.add(m); }
       const P = this.people[i], r = P.root; r.visible = !(a === s.player && this.first && a.alive && mode === 'play') && (a.alive || s.time - a.diedAt < 25);
-      r.position.set(a.x, a.y - (this.rise < 1.8 ? 2.1 * Math.pow(1 - this.rise / 1.8, 2) : 0), a.z); r.rotation.set(0, a.yaw, 0, 'YXZ');
+      r.position.set(a.x, a.y - (this.rise < 1.8 ? 2.1 * Math.pow(1 - this.rise / 1.8, 2) : 0), a.z); 
+      // Seen from behind, the player's body turns to face the way it runs, and squares up to fight.
+      let face = a.yaw, roll = 0;
+      if (a === s.player && a.alive) {
+        if (a.attack || a.blocking || a.drawing || a.dodge > 0) this.square = 0.5; else this.square = (this.square || 0) - dt;
+        const want = this.square > 0 || a.swimming ? a.yaw : a.speed > 0.6 && a.mx !== undefined ? Math.atan2(-a.mx, -a.mz) : this.facing ?? a.yaw;
+        this.facing ??= a.yaw; const turn = Math.atan2(Math.sin(want - this.facing), Math.cos(want - this.facing)); this.facing += turn * Math.min(1, dt * (this.square > 0 ? 22 : 11)); face = this.facing; roll = Math.max(-0.22, Math.min(0.22, turn * 0.3)) * Math.min(1, a.speed / 6);
+      }
+      r.rotation.set(0, face, roll, 'YXZ');
       if (r.visible) P.update(a, dt, t);
       const b = this.badges[i]; b.visible = a.alive && a !== s.player && s.allied(a, s.player) && s.player.alive; if (b.visible) { b.position.set(a.x, a.y + 2.35 + Math.sin(t * 3) * 0.06, a.z); b.rotation.y = t * 2; }
     });
@@ -403,8 +416,8 @@ export class View {
     const foes = [...s.actors, ...s.beasts].filter(o => o.alive && o !== s.player && s.time - (o.struck ?? -9) < 4 && o.kind !== 'fish');
     for (const [o, b] of this.bars) if (!foes.includes(o)) { this.scene.remove(b); this.bars.delete(o); }
     for (const o of foes) {
-      let b = this.bars.get(o); if (!b) { b = new THREE.Group(); for (const [c, w, z] of [['#0d0f11', 1.06, 0], ['#e2e3de', 1, 0.004], ['#b5382c', 1, 0.008]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, z ? 0.075 : 0.13), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, fog: false })); m.position.z = z; m.renderOrder = 9 + z * 100; b.add(m); } b.lag = 1; this.bars.set(o, b); this.scene.add(b); }
-      const f = Math.max(0, o.hp / (o.beast ? (o.max || { crawler: 48, stalker: 34, bogback: 90 }[o.kind]) : 100)); b.lag += (f - b.lag) * Math.min(1, dt * 3); if (b.lag < f) b.lag = f; [b.lag, f].forEach((v, i) => { b.children[i + 1].scale.x = Math.max(0.001, v); b.children[i + 1].position.x = (v - 1) / 2; }); b.position.set(o.x, o.y + (o.beast ? 1.75 : 2.3), o.z); b.quaternion.copy(cam.quaternion);
+      let b = this.bars.get(o); if (!b) { b = new THREE.Group(); for (const [c, w, z] of [['#0d0f11', 1.06, 0], ['#e2e3de', 1, 0.004], ['#b5382c', 1, 0.008]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, z ? 0.055 : 0.1), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, fog: false })); m.position.z = z; m.renderOrder = 9 + z * 100; b.add(m); } b.lag = 1; this.bars.set(o, b); this.scene.add(b); }
+      const f = Math.max(0, o.hp / (o.beast ? (o.max || { crawler: 48, stalker: 34, bogback: 90 }[o.kind]) : 100)); b.lag += (f - b.lag) * Math.min(1, dt * 3); if (b.lag < f) b.lag = f; [b.lag, f].forEach((v, i) => { b.children[i + 1].scale.x = Math.max(0.001, v); b.children[i + 1].position.x = (v - 1) / 2; }); b.position.set(o.x, o.y + (o.beast ? 1.75 : 2.3), o.z); b.quaternion.copy(cam.quaternion); b.scale.setScalar(Math.max(0.3, Math.min(1, b.position.distanceTo(cam.position) / 4.5)));
     }
     // A glint over the weapon warns that a rival is winding up a heavy blow.
     this.glints ||= new Map();
@@ -412,25 +425,28 @@ export class View {
       const c = a !== s.player && a.alive && a.attack && !a.attack.hit ? a.attack.charge || 0 : 0; let g = this.glints.get(a);
       if (!c) { if (g) g.visible = false; continue; }
       if (!g) { g = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ff8a3a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glints.set(a, g); this.scene.add(g); }
-      g.visible = true; g.position.set(a.x + Math.cos(a.yaw) * 0.4, a.y + 2.15, a.z - Math.sin(a.yaw) * 0.4); g.scale.set(0.6 + c * 0.6, 0.8 + c * 1.6, 0.6 + c * 0.6); g.rotation.y = t * 9;
+      g.visible = true; g.position.set(a.x + Math.cos(a.yaw) * 0.4, a.y + 2.15, a.z - Math.sin(a.yaw) * 0.4); g.scale.set(0.6 + c * 0.6, 0.8 + c * 1.6, 0.6 + c * 0.6); g.scale.multiplyScalar(Math.max(0.25, Math.min(1, g.position.distanceTo(cam.position) / 5))); g.rotation.y = t * 9;
     }
-    const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(like(s.player.weapon)) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(like(s.player.weapon) === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
+    const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(like(s.player.weapon)) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); A0.combo === 2 ? this.slash.rotation.set(-0.15, s.player.yaw + 1.35, 0.9 - j * 1.7) : this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (A0.combo === 1 ? 0.5 - j : j - 0.5) * 1.6, A0.combo === 1 ? -0.3 : 0.3); this.slash.scale.setScalar(like(s.player.weapon) === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.12 + nf * 0.25; this.motes.visible = mode !== 'menu';
     if (this.craft) for (const f of this.craft.userData.fans) f.rotation.z += dt * 0.8;
     if (this.lampost && s.watcher) { const u = this.lampost.userData, on = !!s.creep, hot = s.watcher.lit > 0; u.h.rotation.y = s.watcher.yaw; u.e.material.emissive.set(hot ? '#ff3a1a' : '#ffe2a0'); u.f.material.color.set(hot ? '#ff4a2a' : '#ffe2a0'); u.f.material.opacity = hot ? 0.3 : on ? 0.26 : 0.08; this.goalMark.rotation.y = t * 1.5; this.goalMark.material.emissiveIntensity = on ? 2.6 + Math.sin(t * 6) : 0.8; }
     if (s.world.yard) { this.hemi.groundColor.set('#5d6a70'); this.sun.intensity *= 2.1; this.hemi.intensity *= 0.34; for (const l of this.tags) l.visible = mode !== 'menu'; }
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }
+    this.nums = this.nums.filter(o => { o.t -= dt; o.m.position.y += dt * 1.1; o.m.material.opacity = Math.min(1, o.t * 3); if (o.t <= 0) { this.scene.remove(o.m); o.m.material.map.dispose(); o.m.material.dispose(); } return o.t > 0; });
     this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.visible = b.m.position.distanceTo(this.camera.position) > 1.6; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });
 
     // Camera
-    const zoom = mode === 'play' && s.player.drawing ? 54 : mode === 'play' && s.player.attack?.charge > 0.2 && !s.player.attack.hit ? 62 : p.speed > 6 && mode === 'play' ? 73 : 68; if (Math.abs(cam.fov - zoom) > 0.1) { cam.fov += (zoom - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
+    const zoom = mode === 'play' && s.player.drawing ? 54 : mode === 'play' && s.player.attack?.charge > 0.2 && !s.player.attack.hit ? 62 : p.speed > 6 && mode === 'play' ? 76 : 68; if (Math.abs(cam.fov - zoom) > 0.1) { cam.fov += (zoom - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
     cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     if (mode === 'menu') { const a = Math.sin(t * 0.06); cam.position.set(9 + a * 2.5, 5.7, 17.5); cam.lookAt(-1, 11.4, -6); if (innerWidth > 760) cam.rotateY(0.3); }
     else if (mode === 'play' && this.first) cam.position.set(p.x, p.y + (p.crouch ? 1.12 : 1.64) + Math.sin(t * p.speed * 2.2) * 0.025 * Math.min(1, p.speed / 4), p.z);
     else {
       if (mode !== 'play') { this.yaw += dt * 0.12; cam.rotation.set(-0.3, this.yaw, 0, 'YXZ'); }
-      this.fx ??= p.x; const f = V.set(0, 0, -1).applyQuaternion(cam.quaternion), side = mode === 'play' ? 0.6 : 0, cy = p.y + (p.crouch ? 1.3 : 1.75);
-      const px = p.x + Math.cos(this.yaw) * side, pz = p.z - Math.sin(this.yaw) * side; let d = mode === 'play' ? (s.player.drawing ? 2 : 3.4) : 6.5;
+      this.fx ??= p.x; const f = V.set(0, 0, -1).applyQuaternion(cam.quaternion), side = mode === 'play' ? 0.62 : 0; if (!this.eye || Math.hypot(this.eye.x - p.x, this.eye.z - p.z) > 6 || Math.abs(this.eye.y - p.y) > 5) this.eye = { x: p.x, y: p.y + 1.72, z: p.z };
+      // The camera trails a little behind, so starts, stops and jumps can be felt.
+      const E = this.eye, ek = 1 - Math.exp(-dt * 13); E.x += (p.x - E.x) * ek; E.z += (p.z - E.z) * ek; E.y += (p.y + (p.crouch ? 1.3 : 1.72) - E.y) * (1 - Math.exp(-dt * 9)); const cy = E.y;
+      const px = E.x + Math.cos(this.yaw) * side, pz = E.z - Math.sin(this.yaw) * side; let d = mode === 'play' ? (s.player.drawing ? 2.3 : 4.7) : 6.5;
       for (let q = 0.4; q < d; q += 0.3) if (cy - f.y * q < s.world.height(px - f.x * q, pz - f.z * q) + 0.25 || s.world.near(px - f.x * q, pz - f.z * q).some(c => c.r > 0.65 && c.top > cy - f.y * q - 0.3 && Math.hypot(c.x - px + f.x * q, c.z - pz + f.z * q) < c.r + 0.2)) { d = Math.max(0.6, q - 0.3); break; }
       this.cd = Math.min(d, (this.cd ?? d) + dt * 5); if (d < this.cd) this.cd = d;
       cam.position.set(px - f.x * this.cd, Math.max(cy - f.y * this.cd, s.sea + 0.25, s.world.height(px - f.x * this.cd, pz - f.z * this.cd) + 0.25), pz - f.z * this.cd);
@@ -458,7 +474,7 @@ export class View {
     if (k >= 0) {
       const c0 = a.attack.charge && !a.attack.hit ? a.attack.charge : 0; R.rotation.x += c0 * 0.35; R.position.y += c0 * 0.08; const w = k < 0.32 ? k / 0.32 : 1 - (k - 0.32) / 0.68, hit = k > 0.32 ? Math.sin(Math.min(1, (k - 0.32) / 0.4) * Math.PI) : 0;
       if (like(a.weapon) === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { R.position.z += (k < 0.32 ? w * 0.22 : -hit * 0.55); R.position.x -= hit * 0.18; R.position.y += hit * 0.12; }
-      else { R.rotation.x += k < 0.32 ? w * 0.9 : -hit * 1.1 + w * 0.3; R.rotation.y += hit * 1.1; R.position.x -= hit * 0.3; R.position.y += k < 0.32 ? w * 0.18 : 0; R.position.z -= hit * 0.2; if (a.weapon === 'twins') { L.rotation.x -= hit; L.position.x += hit * 0.25; L.position.z -= hit * 0.2; } }
+      else { const D = a.attack.combo === 1 ? -1 : a.attack.combo === 2 ? 0.15 : 1; if (D < 0) R.position.x -= 0.3 * (k < 0.32 ? w : 1 - hit); R.rotation.x += k < 0.32 ? w * 0.9 : -hit * (D === 0.15 ? 1.6 : 1.1) + w * 0.3; R.rotation.y += hit * 1.2 * D; R.position.x -= hit * 0.3 * D; R.position.y += k < 0.32 ? w * 0.18 : 0; R.position.z -= hit * 0.2; if (a.weapon === 'twins') { L.rotation.x -= hit; L.position.x += hit * 0.25; L.position.z -= hit * 0.2; } }
     }
   }
   // Step quality down if the machine can't keep up.

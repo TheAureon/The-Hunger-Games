@@ -96,7 +96,7 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
 { // What sets the newer arenas apart: towers block sight, mire slows, ravines cut the slopes
   const t = new Sim({ seed: 3, arena: 'town' }).world, k = t.towers.find(o => o.h > 4); assert(t.towers.length > 60); assert(t.walled({ x: k.x - 6, z: k.z }, { x: k.x + 6, z: k.z }));
   const s = new Sim({ seed: 3, arena: 'fen' }), w = s.world, p = s.player; let bog, firm; for (let i = 0; i < 9000 && !(bog && firm); i++) { const q = w.spot(6, 20, 2), m = w.mire(q.x, q.z); if (m > 0.95) bog ||= q; if (!m) firm ||= q; }
-  const pace = q => { Object.assign(p, { x: q.x, z: q.z, y: q.y, stam: 100 }); s.sea = 0; s.move(p, 0.001, 0, false, 1 / 60); s.move(p, 0.5, 0, false, 1 / 60); return p.speed; }; assert(pace(bog) < pace(firm));
+  const pace = q => { Object.assign(p, { x: q.x, z: q.z, y: q.y, stam: 100 }); s.sea = 0; s.move(p, 0.001, 0, false, 1 / 60); for (let i = 0; i < 40; i++) { s.move(p, 0.5, 0, false, 1 / 60); Object.assign(p, { x: q.x, z: q.z, y: q.y }); } return p.speed; }; assert(pace(bog) < pace(firm));
   const a = new Sim({ seed: 3, arena: 'splits' }).world, b = new Sim({ seed: 3 }).world; let deep = 0; for (let i = 0; i < a.h.length; i++) if (b.h[i] - a.h[i] > 4) deep++; assert(deep > 400, 'ravines ' + deep);
 }
 { // Looks exchanged on the crossing carry into the match
@@ -129,5 +129,10 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   for (let i = 0; i < 1200; i++) { s.upkeep(p, 1 / 60); p.crouch = true; p.speed = 0; s.exposure?.(p, 1 / 60); }
   const h = s.world.hub, c = s.world.cover(h.x + 20, h.z); assert(c > 0 && c < 0.55);
   const night = [...Array(1000)].map((_, i) => { s.time = i; return s.isNight(); }); assert(night.includes(true) && !night[200] && !night[500], 'night falls and lifts within a two-day match');
+}
+{ // Bodies take a moment to reach a sprint and to stop, and a running blow lands harder than a standing one
+  const s = new Sim({ seed: 5 }), p = s.player, t = s.actors[1]; s.world.colliders.length = 0; s.world.grid.clear(); Object.assign(p, { x: s.world.hub.x + 20, z: s.world.hub.z, stam: 100 }); p.y = s.world.height(p.x, p.z);
+  s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 0 && p.speed < 2); for (let i = 0; i < 40; i++) s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 7);
+  p.weapons.push('cutlass'); p.weapon = 'cutlass'; assert(s.swing(p) && p.attack.leap); p.attack = null; p.push = null; for (let i = 0; i < 40; i++) s.move(p, 0, 0, false, 1 / 60); assert.equal(p.speed, 0); p.lastSwing = -9; assert(s.swing(p) && !p.attack.leap);
 }
 console.log('ok');

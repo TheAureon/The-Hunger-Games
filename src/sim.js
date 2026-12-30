@@ -113,19 +113,21 @@ export class Sim {
   move(a, dx, dz, run, dt) {
     const w = this.world, ground = w.height(a.x, a.z), depth = this.sea - ground;
     a.swimming = depth > 1.25;
-    let sp = 0;
+    let sp = 0, wx = 0, wz = 0;
     const len = Math.hypot(dx, dz);
     if (len > 0.01 && a.rooted <= 0) {
       if (len > 1) { dx /= len; dz /= len; }
       const canRun = run && a.stam > 1 && a.tired <= 0 && a.leg <= 0 && !a.crouch && !a.blocking && !a.drawing;
-      sp = a.crouch ? 2.1 : a.blocking || a.drawing ? 2.4 : canRun ? 7 : 4.3;
-      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= 0.55; if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
+      sp = a.crouch ? 2.1 : a.blocking || a.drawing ? 2.6 : canRun ? 7.6 : 4.9;
+      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= a.attack.charge > 0 && !a.attack.hit ? 0.55 : a.attack.dur > 0.8 ? 0.65 : 0.82; if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
       if (!a.swimming && w.arena.mire) sp *= 1 - 0.45 * w.mire(a.x, a.z);
       const rise = (w.height(a.x + dx, a.z + dz) - ground);
       if (!a.swimming && rise > 0) sp *= Math.max(0.4, 1 - rise * 0.45);
       if (canRun) { a.stam -= (a.calling === 'diver' ? 8 : 12) * dt; if (a.stam <= 1) a.tired = 1.5; }
-      a.x += dx * sp * dt; a.z += dz * sp * dt;
+      wx = dx * sp; wz = dz * sp;
     }
+    // Bodies have weight: speed builds and bleeds off, and there is little steering in the air.
+    { const ex = wx - (a.mx || 0), ez = wz - (a.mz || 0), gap = Math.hypot(ex, ez), k = Math.min(1, ((a.ground === false && !a.swimming ? 11 : a.rooted > 0 ? 70 : a.isPlayer ? 34 : 60) * dt) / (gap || 1)); a.mx = (a.mx || 0) + ex * k; a.mz = (a.mz || 0) + ez * k; a.x += a.mx * dt; a.z += a.mz * dt; sp = Math.hypot(a.mx, a.mz); if (sp < 0.05) sp = 0; }
     if (a.dodge > 0) { a.x += a.dodgeDir[0] * 11 * dt; a.z += a.dodgeDir[1] * 11 * dt; sp = 6; }
     if (a.push) { a.x += a.push[0] * dt; a.z += a.push[1] * dt; a.push[0] *= 1 - 9 * dt; a.push[1] *= 1 - 9 * dt; if (Math.hypot(...a.push) < 0.2) a.push = null; }
     a.speed = sp;
@@ -140,12 +142,12 @@ export class Sim {
     if (a.ground) { if (a.vy < -12.5 && !a.swimming) { this.breakLeg(a); this.wither(a, (-a.vy - 10) * 4, 'a fall'); } a.y = floor; a.vy = 0; }
   }
   breakLeg(a) { if (a.leg <= 0) this.emit('leg', { a }); a.leg = 45; }
-  jump(a) { if (a.leg <= 0 && a.ground && !a.swimming && a.rooted <= 0 && a.stam > 8) { a.vy = 7; a.stam -= 6; a.ground = false; } }
+  jump(a) { if (a.leg <= 0 && a.ground && !a.swimming && a.rooted <= 0 && a.stam > 8) { a.vy = 7.6; a.stam -= 6; a.ground = false; } }
 
   dodge(a, dx, dz) {
     if (a.dodge > 0 || a.dodgeCd > 0 || a.stam < 16 || !a.ground || a.swimming || a.rooted > 0) return false;
     if (Math.hypot(dx, dz) < 0.1) { dx = Math.sin(a.yaw); dz = Math.cos(a.yaw); }
-    const l = Math.hypot(dx, dz); a.dodge = 0.3; a.dodgeCd = 0.75; a.dodgeDir = [dx / l, dz / l]; a.stam -= 16; a.attack = null; a.crouch = false;
+    const l = Math.hypot(dx, dz); a.dodge = 0.3; a.dodgeCd = 0.75; a.dodgeDir = [dx / l, dz / l]; a.stam -= 16; a.attack = null; a.crouch = false; a.mx = a.dodgeDir[0] * 5; a.mz = a.dodgeDir[1] * 5;
     this.emit('dodge', { a }); return true;
   }
   shove(t, x, z, n) { const d = Math.hypot(t.x - x, t.z - z) || 1; t.push = [((t.x - x) / d) * n, ((t.z - z) / d) * n]; }
@@ -156,7 +158,9 @@ export class Sim {
     if (a.attack || a.recoil > 0 || w.ranged || a.stam < w.stam * 0.6) return false;
     const chain = this.time - a.lastSwing < w.dur + 0.4; a.combo = chain ? (a.combo + 1) % 3 : 0; a.flurry = chain ? a.flurry + 1 : 0; a.lastSwing = this.time; a.spent = w.dur + 0.35;
     a.stam = Math.max(0, a.stam - w.stam); a.blocking = false;
-    a.attack = { t: 0, dur: w.dur, hit: false, combo: a.combo };
+    // A swing thrown at a sprint or in mid-air carries the body with it and lands harder.
+    const leap = (a.speed > 6 || (!a.ground && a.speed > 3)) && a.stam > 6; if (leap) { a.stam -= 5; this.shove(a, a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw), 5); }
+    a.attack = { t: 0, dur: w.dur, hit: false, combo: leap ? 2 : a.combo, leap };
     // Step into the swing when someone is just out of reach.
     let near = null, nd = w.reach + 1.3;
     for (const t of [...this.actors, ...this.beasts]) { const d = dist(a, t); if (t !== a && t.alive && d < nd && !this.allied(a, t) && Math.abs(angDiff(yawTo(a, t), a.yaw)) < 0.7) { near = t; nd = d; } }

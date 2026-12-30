@@ -23,11 +23,12 @@ export class Yard extends Sim {
   }
   // The watch-lamp swings to and fro. During a run it calls out anyone it holds in its light for a moment.
   watch(dt) {
-    const w = this.watcher, p = this.player; w.yaw = Math.PI + Math.sin(this.time * 0.72) * 2.05; const c = this.creep; w.lit = Math.max(0, w.lit - dt); if (!c) return;
+    const w = this.watcher, p = this.player; w.yaw = Math.PI + Math.sin(this.time * 0.8) * 2.05; const c = this.creep; w.lit = Math.max(0, w.lit - dt); if (!c) return;
     if (p.z > 17 || p.x < 11) { this.creep = null; this.emit('creepEnd', { won: false, left: true }); return; }
     const d = Math.hypot(p.x - w.x, p.z - w.z), off = Math.atan2(Math.sin(yawTo(w, p) - w.yaw), Math.cos(yawTo(w, p) - w.yaw));
     c.seen = d < LAMP.reach && Math.abs(off) < LAMP.half && !(p.crouch && this.world.cover(p.x, p.z) > 0.5) ? c.seen + dt : Math.max(0, c.seen - dt * 2);
-    if (c.seen > 0.25) { w.lit = 1.5; this.creep = null; this.emit('creepEnd', { won: false }); }
+    if (c.seen > (p.crouch ? 0.25 : 0.1)) // someone on their feet is spotted sooner
+    { w.lit = 1.5; this.creep = null; this.emit('creepEnd', { won: false }); }
     else if (Math.hypot(p.x - this.goal.x, p.z - this.goal.z) < 1.6) { this.creep = null; this.emit('creepEnd', { won: true }); }
   }
   callPartner() {

@@ -95,7 +95,9 @@ export class Person {
     }
     const c = Math.cos(this.phase), squat = a.crouch ? 0.85 : 0; to(this.legR, 'x', s * amp + squat); to(this.legL, 'x', -s * amp + squat);
     to(this.legR.knee, 'x', -Math.max(0.04, c * amp * 1.25) - squat * 1.6); to(this.legL.knee, 'x', -Math.max(0.04, -c * amp * 1.25) - squat * 1.6);
-    let r = -s * amp * 0.7 + 0.12, l = s * amp * 0.7 + 0.12, rz = 0.08, lz = -0.08, lean = a.speed > 5 ? -0.2 : 0, tw = 0;
+    let r = -s * amp * 0.7 + 0.12, l = s * amp * 0.7 + 0.12, rz = 0.08, lz = -0.08, lean = a.speed > 5 ? -0.27 : a.speed * -0.02, tw = 0, quick = 0; const air = a.ground === false && !a.swimming && a.speed !== undefined;
+    if (a.speed > 5) { r = -s * 1.05 + 0.25; l = s * 1.05 + 0.25; tw = s * 0.16; }
+    if (air) { to(this.legR, 'x', 0.75); to(this.legL, 'x', -0.25); to(this.legR.knee, 'x', -1.1); to(this.legL.knee, 'x', -0.6); r = 0.7; l = -0.5; rz = 0.55; lz = -0.55; this.drop = 0.16; } else if (this.drop > 0) this.drop = Math.max(0, this.drop - dt * 0.7);
     if (a.crouch) lean = a.resting ? -0.25 : -0.5;
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
     if (a.hurtT < 0.22) { lean += 0.45 * (1 - a.hurtT / 0.22); tw = 0.3; }
@@ -106,13 +108,17 @@ export class Person {
     if (a.attack && !bow) {
       const k = a.attack.t / a.attack.dur, wind = a.attack.charge && !a.attack.hit ? a.attack.charge : 0;
       if (like(a.weapon) === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
-      else { r = k < 0.32 ? 0.4 + k * 7 : 2.6 - (k - 0.32) * 4.4; tw = k < 0.32 ? -0.6 : 0.6; rz = k < 0.32 ? 0.5 : -0.45; if (a.weapon === 'twins') l = r * 0.8; if (like(a.weapon) === 'maul' || like(a.weapon) === 'glaive') { l = r; lz = 0.5; } }
+      else {
+        // Three different blows: across, back across, then down. The whole body turns through each one.
+        const C = a.attack.combo, back = k < 0.3; quick = 1;
+        if (C === 2) { r = back ? 0.6 + k * 8 : 3 - (k - 0.3) * 5.2; tw = back ? -0.35 : 0.3; rz = 0.1; lean += back ? 0.25 : -0.45 * Math.min(1, (k - 0.3) * 4) * (k > 0.75 ? (1 - k) * 4 : 1); }
+        else { const D = C === 1 ? -1 : 1, u = back ? 0 : Math.min(1, (k - 0.3) / 0.35); r = 1.35; rz = D > 0 ? 0.9 - u * 1.5 : -0.7 + u * 1.7; tw = D * (back ? -0.95 : -0.95 + u * 2.05); lean -= 0.14; if (k > 0.78) { const f = (1 - k) / 0.22; tw *= f; rz *= f; r = 0.3 + 1.05 * f; } } if (a.weapon === 'twins') l = r * 0.8; if (like(a.weapon) === 'maul' || like(a.weapon) === 'glaive') { l = r; lz = 0.5; } }
       if (wind) { r += wind * (like(a.weapon) === 'spear' ? -0.5 : 0.5); tw -= wind * 0.4; lean += wind * 0.15; }
-      this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 28);
+      this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 28); if (quick) this.armR.rotation.z += (rz - this.armR.rotation.z) * Math.min(1, dt * 26);
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
-    to(this.body, 'x', lean); to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8);
-    this.body.position.y += ((a.crouch ? 0.64 : 0.9) + Math.abs(s) * amp * 0.06 - this.body.position.y) * e;
+    to(this.body, 'x', lean); if (quick) this.body.rotation.y += (tw - this.body.rotation.y) * Math.min(1, dt * 26); else to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8);
+    this.body.position.y += ((a.crouch ? 0.64 : 0.9) - (this.drop || 0) * (air ? 0 : 1) + Math.abs(s) * amp * 0.06 - this.body.position.y) * e;
     if (this.held) {
       if (like(this.id) === 'spear' || like(this.id) === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
       if (bow) { this.held.rotation.x = -this.armL.rotation.x; poseBow(this.held, a); }
