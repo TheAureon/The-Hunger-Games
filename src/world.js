@@ -200,7 +200,8 @@ this.posts.push({ id: 'trial', act: 'Start the target trial', x: 7, z: 9, y: 4 }
   }
   drop(x, z) {
     const r = this.r(), c = { x, z, y: this.height(x, z), kind: 'drop', tier: 1, inv: {}, open: false, rot: this.r() * 6.28 };
-    if (r < 0.24) c.weapon = ['knife', 'knife', 'hatchet', 'spear'][Math.floor(this.r() * 4)];
+    const q = this.r(); if (q < 0.12) c.bag = this.r() < 0.7 ? 1 : 2; else if (q < 0.19) c.coat = true;
+    else if (r < 0.24) c.weapon = ['knife', 'knife', 'hatchet', 'spear'][Math.floor(this.r() * 4)];
     else { const [k, n] = [['food', 1], ['skin', 1], ['bandage', 1], ['arrows', 4], ['darts', 3], ['wood', 2], ['fibre', 2], ['tonic', 1]][Math.floor(this.r() * 8)]; c.inv[k] = n; }
     this.crates.push(c);
   }
@@ -214,6 +215,7 @@ this.posts.push({ id: 'trial', act: 'Start the target trial', x: 7, z: 9, y: 4 }
     else if (roll < 0.5 + tier * 0.12) c.weapon = r() < 0.09 * tier ? ['cutlass', 'glaive', 'maul', 'twins', 'trident', 'mace', 'axe'][Math.floor(r() * 7)] : ['knife', 'knife', 'hatchet', 'spear', 'bow'][Math.floor(r() * 5)];
     if (c.weapon === 'bow' || r() < 0.25) give('arrows', 4 + Math.floor(r() * 5));
     if (r() < 0.05 + tier * 0.07) c.armour = 60;
+    if (r() < [0, 0.14, 0.4, 0.6][tier]) c.bag = Math.min(3, tier - 1 + (r() < 0.5 ? 1 : 0)) || 1; if (r() < 0.05 + tier * 0.05) c.coat = true;
     if (r() < 0.35) give('fibre', 2);
     if (r() < 0.2) give('snare', 1); if (r() < 0.22) give('tonic', 1); if (r() < 0.16) give('darts', 5);
     this.crates.push(c);

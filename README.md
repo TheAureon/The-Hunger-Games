@@ -18,7 +18,7 @@ An original single-player survival-arena game for the browser. Twenty-four fight
 | Wheel | Change weapon |
 | E (hold) | Pick up, gather, open crates, drink from springs. Heavier things take longer |
 | Q / F / R | Bandage / eat / waterskin |
-| Tab | Backpack and crafting |
+| Tab | Backpack and crafting. You start with six spaces; backpacks you find add 4, 8 or 12 |
 | L | Lantern: helps you see, and be seen |
 | C | Crouch to hide |
 | Z | Lie down and rest; time passes until something comes near |

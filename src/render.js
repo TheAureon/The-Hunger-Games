@@ -53,7 +53,7 @@ function rockGeo() { const g = new THREE.IcosahedronGeometry(1, 3), q = g.attrib
 
 // Something dropped on the ground, with a faint glint so it can be found in the dark.
 function lying(c) {
-  const g = new THREE.Group(), id = c.weapon || Object.keys(c.inv)[0], m = thing(id); m.position.y = 0.22; if (!c.weapon) m.scale.setScalar(0.55); else m.rotation.z = 1.4; g.add(m);
+  const g = new THREE.Group(), id = c.bag ? 'bag' : c.coat ? 'coat' : c.weapon || Object.keys(c.inv)[0], m = thing(id); m.position.y = c.bag ? 0.2 + c.bag * 0.06 : 0.22; if (!c.weapon) m.scale.setScalar(c.bag ? 0.5 + c.bag * 0.13 : c.coat ? 0.85 : 0.55); else m.rotation.z = 1.4; g.add(m);
   const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: '#e9dfb8', transparent: true, opacity: 0.75 })); b.position.y = 0.62; g.add(b); return g;
 }
 export class View {
@@ -411,7 +411,7 @@ export class View {
     this.sync(s.loose, 'arrow', arrow, (m, a) => { m.position.set(a.x, a.y, a.z); m.lookAt(a.x - a.vx, a.y - a.vy, a.z - a.vz); });
     this.sync(s.snares, 'snare', snare, (m, a) => m.position.set(a.x, a.y, a.z));
     this.sync(s.tents, 'tent', tent, (m, a) => { m.position.set(a.x, a.y, a.z); m.rotation.y = a.yaw; });
-    this.sync(s.fires, 'fire', fire, (m, a) => { m.position.set(a.x, a.y, a.z); m.userData.flame.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 17) * 0.2, 1); });
+    this.sync(s.fires, 'fire', fire, (m, a) => { const k = Math.min(1.25, 0.35 + (a.until - s.time) / 45); m.position.set(a.x, a.y, a.z); m.userData.flame.scale.set(k * (1 + Math.sin(t * 13) * 0.12), k * (1 + Math.sin(t * 17) * 0.2), k); m.userData.glow.intensity = 14 * Math.min(1, k); });
     this.sync(s.gifts, 'gift', chute, (m, g) => { const h = Math.max(0, g.land - s.time); m.position.set(g.x + Math.sin(h) * h * 0.6, g.y + h * 5, g.z + h * 1.4); m.rotation.set(Math.sin(t * 1.3) * 0.07, t * 0.15, Math.sin(t * 1.7) * 0.1); });
     this.sync(s.world.crates.filter(c => c.air && !c.open).map(c => (c.sm ||= { c })), 'smoke', smoke, (m, o) => { m.position.set(o.c.x, o.c.y + 0.5, o.c.z); m.userData.tick(t); });
     this.sync(s.strikes, 'strike', () => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.RingGeometry(3.3, 3.6, 28), new THREE.MeshBasicMaterial({ color: '#c9b98a', transparent: true, depthTest: false })); m.rotation.x = -1.57; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 70, 5), new THREE.MeshBasicMaterial({ color: '#fffbd8' })); b.position.y = 35; g.add(m, b); g.userData = { m, b }; return g; }, (m, o) => { m.position.set(o.x, o.y + 0.5, o.z); m.userData.m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(t * 14)); m.userData.b.visible = !!o.done; });

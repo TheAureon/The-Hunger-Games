@@ -169,4 +169,12 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const c = lay({ weapon: 'maul' }); hold(50); assert(p.work); s.damage(p, 1, null, 'x'); assert(!p.work && !c.open); hold(10); assert(!p.work); hold(40); assert(p.work && !c.open);
   for (let i = 0; i < 10; i++) s.step(1 / 60, idle); assert(!p.work);
 }
+{ // Backpacks, coats, fires that need feeding, and no endless hopping
+  const s = new Sim({ seed: 4 }), p = s.player, box = o => ({ kind: 'crate', x: 0, z: 0, inv: {}, open: false, ...o }); assert.equal(s.capacity(p), PACK);
+  s.openCrate(p, box({ bag: 2, inv: { stone: 80 } })); assert.equal(p.bag, 2); assert.equal(s.capacity(p), PACK + 8); assert.equal(p.inv.stone, 80); s.openCrate(p, box({ bag: 1 })); assert.equal(p.bag, 2);
+  Object.assign(p, { x: 0, z: 0, y: 5 }); s.world.springs.length = s.world.nodes.length = 0; s.world.crates = [box({ kind: 'drop', bag: 1, y: 5 })]; assert.equal(s.interactable(p), null); s.world.crates[0].bag = 3; assert.equal(s.interactable(p).kind, 'crate');
+  const cold = coat => { const q = new Sim({ seed: 4, arena: 'reef' }), a = q.player; q.air = () => -10; a.coat = coat; for (let i = 0; i < 60 * 30; i++) q.stepBody(a, 1 / 60); return a.warmth; }; assert(cold(true) > cold(false) + 10);
+  const f = { x: p.x, z: p.z - 1, y: p.y, until: s.time + 20 }; s.fires.push(f); s.world.crates.length = s.world.nodes.length = 0; p.yaw = 0; p.useCd = 0; p.inv.wood = 2; const was = f.until; s.interact(p); assert(f.until > was + 20 && p.inv.wood === 1); p.inv.wood = 0; assert.notEqual(s.interactable(p)?.kind, 'fire');
+  let n = 0; for (let i = 0; i < 60 * 6; i++) { p.stam = 100; p.leg = 0; s.time += 1 / 60; if (i % 50 === 0) { p.ground = true; if (s.jump(p)) n++; } } assert(n >= 4 && n < 7);
+}
 console.log('ok');

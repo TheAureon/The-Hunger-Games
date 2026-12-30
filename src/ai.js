@@ -124,12 +124,12 @@ export function think(sim, a) {
   if (!a.isPlayer) { if (a.favour >= 40 && a.hp < 75 && !(a.inv.bandage > 0)) sim.buyGift(a, 'medic'); else if (a.favour >= 85 && a.weapons.length < 3) sim.buyGift(a, 'cutlass'); else if (a.favour >= 25 && Math.min(a.food, a.water) < 40) sim.buyGift(a, 'meal'); }
   let to = null;
   // Smoke in the sky, or fresh crates on the summit: the bold go straight for them.
-  if (a.hp > 45 && (a.aggr > 0.42 || a.weapons.length === 1)) to = pick([...sim.gifts, ...w.crates].filter(o => o.air), 115, c => !c.open);
+  if (a.hp > 45 && (a.aggr > 0.42 || a.weapons.length === 1)) to = pick([...sim.gifts, ...w.crates].filter(o => o.air), 115, c => !c.open && !sim.spare(a, c));
   if (!to && sim.stockWarned && sim.stockAt && a.hp > 55 && a.aggr > 0.42 && Math.hypot(a.x, a.z) > 24) { a.plan = { mode: 'go', to: { x: 0, z: 0 }, near: 20, run: a.stam > 40 }; return; }
   if (!to) to = pick(w.crates, 20, c => c.kind === 'gift' && !c.open);
   if (a.water < 45) to = pick(w.springs, 110);
   if (!to && a.food < 45) to = pick(w.nodes, 80, n => n.type === 'fruit' && n.charges > 0);
-  if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : party && friend && sim.clock > 35 ? 14 : 55, c => !c.open);
+  if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : party && friend && sim.clock > 35 ? 14 : 55, c => !c.open && !sim.spare(a, c));
   if (!to && a.weapons.length === 1) to = pick(w.nodes, 40, n => n.charges > 0 && (a.inv.wood >= 2 ? n.type === 'rock' : n.type === 'cypress' || n.type === 'giant'));
   if (!to && !(a.inv.bandage > 0)) to = pick(w.nodes, 30, n => n.charges > 0 && n.type === (a.inv.herb > 0 ? 'fibre' : 'herb'));
   if (to) { a.plan = { mode: 'errand', to, until: sim.time + 14 + dist(a, to) / 3 }; return; }

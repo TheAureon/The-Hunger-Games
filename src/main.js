@@ -2,7 +2,7 @@
 import { canSee } from './ai.js';
 import { Sim } from './sim.js';
 import { View, PAINT } from './render.js';
-import { WEAPONS, ITEMS, RECIPES, GIFTS, CALLINGS, DIFFICULTY, TRAITS, PERKS, BEASTS, DISASTERS, STACK, ARENAS, PACES, CHALLENGES, LOOKS } from './data.js';
+import { BAGS, WEAPONS, ITEMS, RECIPES, GIFTS, CALLINGS, DIFFICULTY, TRAITS, PERKS, BEASTS, DISASTERS, STACK, ARENAS, PACES, CHALLENGES, LOOKS } from './data.js';
 import { HOMES } from './data.js';
 import { Hall } from './hall.js';
 import { icons } from './models.js';
@@ -148,7 +148,7 @@ function drawPanel() {
   el.className = panel; const ids = [...p.weapons.filter(w => w !== 'fists' && w !== 'darts'), ...Object.keys(p.inv).filter(k => p.inv[k] > 0)], cap = sim.capacity(p); if (picked && !ids.includes(picked)) picked = null;
   const nameOf = id => WEAPONS[id] && id !== 'darts' ? WEAPONS[id].name : `${ITEMS[id]} ×${p.inv[id]}`;
   const html = panel === 'pack'
-    ? `<div><h3>Backpack${cap < 99 ? `, ${sim.spaces(p)} of ${cap} spaces` : ''}</h3>${ids.map(id => `<div class="item ${picked === id ? 'sel' : ''}"><button type="button" data-pick="${id}" aria-pressed="${picked === id}">${pic(id)}${nameOf(id)}</button>${STACK[id] && ['food', 'skin', 'bandage', 'tonic', 'snare'].includes(id) ? `<button type="button" data-use="${id}">Use</button>` : '<span></span>'}<button type="button" data-drop="${id}">Drop</button></div>`).join('') || '<p>Nothing yet. Open crates and gather from the forest.</p>'}<p>${picked ? `Press 1–6 to put ${WEAPONS[picked]?.name || ITEMS[picked]} in a hotbar slot.` : 'Select a weapon or supply to move it to the hotbar.'}</p></div><div><h3>Craft</h3>` + RECIPES.map((r, i) => `<button type="button" data-i="${i}" ${sim.has(p, r.need) && !(r.weapon && p.weapons.includes(r.weapon)) ? '' : 'disabled'}><span style="grid-column:1/3">${r.name}</span><small>${r.weapon && p.weapons.includes(r.weapon) ? 'Owned' : Object.entries(r.need).map(([k, n]) => `${ITEMS[k]} ${Math.min(p.inv[k] || 0, n)}/${n}`).join(', ')}</small></button>`).join('') + '</div>'
+    ? `<div><h3>${BAGS[p.bag][0]}${cap < 99 ? `, ${sim.spaces(p)} of ${cap} spaces` : ''}</h3>${ids.map(id => `<div class="item ${picked === id ? 'sel' : ''}"><button type="button" data-pick="${id}" aria-pressed="${picked === id}">${pic(id)}${nameOf(id)}</button>${STACK[id] && ['food', 'skin', 'bandage', 'tonic', 'snare'].includes(id) ? `<button type="button" data-use="${id}">Use</button>` : '<span></span>'}<button type="button" data-drop="${id}">Drop</button></div>`).join('') || '<p>Nothing yet. Open crates and gather from the forest.</p>'}<p>${picked ? `Press 1–6 to put ${WEAPONS[picked]?.name || ITEMS[picked]} in a hotbar slot.` : 'Select a weapon or supply to move it to the hotbar.'}</p></div><div><h3>Craft</h3>` + RECIPES.map((r, i) => `<button type="button" data-i="${i}" ${sim.has(p, r.need) && !(r.weapon && p.weapons.includes(r.weapon)) ? '' : 'disabled'}><span style="grid-column:1/3">${r.name}</span><small>${r.weapon && p.weapons.includes(r.weapon) ? 'Owned' : Object.entries(r.need).map(([k, n]) => `${ITEMS[k]} ${Math.min(p.inv[k] || 0, n)}/${n}`).join(', ')}</small></button>`).join('') + '</div>'
     : `<h3>Ask your sponsors</h3>` + GIFTS.map((g, i) => `<button type="button" data-i="${i}" ${p.favour >= g.cost ? '' : 'disabled'}><kbd>${i + 1}</kbd><span>${g.name}</span><small>${g.cost} support</small></button>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
@@ -178,7 +178,8 @@ function handle(e) {
   switch (e.type) {
     case 'swing': sfx.swing(vol(e.a)); break; case 'shoot': if (mine) tick('shots'); sfx.shoot(vol(e.a)); break;
     case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (e.by === me) { mark(e.blocked ? 'blk' : e.t.hp <= 0 ? 'down' : 'hit'); stop = e.heavy ? 0.09 : e.blocked ? 0.03 : 0.045; view.shake = Math.max(view.shake, e.heavy ? 0.5 : 0.15); if (e.heavy) sfx.thunder(0.25); } if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.by === me || e.t === me) view.number(e.t.x, y + 0.75, e.t.z, Math.max(1, Math.round(e.n)), e.t === me ? '#d2493b' : e.blocked ? '#8fa3a6' : '#eceee9', e.heavy || e.by?.attack?.combo === 2); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { if (!e.blocked) { const w = $('wound'); w.className = ''; void w.offsetWidth; w.className = 'on'; } view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
-    case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => WEAPONS[w]?.name || 'Scale vest'), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; l.length ? l.forEach(x => note(x)) : note('Empty'); } break;
+    case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => (w === 'bag' ? BAGS[me.bag][0] : w === 'coat' ? 'Warm coat' : WEAPONS[w]?.name || 'Body armour')), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; l.length ? l.forEach(x => note(x)) : note('Empty'); } break;
+    case 'winded': if (mine) toast('Winded. No jumping for a few seconds.'); break; case 'stoke': if (mine) { sfx.chop(); toast(`The fire will last ${Math.round(e.o.until - sim.time)} more seconds.`); } break;
     case 'work': if (mine) sfx.step(0.9); else if (e.a) near('step', vol(e.a) * 0.6, 0); break;
     case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); note(`${ITEMS[k]} ×${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
@@ -190,7 +191,7 @@ function handle(e) {
     case 'parry': { const v = vol(e.t); sfx.parry(v); view.burst(e.t.x - Math.sin(e.t.yaw) * 0.6, e.t.y + 1.3, e.t.z - Math.cos(e.t.yaw) * 0.6, '#fff3b8', 12); if (e.t === me) { stop = 0.11; view.shake = Math.max(view.shake, 0.3); toast('Perfect block. Strike back!'); mark('open'); } break; }
     case 'broken': sfx.block(vol(e.t)); sfx.thunder(0.3 * vol(e.t)); if (e.t === me) { view.shake = 0.8; toast('Guard broken'); } else if (e.by === me) toast('Guard broken!'); break;
     case 'crit': if (e.a === me) { stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
-    case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
+    case 'full': if (mine) { sfx.bad(); toast(me.bag < 3 ? `Your ${me.bag ? 'backpack is' : 'pockets are'} full. Drop something or find a ${me.bag ? 'bigger' : ''} backpack.`.replace('  ', ' ') : 'Your backpack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
     case 'stalkers': sfx.howl(); banner('Wolves have been released.'); break;
     case 'trialStart': sfx.bell(); toast(`Break ${TRIAL.need} targets in ${TRIAL.time} seconds.`); break; case 'fish': sfx.open(); break;
@@ -239,7 +240,7 @@ const EFFECTS = p => [
   p.infected && ['Infected', '#8fc04a', 'M12 7 7 10v5l5 3 5-3v-5zM12 7V2M7 10 3 7M17 10l4-3M7 15l-4 3M17 15l4 3', 'Take medicine'], p.heat && ['Heatstroke', '#d09a48', 'M12 8 8 12l4 4 4-4zM12 2v3M12 19v3M2 12h3M19 12h3', 'Drink, or get wet'], p.poison > 0 && ['Poisoned', '#a07bb8', 'M9 2h6M10 2v6L5 19l2 3h10l2-3-5-11V2M8 15h8', 'Take medicine'],
   p.warmth < 8 ? ['Freezing', '#9fd8ff', 'M12 2v20M3 7l18 10M21 7 3 17', 'Light a fire now'] : p.warmth < 35 && ['Cold', '#6fb4e8', 'M12 4v16M5 8l14 8M19 8 5 16', 'Find fire or shelter'], p.wet > 40 && ['Soaked', '#4f9bd0', 'M8 3 4 10l2 4h4l2-4zM17 10l-3 6 2 4h3l2-4z', 'You lose heat faster'],
   p.fatigue > 55 && !p.resting && ['Exhausted', '#b8b8a8', 'M4 5h8l-8 8h8M14 12h6l-6 7h6', 'Rest with Z'], p.food < 15 && ['Starving', '#b0935a', 'M6 2v7l3 2v11M12 2v7l-3 2M9 2v6M17 2l-2 7v4h3v9', 'Eat with F'], p.water < 15 && ['Thirsty', '#6fa8bd', 'M9 2h6v4l3 4v12H6V10l3-4zM6 15h12', 'Drink with R'],
-  p.sheltered && ['Sheltered', '#7fae8a', 'M2 20 12 4l10 16M9 20l3-6 3 6', 'Out of the weather'], p.healLeft > 0 && ['Healing', '#86a88b', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', ''], p.armour > 0 && ['Armour', '#9fb0b0', 'M5 3l4 2h6l4-2v9l-7 9-7-9z', ''],
+  p.sheltered && ['Sheltered', '#7fae8a', 'M2 20 12 4l10 16M9 20l3-6 3 6', 'Out of the weather'], p.healLeft > 0 && ['Healing', '#86a88b', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', ''], p.coat && p.warmth < 60 && ['Warm coat', '#a39a80', 'M8 3h8l5 5-3 3v10H6V11L3 8z', ''], p.armour > 0 && ['Armour', '#9fb0b0', 'M5 3l4 2h6l4-2v9l-7 9-7-9z', ''],
 ].filter(Boolean);
 const fxSeen = new Map();
 // How easily rivals could pick you out here, from 0 to 1, by the same rules their eyes use.
