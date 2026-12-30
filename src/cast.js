@@ -1,6 +1,6 @@
 // The Long Watch: two hosts who talk over the match, and the size of their audience.
 const LINES = {
-  open: ['Bel: Twenty-four boats on the sand. By nightfall most of them will be driftwood.', 'Orrin: There is the wreck. Everything worth having, and everyone who wants it.', 'Bel: Look at their hands. You can always tell from the hands.'],
+  open: ['Bel: There goes the hovercraft. Twenty-four off, and room for one on the way home.', 'Orrin: There is the wreck. Everything worth having, and everyone who wants it.', 'Bel: Look at their hands. You can always tell from the hands.'],
   go: ['Orrin: And they are off! Who runs for the wreck, and who runs for their life?', 'Bel: Go on, then. Show us who you are.'],
   first: ['Bel: First blood. {t} of {home}. Somebody over there has stopped watching.', 'Orrin: And that is our first! {home} had such hopes for {t}.'],
   kill: ['Orrin: {you} does it! They felt that one in {myhome}.', 'Bel: No hesitation from {you}. I am not sure whether to clap.', 'Orrin: {t} is finished, and {you} is still standing!', 'Bel: {home} will remember the name {you}.'],

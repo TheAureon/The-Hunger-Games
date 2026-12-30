@@ -74,7 +74,7 @@ function arrive() { view.ride = null; introT = 0; view.stageIntro(0); setMode('i
 // What you can see and do on the crossing.
 function rideHud() {
   const r = view.ride, o = r.target, t = r.t, seen = o && r.done.has(o);
-  $('aboard').textContent = t < 5 ? 'Below decks on the Long Patience' : t < 11 ? 'These are the people you will have to outlive.' : t < 24.6 ? '' : t < GATE ? 'The bell. Get ready.' : 'The gate is down!';
+  $('aboard').textContent = t < 5 ? 'Aboard the hovercraft Long Patience' : t < 11 ? 'These are the people you will have to outlive.' : t < 24.6 ? '' : t < GATE ? 'The horn. Get ready.' : 'The ramp is down!';
   setHTML('facing', !o || t > GATE ? '' : `<b>${o.a.name}</b>${o.a.home}<br>${TRAITS[o.a.trait].name}. ${skill(o.a)}.${seen ? `<br><em>${o.mark === 'nod' ? (o.a.trait === 'proud' ? 'Not interested' : 'More likely to swear a pact') : o.a.trait === 'wary' ? 'Will keep away from you' : 'Will come looking for you'}</em>` : ''}`);
   setHTML('spoken', r.say ? `<b>${r.say.name}</b>${r.text}` : '');
   setHTML('ridekeys', t > GATE ? '' : `${r.left ? `<span><kbd>T</kbd> Nod</span><span><kbd>Click</kbd> Stare down</span><span>${r.left} ${r.left === 1 ? 'look' : 'looks'} left</span>` : ''}<span><kbd>Space</kbd> Skip</span>`);
@@ -269,8 +269,8 @@ function advance(dt) {
   const p = sim.player;
   if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
   if (stop > 0) { stop -= dt; return; }
-  if (mode === 'ride') { for (const e of view.ride.events.splice(0)) ({ thunder: () => sfx.thunder(0.7), bell: sfx.bell, gate: sfx.gate, creak: sfx.creak })[e](); rideHud(); if (view.ride.t >= RIDE) arrive(); return; }
-  if (mode === 'intro') { introT += dt; view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Twenty-four harbours. One sea wall.' : introT < 7.2 ? `You are the claimant from ${home}.` : 'If you fall, the sea takes them next.'; if (introT >= INTRO) land(); return; }
+  if (mode === 'ride') { for (const e of view.ride.events.splice(0)) ({ thunder: () => sfx.thunder(0.7), klaxon: sfx.klaxon, gate: sfx.gate, engine: sfx.engine, idle: sfx.idle })[e](); rideHud(); if (view.ride.t >= RIDE) arrive(); return; }
+  if (mode === 'intro') { const was = introT; introT += dt; if (Math.floor(introT / 0.45) !== Math.floor(was / 0.45)) introT < INTRO * 0.46 ? sfx.engine() : sfx.idle(); if (introT > INTRO * 0.45 && was <= INTRO * 0.45) sfx.gate(); view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Twenty-four harbours. One sea wall.' : introT < 7.2 ? `You are the claimant from ${home}.` : 'If you fall, the sea takes them next.'; if (introT >= INTRO) land(); return; }
   if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); if (Math.ceil(count) === 1) cast?.say('go'); } if (cast) onAir(dt); if (count > 1) return; }
   if (cast && !(count > 0)) onAir(dt);
   acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }

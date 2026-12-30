@@ -21,6 +21,7 @@ export const sfx = {
   step: v => noise(0.07, 300, 0.09 * v, 'lowpass', 120), swing: v => noise(0.2, 700, 0.3 * v, 'bandpass', 2200, 2),
   hit: v => { noise(0.13, 900, 0.6 * v, 'lowpass', 140); tone(130, 0.12, 0.5 * v, 'triangle', 60); }, block: v => { tone(620, 0.16, 0.25 * v, 'square', 480); noise(0.08, 2500, 0.3 * v); },
   drum: n => { tone(62, 0.35, 0.55 + n * 0.03, 'sine', 38); noise(0.08, 200, 0.4, 'lowpass', 80); },
+  engine: () => { tone(46, 0.62, 0.13, 'sawtooth', 48); tone(93, 0.6, 0.05, 'triangle', 91); noise(0.62, 420, 0.1, 'lowpass', 380); }, idle: () => { tone(34, 0.6, 0.1, 'sawtooth', 33); noise(0.6, 300, 0.06, 'lowpass', 260); }, klaxon: () => { tone(392, 0.32, 0.16, 'square', 388); tone(294, 0.36, 0.16, 'square', 290, 0.36); },
   creak: () => { const f = 70 + Math.random() * 50; tone(f, 0.9, 0.05, 'sawtooth', f * 1.35); noise(1.9, 240, 0.16, 'lowpass', 90); }, gate: () => { tone(58, 1.6, 0.4, 'sawtooth', 34); noise(1.8, 700, 0.6, 'lowpass', 160); },
   toll: n => { for (let i = 0; i < Math.min(n, 6); i++) { tone(130.8, 2.6, 0.22, 'sine', 129, i * 0.9); tone(311, 1.6, 0.07, 'sine', 309, i * 0.9); } },
   parry: v => { tone(1760, 0.5, 0.22 * v, 'triangle', 1700); tone(2640, 0.35, 0.12 * v, 'sine', 2600); noise(0.06, 5000, 0.4 * v, 'highpass'); },

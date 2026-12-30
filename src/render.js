@@ -3,7 +3,7 @@ import { WEAPONS } from './data.js';
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, thing, wreck, gull, crate, kite, skiff, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, thing, wreck, gull, crate, kite, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -61,7 +61,8 @@ export class View {
     this.people = sim.actors.map((a, i) => { const p = new Person(i, i ? null : this.look); s.add(p.root); return p; });
     this.badges = sim.actors.map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: '#7ff0d8' })); m.visible = false; s.add(m); return m; });
     this.live = new Map(); this.bits = []; this.hand = null; this.handId = '';
-    this.boats = []; for (const a of sim.actors) { const b = skiff(); part(b, 'ico', [0.13, 0], '#ffe2a0', 0, 1.5, -1.5, { emissive: '#ffc35a', emissiveIntensity: 3 }); const l = a.landing; (this.boats ||= []).push(b); b.position.set(l.x + Math.sin(l.yaw) * 4, Math.max(0.15, sim.world.height(l.x + Math.sin(l.yaw) * 4, l.z + Math.cos(l.yaw) * 4) + 0.1), l.z + Math.cos(l.yaw) * 4); b.rotation.set(0.1, l.yaw + 0.2, 0.12); const f = part(b, 'box', [0.03, 0.8, 1.1], COATS[sim.actors.indexOf(a) % 16], 0, 2.7, 0.35); f.castShadow = false; s.add(b); b.userData = { x: b.position.x, y: b.position.y, z: b.position.z, a, p: b.rotation.x, r: b.rotation.z }; }
+    this.craft = null; this.left = 0;
+    if (sim.world.yard !== true) { const c = (this.craft = hovercraft()); s.add(c); if (this.hall) { c.position.set(0, 1.9, -36); c.rotation.y = Math.PI + 0.25; c.userData.ramp.rotation.x = -1.75; c.userData.ramp.scale.y = 0.9; } else this.berth(); }
     this.intro = 0;
     const vm = (this.vm = new THREE.Group()); this.camera.clear(); this.camera.add(vm);
     this.vmR = new THREE.Group(); this.vmL = new THREE.Group(); vm.add(this.vmR, this.vmL);
@@ -282,7 +283,7 @@ export class View {
     // People
     s.actors.forEach((a, i) => {
       if (!this.people[i]) { this.people[i] = new Person(i + 3); this.scene.add(this.people[i].root); const m = this.badges[0].clone(); this.badges[i] = m; this.scene.add(m); }
-      const P = this.people[i], r = P.root; r.visible = !(a === s.player && this.first && a.alive && mode === 'play') && (a.alive || s.time - a.diedAt < 25);
+      const P = this.people[i], r = P.root; r.visible = !(a === s.player && this.first && a.alive && mode === 'play') && (a.alive || s.time - a.diedAt < 25) && !(mode === 'intro' && a.aboard);
       r.position.set(a.x, a.y, a.z); r.rotation.set(0, a.yaw, 0, 'YXZ');
       if (r.visible) P.update(a, dt, t);
       const b = this.badges[i]; b.visible = a.alive && a !== s.player && s.allied(a, s.player) && s.player.alive; if (b.visible) { b.position.set(a.x, a.y + 2.35 + Math.sin(t * 3) * 0.06, a.z); b.rotation.y = t * 2; }
@@ -320,6 +321,7 @@ export class View {
     const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(like(s.player.weapon)) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(like(s.player.weapon) === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.25 + nf * 0.75; this.motes.visible = mode !== 'menu';
     this.gulls.forEach((g, i) => { g.visible = mode !== 'menu'; const w = t * (0.35 - i * 0.1) + i * 2.6, R = 7 + i * 5; g.position.set(p.x + Math.cos(w) * R, p.y + 4.2 + i * 1.6 + Math.sin(t * 1.3 + i) * 0.5, p.z + Math.sin(w) * R); g.rotation.set(0.12, Math.atan2(g.position.x - p.x, g.position.z - p.z), 0); g.userData.wings.forEach((q, j) => (q.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.45)); });
+    if (this.craft?.visible) { for (const f of this.craft.userData.fans) f.rotation.z += dt * (this.hall ? 0.8 : 26); this.craft.userData.skirt.scale.y = 1 + Math.sin(t * 9) * (this.hall ? 0 : 0.025); if (mode === 'play' && !s.world.yard) this.leave(dt); }
     if (this.great) this.great.scale.setScalar(1 + Math.sin(t * 5) * 0.015);
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }
     this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.visible = b.m.position.distanceTo(this.camera.position) > 1.6; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });
@@ -352,18 +354,41 @@ export class View {
     this.rain.visible = storm > 0.1; if (this.rain.visible) { const a = this.rain.geometry.attributes.position; this.drops.forEach((d, i) => { d[1] -= dt * this.paint.fall[1]; if (this.paint.fall[1] < 9) d[0] += Math.sin(t + i) * dt * 2; if (d[1] < -4) d[1] += 20; a.setXYZ(i * 2, d[0], d[1], d[2]); a.setXYZ(i * 2 + 1, d[0] + 0.08, d[1] + this.paint.fall[2], d[2]); }); a.needsUpdate = true; this.rain.position.copy(cam.position); }
     this.gl.render(this.scene, cam); this.adapt(dt);
   }
-  // Arrival: the lamp-lit skiffs run in through the fog. k goes 0..1.
+  // Where the hovercraft stops: just off the middle of the crescent, bow to the island.
+  berth() {
+    const L = this.sim.actors.map(a => a.landing); let x = 0, z = 0; for (const l of L) { x += l.x; z += l.z; } const d = Math.hypot(x, z), R = Math.max(...L.map(l => Math.hypot(l.x, l.z)));
+    this.dock = { nx: x / d, nz: z / d, R: R + 9, yaw: Math.atan2(x, z) }; this.craft.position.set((x / d) * (R + 9), 0, (z / d) * (R + 9)); this.craft.rotation.y = this.dock.yaw;
+  }
+  // Puts the craft a given distance out from its berth, riding on whatever is under it, water or sand.
+  float(out, t, slew = 0) {
+    const c = this.craft, D = this.dock, r = D.R + out, x = D.nx * r + D.nz * slew, z = D.nz * r - D.nx * slew, w = this.sim.world, at = k => Math.max(this.sim.sea, w.height(x - D.nx * k, z - D.nz * k)), f = at(7), b = at(-7);
+    c.position.set(x, (f + b) / 2 + 0.1 + Math.sin(t * 2.3) * 0.07, z); c.rotation.set(Math.atan2(f - b, 14) + Math.sin(t * 1.7) * 0.012, D.yaw + slew * 0.006, Math.sin(t * 1.3) * 0.02, 'YXZ');
+  }
+  spray(n) { const c = this.craft; for (let i = 0; i < n; i++) { const s = Math.random() < 0.5 ? -1 : 1, u = s * 5, v = Math.random() * 15 - 6, y = c.rotation.y; this.burst(c.position.x + Math.cos(y) * u + Math.sin(y) * v, c.position.y + 0.5, c.position.z - Math.sin(y) * u + Math.cos(y) * v, '#dcecee', 1, 5); } }
+  // Arrival: the hovercraft roars in, drops its ramp, and everyone runs for a place on the sand. k goes 0..1.
   stageIntro(k) {
-    this.intro = k; const out = Math.pow(1 - k, 1.6) * 110;
-    this.sim.actors.forEach((a, i) => { const b = this.boats[i], h = b.userData, l = a.landing, dx = Math.sin(l.yaw), dz = Math.cos(l.yaw), e = Math.min(1, out / 6), y = this.sim.sea + 0.1 + Math.sin(this.t * 1.7 + i) * 0.14;
-      b.position.set(h.x + dx * out, h.y + (y - h.y) * e, h.z + dz * out); b.rotation.x = h.p * (1 - e) + Math.sin(this.t * 1.7 + i) * 0.05; b.rotation.z = h.r * (1 - e);
-      const s = Math.min(1, Math.max(0, (k - 0.9) / 0.1)); a.x = l.x + (b.position.x - dx * 0.95 - l.x) * (1 - s); a.z = l.z + (b.position.z - dz * 0.95 - l.z) * (1 - s); a.y = this.sim.world.height(l.x, l.z) * s + (b.position.y + 0.45) * (1 - s); });
+    if (!this.dock) return; this.intro = k; const D = this.dock, w = this.sim.world, ease = Math.min(1, k / 0.46), out = Math.pow(1 - ease, 1.9) * 190, down = Math.max(0, Math.min(1, (k - 0.44) / 0.09));
+    this.float(out, this.t); this.craft.userData.ramp.rotation.x = -(Math.PI / 2 + 0.42) * down * down * (3 - 2 * down); this.craft.userData.ramp.scale.y = 0.45 + 0.55 * down; // it slides out as it falls
+    if (k > 0 && k < 0.5) this.spray(3); this.left = 0;
+    const by = 6.2, ex = D.nx * (D.R - by), ez = D.nz * (D.R - by);
+    this.sim.actors.forEach((a, i) => {
+      const l = a.landing, q = 0.5 + ((i * 7) % 24) * 0.0075, u = Math.max(0, Math.min(1, (k - q) / (0.97 - q))), foot = [D.nx * (D.R - 12), D.nz * (D.R - 12)], f = 0.2;
+      a.aboard = k < q; const [x, z] = u < f ? [ex + (foot[0] - ex) * (u / f), ez + (foot[1] - ez) * (u / f)] : [foot[0] + (l.x - foot[0]) * ((u - f) / (1 - f)), foot[1] + (l.z - foot[1]) * ((u - f) / (1 - f))];
+      a.x = x; a.z = z; const g = w.height(x, z); a.y = u < f ? this.craft.position.y + 2 + (Math.max(g, this.sim.sea) - this.craft.position.y - 2) * (u / f) : Math.max(g, this.sim.sea - 0.3);
+      a.speed = u > 0 && u < 1 ? 6.5 : 0; a.yaw = u >= 0.97 || k >= 1 ? l.yaw : u < f ? D.yaw : Math.atan2(-(l.x - x), -(l.z - z));
+      if (k >= 1) { a.x = l.x; a.z = l.z; a.y = w.height(l.x, l.z); a.speed = 0; a.aboard = false; }
+    });
+  }
+  // Once everyone is off it lifts its ramp and backs away, and nobody is coming back for you.
+  leave(dt) {
+    if (!this.dock || !this.craft.visible) return; const t = (this.left += dt); if (t > 17) { this.craft.visible = false; return; }
+    this.craft.userData.ramp.rotation.x = -(Math.PI / 2 + 0.42) * Math.max(0, 1 - Math.max(0, t - 0.8) / 1.6); this.craft.userData.ramp.scale.y = Math.max(0.45, 1 - Math.max(0, t - 0.8) / 2.9); const q = Math.max(0, t - 2); this.float(q * q * 0.95, this.t, q * q * 0.35); if (q > 0) this.spray(1);
   }
   introCam(cam) {
-    const k = this.intro, a = this.sim.player, l = a.landing, fx = -Math.sin(l.yaw), fz = -Math.cos(l.yaw), sx = -fz, sz = fx, sea = this.sim.sea;
-    if (k < 0.36) { const u = k / 0.36; cam.position.set(a.x - fx * (34 - u * 10) + sx * 12, sea + 2.2 + u * 8, a.z - fz * (34 - u * 10) + sz * 12); cam.lookAt(0, 26, 0); }
-    else if (k < 0.66) { const u = (k - 0.36) / 0.3; cam.position.set(a.x + fx * (4.2 - u) + sx * (1.6 - u * 2.6), a.y + 1.5, a.z + fz * (4.2 - u) + sz * (1.6 - u * 2.6)); cam.lookAt(a.x, a.y + 1.35, a.z); }
-    else { const u = Math.min(1, (k - 0.66) / 0.34); cam.position.set(a.x - fx * (6.5 - u * 2.8) + sx * 0.6, a.y + 2.6 - u * 0.75, a.z - fz * (6.5 - u * 2.8) + sz * 0.6); cam.rotation.set(-0.08, l.yaw, 0, 'YXZ'); }
+    const k = this.intro, a = this.sim.player, D = this.dock, c = this.craft.position, tx = D.nz, tz = -D.nx, w = this.sim.world, put = (r, s, h) => { const x = D.nx * r + tx * s, z = D.nz * r + tz * s; cam.position.set(x, Math.max(w.height(x, z), this.sim.sea) + h, z); };
+    if (k < 0.24) { const r = Math.hypot(c.x, c.z); put(r + 24, 15 - k * 20, 6.5); cam.lookAt(D.nx * (r - 25), 9, D.nz * (r - 25)); }
+    else if (k < 0.62) { put(D.R - 21, -9 + (k - 0.24) * 9, 1.8); cam.lookAt(c.x, c.y + 3, c.z); }
+    else { const u = Math.min(1, (k - 0.62) / 0.35), y = a.landing.yaw, e = u * u * (3 - 2 * u), fx = -Math.sin(y), fz = -Math.cos(y), b = 7.5 - e * 3.8; cam.position.set(a.x - fx * b - fz * 0.6, Math.max(a.y + 2.9 - e * 1.05, w.height(a.x - fx * b, a.z - fz * b) + 0.6), a.z - fz * b + fx * 0.6); cam.rotation.set(-0.12 + e * 0.04, y, 0, 'YXZ'); }
   }
   pose(a, t) {
     if (this.handId !== a.weapon) { this.hand?.removeFromParent(); this.hand2?.removeFromParent(); this.hand2 = a.weapon === 'twins' ? weapon('twins') : null; if (this.hand2) this.vmL.add(this.hand2); this.handId = a.weapon; this.hand = a.weapon === 'fists' ? null : weapon(a.weapon); if (this.hand) (a.weapon === 'bow' ? this.vmL : this.vmR).add(this.hand); }

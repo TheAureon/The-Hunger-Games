@@ -175,7 +175,7 @@ export class World {
   }
   populateHall() {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
-    P('sail', 'The boats', 'Set sail', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);
+    P('sail', 'Hovercraft', 'Board for the island', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);
     P('board', 'Challenge board', 'Read the challenges', -13, 4); P('mirror', 'Sea chest', 'Change your clothes', 13, 4); P('islet', 'Training skiff', 'Row to the training islet', 0, 19);
     this.addCollider(0, -3, 1.7, 4);
     for (const s of [1, -1]) for (let z = -20; z <= 20; z += 8) this.addCollider(s * (19.5 - Math.abs(z) * 0.32), z, 0.8, 9);
