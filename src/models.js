@@ -25,12 +25,12 @@ export function weapon(id) {
   if (id === 'knife') { part(w, 'box', [0.045, 0.06, 0.16], WOOD); part(w, 'cone', [0.045, 0.32, 4], IRON, 0, 0, -0.23).rotation.x = -Math.PI / 2; }
   if (id === 'hatchet') { part(w, 'box', [0.045, 0.05, 0.72], WOOD, 0, 0, -0.2); part(w, 'box', [0.035, 0.26, 0.15], IRON, 0, 0.1, -0.5); part(w, 'box', [0.02, 0.32, 0.05], '#a8afae', 0, 0.12, -0.59); }
   if (id === 'spear') { part(w, 'cyl', [0.025, 0.025, 2.1, 5], ROPE, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cone', [0.065, 0.36, 4], IRON, 0, 0, -1.55).rotation.x = -Math.PI / 2; part(w, 'cyl', [0.045, 0.045, 0.12, 6], '#7a2a22', 0, 0, -1.32).rotation.x = Math.PI / 2; }
-  if (id === 'cutlass') { part(w, 'box', [0.04, 0.05, 0.16], '#3a2a2a'); part(w, 'box', [0.16, 0.13, 0.03], '#7d6a40', 0, 0, -0.1); part(w, 'box', [0.025, 0.1, 0.55], IRON, 0, 0, -0.38); const t = part(w, 'box', [0.025, 0.09, 0.3], '#a8afae', 0, 0.05, -0.76); t.rotation.x = 0.35; }
-  if (id === 'twins') { part(w, 'box', [0.045, 0.05, 0.3], '#3a2a2a'); const h = part(w, 'torus', [0.17, 0.028, 4, 8, 3.9], IRON, 0, 0.1, -0.34); h.rotation.set(0, Math.PI / 2, 0); }
-  if (id === 'maul') { part(w, 'cyl', [0.03, 0.035, 1.15, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cyl', [0.13, 0.13, 0.42, 6], '#6d7f86', 0, 0, -0.9); for (const y of [0.24, -0.24]) part(w, 'cone', [0.1, 0.2, 5], '#6d7f86', 0, y, -0.9).rotation.x = y > 0 ? 0 : Math.PI; }
+  if (id === 'cutlass') { part(w, 'cyl', [0.018, 0.02, 0.2, 8], '#2a211c', 0, 0, 0.02).rotation.x = 1.57; part(w, 'ico', [0.032, 1], '#6b6350', 0, 0, 0.14); part(w, 'box', [0.03, 0.24, 0.035], '#6b6350', 0, 0, -0.1); part(w, 'box', [0.016, 0.066, 0.78], IRON, 0, 0, -0.5); part(w, 'box', [0.021, 0.016, 0.66], '#5f6666', 0, 0, -0.45); const t = part(w, 'cone', [0.046, 0.15, 4], IRON, 0, 0, -0.96); t.rotation.set(-1.57, 0.785, 0); t.scale.x = 0.7; }
+  if (id === 'twins') { part(w, 'cyl', [0.017, 0.019, 0.17, 8], '#2a211c', 0, 0, 0.01).rotation.x = 1.57; part(w, 'box', [0.028, 0.14, 0.03], '#4c5152', 0, 0, -0.09); part(w, 'box', [0.014, 0.055, 0.42], IRON, 0, 0, -0.31); const t = part(w, 'box', [0.014, 0.045, 0.17], '#a8afae', 0, 0.022, -0.57); t.rotation.x = 0.28; }
+  if (id === 'maul') { part(w, 'cyl', [0.026, 0.032, 1.2, 8], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.16, 0.4, 0.18], '#4f5657', 0, 0, -0.92); for (const y of [0.22, -0.22]) part(w, 'box', [0.19, 0.06, 0.21], IRON, 0, y, -0.92); part(w, 'cyl', [0.036, 0.036, 0.16, 8], '#2a211c', 0, 0, 0.1).rotation.x = Math.PI / 2; }
   if (id === 'glaive') { part(w, 'cyl', [0.028, 0.028, 1.9, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.03, 0.2, 0.75], IRON, 0, 0.03, -1.6); part(w, 'box', [0.02, 0.08, 0.7], '#a8afae', 0, 0.16, -1.62); part(w, 'cyl', [0.05, 0.05, 0.14, 6], '#4c6a66', 0, 0, -1.2).rotation.x = Math.PI / 2; }
   if (id === 'trident') { part(w, 'cyl', [0.027, 0.027, 1.9, 5], '#3f5a58', 0, 0, -0.3).rotation.x = Math.PI / 2; part(w, 'box', [0.3, 0.035, 0.05], IRON, 0, 0, -1.26); for (const x of [-0.14, 0, 0.14]) part(w, 'cone', [0.032, x ? 0.36 : 0.48, 4], IRON, x, 0, x ? -1.45 : -1.5).rotation.x = -Math.PI / 2; for (const x of [-0.05, 0.05]) part(w, 'ico', [0.045, 0], '#7d6a40', x, 0, -1.18); }
-  if (id === 'mace') { part(w, 'cyl', [0.027, 0.032, 0.7, 5], WOOD, 0, 0, -0.18).rotation.x = Math.PI / 2; part(w, 'cyl', [0.09, 0.15, 0.24, 8], '#b08a3e', 0, 0, -0.62, { metalness: 0.6, roughness: 0.4 }).rotation.x = Math.PI / 2; part(w, 'torus', [0.15, 0.025, 4, 9], '#8a6a2c', 0, 0, -0.5); part(w, 'ico', [0.07, 0], IRON, 0, 0, -0.78); }
+  if (id === 'mace') { part(w, 'cyl', [0.024, 0.028, 0.72, 8], WOOD, 0, 0, -0.18).rotation.x = Math.PI / 2; part(w, 'ico', [0.105, 1], '#5d6465', 0, 0, -0.62, { metalness: 0.5, roughness: 0.5 }); for (let i = 0; i < 6; i++) { const q = part(w, 'box', [0.02, 0.085, 0.2], IRON, Math.sin(i * 1.047) * 0.11, Math.cos(i * 1.047) * 0.11, -0.62); q.rotation.z = -i * 1.047; } part(w, 'cone', [0.03, 0.12, 6], IRON, 0, 0, -0.77).rotation.x = -Math.PI / 2; }
   if (id === 'axe') { part(w, 'cyl', [0.03, 0.036, 1.25, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.045, 0.34, 0.2], '#6d7f86', 0, 0.16, -0.86); part(w, 'box', [0.025, 0.12, 0.5], '#a8afae', 0, 0.36, -0.88); part(w, 'box', [0.06, 0.14, 0.16], '#7a2a22', 0, -0.07, -0.86); }
   if (id === 'darts') { for (const x of [-0.05, 0, 0.05]) { part(w, 'cone', [0.022, 0.34, 4], '#56425f', x, 0, -0.18).rotation.x = -Math.PI / 2; part(w, 'ico', [0.035, 0], '#3a2a2a', x, 0, 0.02); } }
   if (id === 'bow') {
@@ -192,22 +192,23 @@ export function snare() {
   const r = new THREE.Group(); part(r, 'torus', [0.42, 0.03, 4, 10], ROPE, 0, 0.05, 0).rotation.x = 1.57; for (let i = 0; i < 5; i++) part(r, 'cone', [0.03, 0.26, 4], WOOD, Math.cos(i * 1.26) * 0.42, 0.12, Math.sin(i * 1.26) * 0.42); return r;
 }
 
-export function stalker() { // long-legged wading hunter with a lit throat
-  const r = new THREE.Group(), b = new THREE.Group(); r.add(b); r.userData.legs = []; b.position.y = 0.95;
-  part(b, 'ico', [0.42, 1], '#27343a', 0, 0, 0.1).scale.set(0.62, 0.62, 1.5); part(b, 'cone', [0.16, 0.9, 5], '#1b252a', 0, 0.12, 0.95).rotation.x = 1.9;
-  const n = part(b, 'cyl', [0.09, 0.15, 0.7, 6], '#27343a', 0, 0.25, -0.62); n.rotation.x = -0.9; const h = new THREE.Group(); h.position.set(0, 0.46, -0.92); b.add(h); r.userData.head = h;
-  part(h, 'ico', [0.15, 0], '#33444a', 0, 0, 0); part(h, 'cone', [0.075, 0.6, 4], '#c9bfa8', 0, -0.04, -0.36).rotation.x = -1.57;
-  for (const s of [1, -1]) part(h, 'ico', [0.035, 0], '#ffd75a', s * 0.11, 0.05, -0.08, { emissive: '#ffb52a', emissiveIntensity: 3 });
-  part(b, 'ico', [0.09, 0], '#4c6a66', 0, 0.12, -0.55, { emissive: '#4c6a66', emissiveIntensity: 2 });
-  for (const [x, z] of [[0.2, -0.3], [-0.2, -0.3], [0.2, 0.45], [-0.2, 0.45]]) { const l = new THREE.Group(); l.position.set(x, 0, z); b.add(l); part(l, 'cyl', [0.06, 0.035, 0.55, 5], '#1b252a', 0, -0.25, 0.08).rotation.x = -0.3; part(l, 'cyl', [0.035, 0.03, 0.55, 5], '#1b252a', 0, -0.68, 0.06).rotation.x = 0.3; r.userData.legs.push(l); }
+export function stalker() { // a lean grey wolf, head low
+  const r = new THREE.Group(), b = new THREE.Group(), F = '#33373a', D = '#1f2224', P = '#5a5d5b', set = (m, x, y, z) => (m.scale.set(x, y, z), m); r.add(b); r.userData.legs = []; b.position.y = 0.78;
+  set(part(b, 'ico', [0.27, 2], F, 0, 0.02, -0.34), 0.82, 1.08, 1.15); set(part(b, 'ico', [0.22, 2], F, 0, 0, 0.12), 0.8, 0.95, 1.9); set(part(b, 'ico', [0.22, 2], F, 0, 0, 0.5), 0.82, 1, 1.05); set(part(b, 'ico', [0.2, 1], D, 0, 0.17, -0.2), 0.7, 0.62, 2.3);
+  const n = part(b, 'cyl', [0.12, 0.19, 0.42, 9], F, 0, 0.14, -0.66); n.rotation.x = -1; set(part(b, 'ico', [0.2, 1], D, 0, 0.14, -0.58), 1, 1.05, 0.8); const t = part(b, 'cone', [0.085, 0.62, 8], D, 0, -0.08, 0.86); t.rotation.x = 2.5;
+  const h = new THREE.Group(); h.position.set(0, 0.26, -0.92); b.add(h); r.userData.head = h; set(part(h, 'ico', [0.13, 2], F, 0, 0, 0), 0.95, 0.88, 1.1);
+  part(h, 'cyl', [0.042, 0.078, 0.24, 8], P, 0, -0.035, -0.2).rotation.x = -1.57; part(h, 'cyl', [0.03, 0.05, 0.19, 8], D, 0, -0.09, -0.16).rotation.x = -1.4; part(h, 'ico', [0.027, 1], '#0c0d0d', 0, -0.015, -0.325);
+  for (const k of [1, -1]) { part(h, 'cone', [0.05, 0.15, 4], D, k * 0.075, 0.14, 0.03).rotation.z = k * -0.15; part(h, 'ico', [0.014, 1], '#b9a24e', k * 0.062, 0.025, -0.112); part(h, 'cone', [0.009, 0.045, 4], '#d8d2c0', k * 0.026, -0.078, -0.28).rotation.x = Math.PI; }
+  for (const [x, z] of [[0.13, -0.38], [-0.13, -0.38], [0.13, 0.52], [-0.13, 0.52]]) { const l = new THREE.Group(), back = z > 0; l.position.set(x, -0.06, z); b.add(l); part(l, 'cyl', [back ? 0.09 : 0.07, 0.042, 0.36, 8], F, 0, -0.15, 0).rotation.x = back ? -0.3 : 0.12; part(l, 'cyl', [0.04, 0.028, 0.38, 8], P, 0, -0.47, back ? 0.04 : -0.01).rotation.x = back ? 0.22 : -0.05; set(part(l, 'ico', [0.05, 1], D, 0, -0.68, -0.02), 0.9, 0.6, 1.3); r.userData.legs.push(l); }
   return r;
 }
-export function bogback() { // squat, moss-shelled ambusher
-  const r = new THREE.Group(), b = new THREE.Group(); r.add(b); r.userData.legs = []; b.position.y = 0.55;
-  part(b, 'ico', [0.95, 1], '#3b4a33', 0, 0.12, 0.15).scale.set(1.05, 0.72, 1.15); part(b, 'ico', [0.6, 1], '#55613f', 0, -0.05, -0.75).scale.set(1.2, 0.6, 0.9);
-  for (let i = 0; i < 7; i++) part(b, 'ico', [0.15 + (i % 3) * 0.05, 0], i % 2 ? '#56425f' : '#7a4fa0', Math.cos(i * 2.4) * 0.55, 0.62 + (i % 2) * 0.1, Math.sin(i * 2.4) * 0.55 + 0.15, { emissive: '#8a3fc0', emissiveIntensity: 0.9 });
-  for (const s of [1, -1]) part(b, 'ico', [0.1, 0], '#ffd75a', s * 0.36, 0.26, -0.95, { emissive: '#ffb52a', emissiveIntensity: 1.5 });
-  for (const [x, z] of [[0.8, -0.4], [-0.8, -0.4], [0.8, 0.7], [-0.8, 0.7]]) { const l = new THREE.Group(); l.position.set(x, -0.1, z); b.add(l); part(l, 'cyl', [0.2, 0.26, 0.5, 6], '#2c3827', 0, -0.2, 0); r.userData.legs.push(l); }
+export function bogback() { // a heavy brown bear with a humped back
+  const r = new THREE.Group(), b = new THREE.Group(), F = '#35281f', D = '#231a15', P = '#6a5442', set = (m, x, y, z) => (m.scale.set(x, y, z), m); r.add(b); r.userData.legs = []; b.position.y = 0.95;
+  set(part(b, 'ico', [0.55, 2], F, 0, 0.05, 0.45), 0.92, 0.92, 1.1); set(part(b, 'ico', [0.52, 2], F, 0, 0.12, -0.2), 0.9, 0.98, 1.15); set(part(b, 'ico', [0.36, 1], D, 0, 0.45, -0.3), 0.95, 0.72, 1.15); part(b, 'ico', [0.1, 1], D, 0, 0.12, 1.05);
+  part(b, 'cyl', [0.27, 0.4, 0.42, 10], F, 0, 0.16, -0.78).rotation.x = -1.35; const h = new THREE.Group(); h.position.set(0, 0.14, -0.92); b.add(h); r.userData.head = h; set(part(h, 'ico', [0.27, 2], F, 0, 0.04, -0.12), 1, 0.92, 1.05);
+  part(h, 'cyl', [0.095, 0.15, 0.26, 9], P, 0, -0.04, -0.42).rotation.x = -1.57; part(h, 'cyl', [0.07, 0.1, 0.2, 8], D, 0, -0.13, -0.36).rotation.x = -1.4; set(part(h, 'ico', [0.05, 1], '#0d0b0a', 0, 0.02, -0.55), 1.2, 0.8, 0.7);
+  for (const k of [1, -1]) { set(part(h, 'ico', [0.085, 1], D, k * 0.2, 0.25, -0.02), 1, 1, 0.55); part(h, 'ico', [0.021, 1], '#0b0908', k * 0.115, 0.08, -0.345); part(h, 'cone', [0.018, 0.08, 4], '#d8d2c0', k * 0.055, -0.11, -0.5).rotation.x = Math.PI; }
+  for (const [x, z] of [[0.33, -0.35], [-0.33, -0.35], [0.33, 0.7], [-0.33, 0.7]]) { const l = new THREE.Group(); l.position.set(x, -0.12, z); b.add(l); part(l, 'cyl', [0.19, 0.14, 0.62, 10], F, 0, -0.3, 0); set(part(l, 'ico', [0.16, 1], D, 0, -0.72, -0.05), 1, 0.6, 1.3); for (const c of [-0.08, 0, 0.08]) part(l, 'cone', [0.016, 0.1, 4], '#b8b09c', c, -0.78, -0.27).rotation.x = -1.8; r.userData.legs.push(l); }
   return r;
 }
 export function dummy() {

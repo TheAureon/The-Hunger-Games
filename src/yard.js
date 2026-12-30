@@ -9,7 +9,7 @@ export class Yard extends Sim {
   constructor(o) {
     super({ ...o, seed: 7, yard: true });
     const p = this.player; p.x = 0; p.z = 14; p.y = 4; p.yaw = 0; p.landing = { x: 0, z: 30, yaw: 0 };
-    this.trial = null; this.creep = null; this.watcher = { x: 17.5, z: -14.5, y: 4, yaw: Math.PI, lit: 0 }; this.goal = { x: 17.5, z: -6.6, y: 4 };
+    this.trial = null; this.creep = null; this.wave = null; this.watcher = { x: 17.5, z: -14.5, y: 4, yaw: Math.PI, lit: 0 }; this.goal = { x: 17.5, z: -6.6, y: 4 };
     [[-6, 0], [0, 1], [6, 0]].forEach(([x, z]) => this.prop('dummy', x, z, 90));
     [[-9, -20], [1.5, -22]].forEach(([x, z], i) => { const d = this.prop('dummy', x, z, 60); d.rail = { x, w: 5, s: 0.7 + i * 0.4 }; });
   }
@@ -18,7 +18,8 @@ export class Yard extends Sim {
     const i = super.interact(a);
     if (i?.o.id === 'trial' && !this.trial) { this.trial = { hits: 0, until: this.time + TRIAL.time, next: 0 }; this.emit('trialStart'); }
     if (i?.o.id === 'creep' && !this.creep) { this.creep = { seen: 0 }; this.emit('creepStart'); }
-    if (i?.o.id === 'spar' && !this.actors.some(x => x.spar && x.alive)) this.callPartner();
+    if (i?.o.id === 'spar' && !this.wave && !this.actors.some(x => x.spar && x.alive)) this.callPartner();
+    if (i?.o.id === 'waves' && !this.wave) { for (const x of this.actors) if (x.spar && x.alive) { x.alive = false; x.diedAt = this.time; } this.wave = { n: 0, next: this.time + 1 }; a.hp = 100; }
     return i;
   }
   // The watch-lamp swings to and fro. During a run it calls out anyone it holds in its light for a moment.
@@ -31,13 +32,24 @@ export class Yard extends Sim {
     { w.lit = 1.5; this.creep = null; this.emit('creepEnd', { won: false }); }
     else if (Math.hypot(p.x - this.goal.x, p.z - this.goal.z) < 1.6) { this.creep = null; this.emit('creepEnd', { won: true }); }
   }
-  callPartner() {
-    const Actor = this.player.constructor, a = new Actor('Sparring partner', -9, 2);
-    Object.assign(a, { y: 4, spar: true, trait: 'proud', aggr: 1, calling: 'diver', landing: { x: 0, z: 30, yaw: 0 }, weapons: ['fists', ['cutlass', 'spear', 'hatchet', 'twins'][Math.floor(Math.random() * 4)]] });
-    a.yaw = yawTo(a, this.player); a.foes.set(this.player.id, 1e9); this.actors.push(a); this.emit('partner', { a });
+  // Six waves, each tougher than the last: one opponent, then two, then three.
+  stepWaves() {
+    const w = this.wave; if (!w) return; const foes = this.actors.filter(a => a.spar && a.alive);
+    // They take turns: while one presses, the others circle and wait.
+    if (foes.length) { const up = foes[Math.floor(this.time / 2.2) % foes.length]; for (const a of foes) if (a !== up && !a.attack) a.recoil = Math.max(a.recoil, 0.12); return; }
+    if (!w.next) { if (w.n >= 6) { this.wave = null; this.emit('wavesEnd', { won: true, n: 6 }); return; } w.next = this.time + 2.5; const P = this.player; P.hp = Math.min(100, P.hp + 45); P.stam = 100; P.bleed = 0; return; }
+    if (this.time < w.next) return; w.next = 0; w.n++; this.actors = this.actors.filter(a => !a.spar); this.emit('wave', { n: w.n });
+    const n = [1, 1, 2, 2, 2, 3][w.n - 1], P = this.player; for (let k = 0; k < n; k++) { const t = Math.atan2(-P.x, -P.z) + (k - (n - 1) / 2) * 0.7, a = this.callPartner(Math.sin(t) * 9, Math.cos(t) * 9); a.pact = 'waves'; a.hp = 22 + w.n * 4; a.weapons = ['fists', ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'mace'][(w.n + k) % 6]]; }
   }
+  callPartner(x = -9, z = 2) {
+    const Actor = this.player.constructor, a = new Actor('Sparring partner', x, z);
+    Object.assign(a, { y: 4, spar: true, trait: 'proud', aggr: 1, calling: 'diver', landing: { x: 0, z: 30, yaw: 0 }, weapons: ['fists', ['cutlass', 'spear', 'hatchet', 'twins'][Math.floor(Math.random() * 4)]] });
+    a.yaw = yawTo(a, this.player); a.foes.set(this.player.id, 1e9); this.actors.push(a); this.emit('partner', { a }); return a;
+  }
+  // Nobody hits at full strength in the wave fight.
+  damage(t, n, by, kind) { super.damage(t, this.wave && by?.spar ? n * 0.5 : n, by, kind); }
   kill(t, by) {
-    if (t === this.player) { t.hp = 100; t.bleed = t.poison = 0; for (const a of this.actors) if (a.spar) { a.alive = false; a.diedAt = this.time; } this.emit('yardDown'); return; }
+    if (t === this.player) { t.hp = 100; t.bleed = t.poison = 0; for (const a of this.actors) if (a.spar) { a.alive = false; a.diedAt = this.time; } if (this.wave) { this.emit('wavesEnd', { won: false, n: this.wave.n }); this.wave = null; } else this.emit('yardDown'); return; }
     t.alive = false; t.diedAt = this.time;
     if (t.kind === 'fish') { if (this.trial && by) { this.trial.hits++; this.emit('fish'); } } else if (t.spar) this.emit('partnerDown');
   }
@@ -49,7 +61,7 @@ export class Yard extends Sim {
       if (b.kind === 'fish' && b.alive && this.time - b.born > TRIAL.life) { b.alive = false; b.diedAt = -99; }
     }
     const P = this.player, far = Math.hypot(P.x, P.z); if (far > 25.8) { P.x *= 25.8 / far; P.z *= 25.8 / far; }
-    this.watch(dt); const t = this.trial; if (!t) return;
+    this.stepWaves(); this.watch(dt); const t = this.trial; if (!t) return;
     if (this.time > t.next && this.beasts.filter(b => b.kind === 'fish' && b.alive).length < 3) {
       t.next = this.time + 0.8; const a = this.r() * 6.28, d = 6 + this.r() * 17, f = this.prop('fish', Math.cos(a) * d, Math.sin(a) * d, 1); f.y = 4.2;
     }

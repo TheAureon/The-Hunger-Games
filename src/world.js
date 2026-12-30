@@ -192,7 +192,7 @@ export class World {
   populateYard() {
     const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts'];
     ids.forEach((weapon, i) => { const a = -Math.PI / 2 + (i - (ids.length - 1) / 2) * 0.17, x = Math.cos(a) * 15, z = Math.sin(a) * 15 + 6; this.crates.push({ kind: 'rack', weapon, x, z, y: 4, inv: weapon === 'bow' ? { arrows: 15 } : weapon === 'darts' ? { darts: 10 } : {}, open: false, tier: 1, rot: Math.atan2(-x, -z - 6) }); });
-this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 }, { id: 'creep', act: 'Start the stealth run', x: 15.5, z: 13.5, y: 4 });
+this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 }, { id: 'waves', act: 'Start the wave fight', x: -15.5, z: 13.5, y: 4 }, { id: 'creep', act: 'Start the stealth run', x: 15.5, z: 13.5, y: 4 });
     for (const p of this.posts) this.addCollider(p.x, p.z, 0.5, 3);
     // Eight pillars, and the old filter bed that has gone to seed: growth in three patches with bare strips between.
     this.pillars = []; for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2, x = Math.sin(a) * 25.4, z = Math.cos(a) * 25.4; this.pillars.push([x, z, a]); this.addCollider(x, z, 1.7, 9); }

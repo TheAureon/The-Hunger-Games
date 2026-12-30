@@ -135,4 +135,8 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 0 && p.speed < 2); for (let i = 0; i < 40; i++) s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 7);
   p.weapons.push('cutlass'); p.weapon = 'cutlass'; assert(s.swing(p) && p.attack.leap); p.attack = null; p.push = null; for (let i = 0; i < 40; i++) s.move(p, 0, 0, false, 1 / 60); assert.equal(p.speed, 0); p.lastSwing = -9; assert(s.swing(p) && !p.attack.leap);
 }
+{ // The wave fight runs from one opponent up to three, then pays out; losing ends it
+  const run = win => { const y = new Yard({}), p = y.player; Object.assign(p, { x: -15.5, z: 12, useCd: 0 }); y.interact(p); assert(y.wave); let most = 0, end; for (let i = 0; i < 60 * 60 && !end; i++) { y.step(1 / 60, idle); const f = y.actors.filter(a => a.spar && a.alive); most = Math.max(most, f.length); if (win) f.forEach(a => y.kill(a, p)); else if (f.length) y.kill(p, f[0]); for (const e of y.events) if (e.type === 'wavesEnd') end = e; y.events.length = 0; } return [end?.won, most, y.wave]; };
+  assert.deepEqual(run(true), [true, 3, null]); assert.deepEqual(run(false), [false, 1, null]);
+}
 console.log('ok');

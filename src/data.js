@@ -2,17 +2,17 @@
 
 export const WEAPONS = {
   fists:   { name: 'Fists',       dmg: 7,  reach: 1.7, arc: 0.8,  dur: 0.42, stam: 5 },
-  knife:   { name: 'Gutting knife', dmg: 14, reach: 1.8, arc: 0.8, dur: 0.38, stam: 6, bleed: 0.3 },
+  knife:   { name: 'Knife', dmg: 14, reach: 1.8, arc: 0.8, dur: 0.38, stam: 6, bleed: 0.3 },
   hatchet: { name: 'Hatchet',     dmg: 21, reach: 2.0, arc: 0.85, dur: 0.62, stam: 10 },
-  spear:   { name: 'Reed spear',  dmg: 20, reach: 3.1, arc: 0.42, dur: 0.66, stam: 10 },
-  cutlass: { name: 'Cutlass',     dmg: 25, reach: 2.3, arc: 1.0,  dur: 0.6,  stam: 12, bleed: 0.3 },
-  twins:   { name: 'Twin hooks',  dmg: 13, reach: 1.9, arc: 1.0,  dur: 0.3,  stam: 6, bleed: 0.25 },
-  maul:    { name: 'Anchor maul', dmg: 38, reach: 2.4, arc: 0.8,  dur: 1.0,  stam: 20, stagger: 0.7, blunt: true },
-  glaive:  { name: 'Oar glaive',  dmg: 26, reach: 3.2, arc: 1.3,  dur: 0.85, stam: 15, sweep: true },
-  trident: { name: 'Eel trident', dmg: 23, reach: 2.9, arc: 0.5,  dur: 0.72, stam: 12, bleed: 0.45, like: 'spear' },
-  mace:    { name: 'Bell mace',   dmg: 24, reach: 2.0, arc: 0.85, dur: 0.7,  stam: 13, stagger: 0.3, blunt: true },
-  axe:     { name: 'Shipwright’s axe', dmg: 34, reach: 2.5, arc: 1.1, dur: 0.95, stam: 19, bleed: 0.35, sweep: true, like: 'maul' },
-  darts:   { name: 'Urchin darts', dmg: 9, reach: 30,  arc: 0,    dur: 0.45, stam: 3, ranged: true, poison: 7, ammo: 'darts' },
+  spear:   { name: 'Spear',  dmg: 20, reach: 3.1, arc: 0.42, dur: 0.66, stam: 10 },
+  cutlass: { name: 'Sword',     dmg: 25, reach: 2.3, arc: 1.0,  dur: 0.6,  stam: 12, bleed: 0.3 },
+  twins:   { name: 'Twin blades',  dmg: 13, reach: 1.9, arc: 1.0,  dur: 0.3,  stam: 6, bleed: 0.25 },
+  maul:    { name: 'War hammer', dmg: 38, reach: 2.4, arc: 0.8,  dur: 1.0,  stam: 20, stagger: 0.7, blunt: true },
+  glaive:  { name: 'Glaive',  dmg: 26, reach: 3.2, arc: 1.3,  dur: 0.85, stam: 15, sweep: true },
+  trident: { name: 'Trident', dmg: 23, reach: 2.9, arc: 0.5,  dur: 0.72, stam: 12, bleed: 0.45, like: 'spear' },
+  mace:    { name: 'Mace',   dmg: 24, reach: 2.0, arc: 0.85, dur: 0.7,  stam: 13, stagger: 0.3, blunt: true },
+  axe:     { name: 'Battle axe', dmg: 34, reach: 2.5, arc: 1.1, dur: 0.95, stam: 19, bleed: 0.35, sweep: true, like: 'maul' },
+  darts:   { name: 'Poison darts', dmg: 9, reach: 30,  arc: 0,    dur: 0.45, stam: 3, ranged: true, poison: 7, ammo: 'darts' },
   bow:     { name: 'Bow',         dmg: 13, reach: 60,  arc: 0,    dur: 0.5,  stam: 4, ranged: true, ammo: 'arrows' },
 };
 // How good each weapon is, used by rivals to judge a fight.
@@ -20,7 +20,7 @@ export const WEAPON_RANK = { fists: 0.5, knife: 0.85, hatchet: 1, spear: 1.1, bo
 
 export const ITEMS = {
   food: 'Dried fish', skin: 'Waterskin', flask: 'Empty waterskin', bandage: 'Bandage', arrows: 'Arrow',
-  wood: 'Wood', stone: 'Stone', fibre: 'Fibre', herb: 'Herb', snare: 'Snare', tonic: 'Tonic', darts: 'Urchin dart',
+  wood: 'Wood', stone: 'Stone', fibre: 'Fibre', herb: 'Herb', snare: 'Snare', tonic: 'Tonic', darts: 'Poison dart',
 };
 // How many of each fit in one pack space, and how many spaces you carry.
 export const STACK = { food: 3, skin: 3, flask: 3, bandage: 3, tonic: 3, snare: 2, arrows: 15, darts: 10, wood: 8, stone: 8, fibre: 8, herb: 8 };
@@ -28,9 +28,9 @@ export const PACK = 12, HOTBAR = 6;
 export const USABLE = ['bandage', 'food', 'skin', 'tonic', 'snare'];
 
 export const BEASTS = {
-  crawler: { name: 'Tidecrawler', hp: 48, dmg: 11, speed: 4.7, sight: 20, cd: 1.5, reach: 1.9 },
-  stalker: { name: 'Fenstalker', hp: 34, dmg: 9, speed: 6.3, sight: 30, cd: 1.1, reach: 1.7, bleed: 0.35 },
-  bogback: { name: 'Bogback', hp: 90, dmg: 16, speed: 3.6, sight: 5.5, cd: 2, reach: 2.2, poison: 6 },
+  crawler: { name: 'Giant crab', hp: 48, dmg: 11, speed: 4.7, sight: 20, cd: 1.5, reach: 1.9 },
+  stalker: { name: 'Wolf', hp: 34, dmg: 8, speed: 6.4, sight: 30, cd: 1.1, reach: 1.7, bleed: 0.35 },
+  bogback: { name: 'Bear', hp: 110, dmg: 18, speed: 4.7, sight: 4.5, cd: 1.8, reach: 2.3, bleed: 0.5 },
 };
 
 export const PERKS = {
@@ -38,10 +38,10 @@ export const PERKS = {
   quickhands: ['Quick hands', 'Bandages heal more, and using supplies takes half the time.'],
   rhythm: ['Rhythm', 'Landing a melee hit gives back half its stamina.'],
   softtread: ['Soft tread', 'Rivals and beasts notice you later.'],
-  hide: ['Salt hide', 'Beasts deal 35% less damage to you.'],
-  redwork: ['Red work', 'Wounds you open bleed twice as long.'],
+  hide: ['Thick hide', 'Beasts deal 35% less damage to you.'],
+  redwork: ['Deep cuts', 'Wounds you open bleed twice as long.'],
   pockets: ['Deep pockets', 'Your pack has four more spaces.'],
-  tidewise: ['Tidewise', 'You always see where the sea will stop next.'],
+  tidewise: ['Tide reader', 'You always see where the sea will stop next.'],
   darling: ['Well backed', 'Start every match with 30 support.'],
   fletcher: ['Fletcher', 'Your arrows never break.'],
   secondwind: ['Second wind', 'Once a match, a killing blow leaves you at 20 health.'],
@@ -51,20 +51,20 @@ export const PERKS = {
 // Things a fallen player can pay for while watching.
 export const DISASTERS = [
   { id: 'aid', name: 'Send aid', cost: 15 }, { id: 'arms', name: 'Send a weapon', cost: 30 },
-  { id: 'squall', name: 'Call a squall', cost: 30 }, { id: 'stalkers', name: 'Loose fenstalkers', cost: 40 },
+  { id: 'squall', name: 'Call a storm', cost: 30 }, { id: 'stalkers', name: 'Release wolves', cost: 40 },
 ];
 
 export const RECIPES = [
   { id: 'bandage', name: 'Bandage',      need: { fibre: 2, herb: 1 }, give: { bandage: 1 } },
-  { id: 'spear',   name: 'Reed spear',   need: { wood: 2, stone: 1 }, weapon: 'spear' },
+  { id: 'spear',   name: 'Spear',   need: { wood: 2, stone: 1 }, weapon: 'spear' },
   { id: 'hatchet', name: 'Hatchet',      need: { wood: 1, stone: 2 }, weapon: 'hatchet' },
   { id: 'bow',     name: 'Bow',          need: { wood: 3, fibre: 3 }, weapon: 'bow' },
   { id: 'arrows',  name: 'Arrows ×5',    need: { wood: 1, stone: 1 }, give: { arrows: 5 } },
   { id: 'snare',   name: 'Snare',        need: { wood: 1, fibre: 2 }, give: { snare: 1 } },
   { id: 'tonic',   name: 'Tonic',        need: { herb: 3 }, give: { tonic: 1 } },
-  { id: 'darts',   name: 'Urchin darts ×4', need: { wood: 1, herb: 2 }, give: { darts: 4 } },
-  { id: 'maul',    name: 'Anchor maul',  need: { wood: 3, stone: 4 }, weapon: 'maul' },
-  { id: 'mace',    name: 'Bell mace',    need: { wood: 2, stone: 3 }, weapon: 'mace' },
+  { id: 'darts',   name: 'Poison darts ×4', need: { wood: 1, herb: 2 }, give: { darts: 4 } },
+  { id: 'maul',    name: 'War hammer',  need: { wood: 3, stone: 4 }, weapon: 'maul' },
+  { id: 'mace',    name: 'Mace',    need: { wood: 2, stone: 3 }, weapon: 'mace' },
   { id: 'tent',    name: 'Shelter',      need: { wood: 4, fibre: 2 }, place: 'tent' },
   { id: 'fire',    name: 'Campfire',     need: { wood: 3 }, place: 'fire' },
 ];
@@ -74,7 +74,7 @@ export const GIFTS = [
   { id: 'medic',   name: 'Three bandages',     cost: 40, inv: { bandage: 3 } },
   { id: 'archer',  name: 'Bow and 12 arrows',  cost: 60, inv: { arrows: 12 }, weapon: 'bow' },
   { id: 'vest',    name: 'Scale vest',         cost: 70, armour: 80 },
-  { id: 'cutlass', name: 'Cutlass',            cost: 85, weapon: 'cutlass' },
+  { id: 'cutlass', name: 'Sword',            cost: 85, weapon: 'cutlass' },
 ];
 
 export const CALLINGS = {
@@ -120,8 +120,8 @@ export const DAY = 760; // seconds in a match's dawn-to-night arc
 // Each arena changes the plants, temperature, thirst, beasts and what falls from the sky.
 // mix: how many of each thing grow. air: degrees added to the day and the night.
 export const ARENAS = {
-  forest: { hue: '#2f7d6d', name: 'Drowned forest', text: 'Dark, close woods full of places to hide. Squalls bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
-    mix: { giant: 215, cypress: 230, coral: 110, rock: 130, fibre: 95, herb: 60, fruit: 65 }, strike: { name: 'lightning', warn: 'A squall blows in. Lightning marks the ground before it hits.', wet: 5, burn: 0 } },
+  forest: { hue: '#2f7d6d', name: 'Drowned forest', text: 'Dark, close woods full of places to hide. Storms bring lightning.', cover: 1, air: [0, 0], thirst: 1, beasts: ['bogback', 'stalker'],
+    mix: { giant: 215, cypress: 230, coral: 110, rock: 130, fibre: 95, herb: 60, fruit: 65 }, strike: { name: 'lightning', warn: 'A storm blows in. Lightning marks the ground before it hits.', wet: 5, burn: 0 } },
   reef: { hue: '#bfe0ec', name: 'Frozen reef', text: 'Snow over dead coral. Light fires or freeze. Ice falls in the whiteouts.', cover: 0.45, air: [-13, -10], thirst: 0.8, beasts: ['stalker', 'stalker'],
     mix: { giant: 45, cypress: 190, coral: 170, rock: 200, fibre: 95, herb: 70, fruit: 55 }, strike: { name: 'falling ice', warn: 'Whiteout. Ice is coming down, so watch for the marks.', wet: 3, burn: 0 } },
   ash: { hue: '#ff6a3a', name: 'Ash coast', text: 'Burnt trunks on black sand. Steam vents burst and set you alight.', cover: 0.6, air: [7, 6], thirst: 1.35, beasts: ['bogback', 'crawler'],

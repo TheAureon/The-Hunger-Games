@@ -19,7 +19,8 @@ An original single-player survival-arena game for the browser. Twenty-four fight
 | Q / F / R | Bandage / eat / waterskin |
 | Tab | Backpack and crafting |
 | L | Lantern: helps you see, and be seen |
-| C, then stay still | Hide in tall grass and rest |
+| C | Crouch to hide |
+| Z | Lie down and rest; time passes until something comes near |
 | T / B | Offer an alliance / ask sponsors for a gift |
 | V | Switch first and third person |
 | P or Esc | Pause |
@@ -34,7 +35,7 @@ Every fighter fights for a home harbour, whose prize is a sea wall. After the cr
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
 
-There are eight arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens, Lantern Town, The Splits, The Tangle, Black Fen) and two match lengths.
+There are eight arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens, Lantern Town, The Splits, The Tangle, Black Fen) and three match lengths.
 
 ## Working on it
 

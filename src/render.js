@@ -184,7 +184,7 @@ export class View {
     // The filter bed: thick kerbs, dark soil, growth in three patches, and a marker at the far end.
     const B = w.bed, cx = (B.x0 + B.x1) / 2, bw = B.x1 - B.x0; add(new THREE.BoxGeometry(bw + 0.4, 0.12, 20.6), mat('#2b2a22'), cx, 0.02, 1.4, false); for (const x of [B.x0 - 0.5, B.x1 + 0.5]) S(lt, 0.8, 0.6, 21, x, 0.3, 1.4);
     this.lampost = watchlamp(LAMP.reach, LAMP.half); this.lampost.position.set(this.sim.watcher.x, 0, this.sim.watcher.z); H.add(this.lampost); const G = this.sim.goal; this.goalMark = part(H, 'ico', [0.24, 0], '#5fe6d0', G.x, 1, G.z, { emissive: '#22d6bd', emissiveIntensity: 2.4 }); part(H, 'box', [0.4, 0.7, 0.4], '#2b3439', G.x, 0.35, G.z);
-    for (const [t, sub, x, z] of [['Trial bell', 'Break the lit fish', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
+    for (const [t, sub, x, z] of [['Trial bell', 'Break the lit fish', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5], ['Wave fight', 'Beat six waves', -15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
   }
   buildSky() {
     this.skyU = { top: { value: C('#3f9fc4') }, low: { value: C('#ffc9a0') }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: C('#fff') }, night: { value: 0 } };
@@ -417,7 +417,7 @@ export class View {
     for (const [o, b] of this.bars) if (!foes.includes(o)) { this.scene.remove(b); this.bars.delete(o); }
     for (const o of foes) {
       let b = this.bars.get(o); if (!b) { b = new THREE.Group(); for (const [c, w, z] of [['#0d0f11', 1.06, 0], ['#e2e3de', 1, 0.004], ['#b5382c', 1, 0.008]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, z ? 0.055 : 0.1), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, fog: false })); m.position.z = z; m.renderOrder = 9 + z * 100; b.add(m); } b.lag = 1; this.bars.set(o, b); this.scene.add(b); }
-      const f = Math.max(0, o.hp / (o.beast ? (o.max || { crawler: 48, stalker: 34, bogback: 90 }[o.kind]) : 100)); b.lag += (f - b.lag) * Math.min(1, dt * 3); if (b.lag < f) b.lag = f; [b.lag, f].forEach((v, i) => { b.children[i + 1].scale.x = Math.max(0.001, v); b.children[i + 1].position.x = (v - 1) / 2; }); b.position.set(o.x, o.y + (o.beast ? 1.75 : 2.3), o.z); b.quaternion.copy(cam.quaternion); b.scale.setScalar(Math.max(0.3, Math.min(1, b.position.distanceTo(cam.position) / 4.5)));
+      const f = Math.max(0, o.hp / (o.beast ? (o.max || { crawler: 48, stalker: 34, bogback: 110 }[o.kind]) : 100)); b.lag += (f - b.lag) * Math.min(1, dt * 3); if (b.lag < f) b.lag = f; [b.lag, f].forEach((v, i) => { b.children[i + 1].scale.x = Math.max(0.001, v); b.children[i + 1].position.x = (v - 1) / 2; }); b.position.set(o.x, o.y + (o.beast ? 1.75 : 2.3), o.z); b.quaternion.copy(cam.quaternion); b.scale.setScalar(Math.max(0.3, Math.min(1, b.position.distanceTo(cam.position) / 4.5)));
     }
     // A glint over the weapon warns that a rival is winding up a heavy blow.
     this.glints ||= new Map();

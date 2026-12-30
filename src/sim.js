@@ -235,7 +235,7 @@ export class Sim {
   kill(t, by, kind) {
     if (t.perks?.has('secondwind') && !t.windUsed) { t.windUsed = true; t.hp = 20; t.bleed = t.poison = 0; this.emit('secondWind', { t }); return; }
     t.alive = false; t.hp = 0; t.diedAt = this.time;
-    if (t.beast) { this.emit('beastDown', { t, by }); if (by && !by.beast) { this.give(by, { food: 1 }); this.addFavour(by, t.kind === 'bogback' ? 15 : 8); } return; }
+    if (t.beast) { this.emit('beastDown', { t, by }); if (by && !by.beast) { this.give(by, { food: 1 }); this.addFavour(by, t.kind === 'bogback' ? 20 : 8); } return; }
     // Hits soon before a drowning or fall still earn the kill.
     this.quiet = this.time;
     const killer = by && !by.beast ? by : null;
@@ -550,7 +550,7 @@ export class Sim {
       let go = null, sp = b.kind === 'bogback' ? 0 : 1.2;
       if (h < this.sea - 0.8) { go = { x: 0, z: 0 }; sp = 4; } else if (prey) { go = prey; sp = K.speed; }
       else { b.wander = (b.wander ?? this.r() * 6) + (this.r() - 0.5) * dt * 3; go = { x: b.x + Math.cos(b.wander), z: b.z + Math.sin(b.wander) }; }
-      // A wounded fenstalker breaks off, then circles back.
+      // A wolf that has bitten breaks off, then circles back.
       if (b.kind === 'stalker' && prey && b.cd > 0.55) { go = { x: b.x * 2 - prey.x + 1, z: b.z * 2 - prey.z }; sp = 4; }
       b.yaw += angDiff(yawTo(b, go), b.yaw) * Math.min(1, dt * 6);
       if (b.rooted > 0) sp = 0;

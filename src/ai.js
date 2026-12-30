@@ -57,7 +57,10 @@ export function think(sim, a) {
 
   if (a.strike = sim.strikes.find(s => !s.done && dist(a, s) < s.r + 1)) { a.plan = { mode: 'dodge', from: a.strike }; return; }
 
-  const crab = sim.beasts.find(b => b.alive && dist(a, b) < (b.kind === 'stalker' ? 9 : 5) && (b.kind !== 'bogback' || b.hp < 90));
+  const crab = sim.beasts.find(b => b.alive && dist(a, b) < (b.kind === 'stalker' ? 9 : 5) && (b.kind !== 'bogback' || b.hp < 110));
+  // Nobody sensible stands near a bear that is still in good health.
+  const bear = sim.beasts.find(b => b.alive && b.kind === 'bogback' && b.hp >= 60 && dist(a, b) < 11);
+  if (bear && !(foe && dist(a, foe) < 5) && a.stam > 8) { a.plan = { mode: 'flee', foe: bear, until: sim.time + 1.8 }; return; }
   if (foe) {
     a.seen = { x: foe.x, z: foe.z, y: foe.y, id: foe.id, t: sim.time };
     const d = dist(a, foe), grudge = a.foes.has(foe.id);
