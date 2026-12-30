@@ -242,6 +242,7 @@ function drawMap() {
   const X = v => ((v + R) / (2 * R)) * S, dot = (o, c, r) => { mapC.fillStyle = c; mapC.fillRect(X(o.x) - r, X(o.z) - r, r * 2, r * 2); }, p = focus || sim.player;
   mapC.drawImage(base, 0, 0, S, S); for (const s of w.springs) if (s.y > sim.sea) dot(s, '#a9d0d8', 2.4); for (const c of w.crates) if (!c.open && c.kind === 'gift') dot(c, '#d0402f', 4); for (const g of sim.gifts) dot(g, '#d0402f', 4); for (const a of sim.actors) if (a.alive && sim.allied(a, p)) dot(a, '#e2e3de', 3.5);
   mapC.save(); mapC.translate(X(p.x), X(p.z)); mapC.rotate(-(mode === 'play' ? view.yaw : p.yaw)); mapC.fillStyle = '#ffffff'; mapC.beginPath(); mapC.moveTo(0, -8); mapC.lineTo(5.5, 6); mapC.lineTo(0, 3); mapC.lineTo(-5.5, 6); mapC.fill(); mapC.restore();
+  mapC.strokeStyle = '#e2e3de'; mapC.lineWidth = 4; mapC.beginPath(); for (const [x, y] of [[30, 0], [120, 0], [150, 30], [150, 120], [120, 150], [30, 150], [0, 120], [0, 30]]) mapC.lineTo(x, y); mapC.closePath(); mapC.stroke(); // eight-sided frame
 }
 
 // ---- loop ----
