@@ -68,7 +68,7 @@ export function think(sim, a) {
   if (foe && !(a.spot?.id === foe.id && sim.time - a.spot.last < 5)) a.spot = { id: foe.id, at: sim.time + sim.diff.react * hands(sim, a) * (a.hurtT < 1 ? 0.6 : (Math.abs(angDiff(yawTo(a, foe), a.yaw)) > 0.7 ? 2 : 1.2) * (sim.isNight() ? 1.4 : 1) * (0.7 + r() * 0.9)), last: sim.time };
   if (foe) { a.spot.last = sim.time; if (sim.time < a.spot.at && dist(a, foe) > 2.5) { a.glance = yawTo(a, foe); a.glanceT = 0.6; foe = null; } }
   // The hunting party, once its members have armed themselves: whoever one of them is fighting, they all fight.
-  const party = a.pact === 'hunt' && sim.clock > 20, mates = party ? sim.actors.filter(o => o !== a && o.alive && o.pact === 'hunt' && dist(a, o) < 22) : [];
+  const party = a.pact === 'hunt' && sim.clock > 5, mates = party ? sim.actors.filter(o => o !== a && o.alive && o.pact === 'hunt' && dist(a, o) < 22) : [];
   if (party && !(foe && dist(a, foe) < 5)) for (const m of mates) if (m.lastFoe?.alive && !sim.allied(a, m.lastFoe) && m.hurtT < 4 && dist(a, m.lastFoe) < 26) { foe = m.lastFoe; a.foes.set(foe.id, sim.time); break; }
   // Defend and follow sworn friends.
   const friend = a.pact ? sim.actors.find(o => o !== a && o.alive && o.pact === a.pact && (!a.isPlayer) && (o.isPlayer || o.id < a.id)) : null;
@@ -83,11 +83,13 @@ export function think(sim, a) {
   if (foe) {
     a.seen = { x: foe.x, z: foe.z, y: foe.y, id: foe.id, t: sim.time };
     const d = dist(a, foe), grudge = a.foes.has(foe.id);
-    const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0) + 0.2 * mates.length;
+    let nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0) + 0.25 * mates.length;
+    // One against a group is a bad bet, and they know it.
+    const gang = foe.pact === 'hunt' && !party ? sim.actors.filter(o => o !== foe && o.alive && o.pact === 'hunt' && dist(o, foe) < 12).length : 0; if (gang) nerve *= 1 - 0.17 * gang;
     const roam = grudge ? (d > 18 && a.hurtT > 6 ? 0 : 26) : 4 + a.aggr * 9 + late * 24;
     const scramble = a.rush && sim.clock < 60 && dist(a, sim.world.hub) < 24;
     const endgame = sim.phase >= 6 || (left <= 3 && sim.phase >= 4);
-    if (endgame || (d < roam && nerve > (a.plan?.mode === 'lurk' ? 0.7 : scramble && a.weapons.length > 1 ? 0.75 : sim.clock < 75 ? 1.15 : 0.92)) || (d < 3 && (a.stam < 20 || nerve > 0.75)) || (grudge && d < 9 && (nerve > 0.5 || a.stam < 40))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
+    if (endgame || (d < roam && nerve > (a.plan?.mode === 'lurk' ? 0.7 : scramble && a.weapons.length > 1 ? 0.75 : sim.clock < 75 ? 1.15 : 0.92)) || (d < (a.work ? 5 : 3) && (a.stam < 20 || nerve > (a.work ? 0.55 : 0.75))) || (grudge && d < 9 && (nerve > 0.5 || a.stam < 40))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
     if (d < 18 && (nerve < (grudge ? 1 : 0.7)) && a.stam > 8) { a.plan = { mode: 'flee', foe, until: sim.time + 2.5 }; return; }
   }
   if (a.plan?.mode === 'flee' && a.plan.until > sim.time) return;
@@ -103,7 +105,7 @@ export function think(sim, a) {
   if (ground < safe) { a.plan = climb(); return; }
   if (friend?.isPlayer && dist(a, friend) > 7) { a.plan = { mode: 'go', to: friend, near: 4.5, run: dist(a, friend) > 13 }; return; }
 
-  if (party && friend && dist(a, friend) > 9) { a.plan = { mode: 'go', to: friend, near: 5, run: dist(a, friend) > 14 && a.stam > 20 }; return; }
+  if (party && sim.clock > 35 && friend && dist(a, friend) > 9) { a.plan = { mode: 'go', to: friend, near: 5, run: dist(a, friend) > 14 && a.stam > 20 }; return; }
 
   // The opening: the bold race for the Breakwater, the rest get clear of it.
   if (sim.clock < 28 && !a.rush && !a.isPlayer) {
@@ -127,12 +129,12 @@ export function think(sim, a) {
   if (!to) to = pick(w.crates, 20, c => c.kind === 'gift' && !c.open);
   if (a.water < 45) to = pick(w.springs, 110);
   if (!to && a.food < 45) to = pick(w.nodes, 80, n => n.type === 'fruit' && n.charges > 0);
-  if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : party && friend ? 14 : 55, c => !c.open);
+  if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : party && friend && sim.clock > 35 ? 14 : 55, c => !c.open);
   if (!to && a.weapons.length === 1) to = pick(w.nodes, 40, n => n.charges > 0 && (a.inv.wood >= 2 ? n.type === 'rock' : n.type === 'cypress' || n.type === 'giant'));
   if (!to && !(a.inv.bandage > 0)) to = pick(w.nodes, 30, n => n.charges > 0 && n.type === (a.inv.herb > 0 ? 'fibre' : 'herb'));
   if (to) { a.plan = { mode: 'errand', to, until: sim.time + 14 + dist(a, to) / 3 }; return; }
   // Whoever leads the hunting party follows signs of the nearest fighter, never knowing quite where they are.
-  if (party && !friend) {
+  if (party && !friend && sim.clock > 35) {
     // Nobody is dragged on while hurt: the leader holds still until the wounded have had time to recover.
     if (!a.foes.size && [a, ...mates].some(m => m.hp < 55) && sim.time > (a.moveOn || 0)) { if (!a.halt) a.halt = sim.time + 20; if (sim.time < a.halt) { a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 1 }; return; } a.halt = 0; a.moveOn = sim.time + 45; }
     if (a.plan?.mode === 'go' && a.plan.track && dist(a, a.plan.to) > 5 && a.plan.until > sim.time) return;
@@ -212,7 +214,7 @@ export function act(sim, a, dt) {
   else if (p.mode === 'climb') { if (Math.hypot(a.x, a.z) > 5) toward(p.to); run = sim.world.height(a.x, a.z) < sim.sea + 3 && a.stam > 15; }
   else if (p.mode === 'errand') {
     if (dist(a, p.to) > (p.to.type === 'giant' ? 2.3 : 1.7)) { toward(p.to); run = sim.clock < 25 && a.stam > 25; }
-    else { a.yaw = yawTo(a, p.to); const i = sim.interact(a); if (i && (i.kind !== 'spring' || a.water > 90)) { a.plan = null; if (sim.clock > 40) a.pause = 0.3 + sim.r() * 1.1; } }
+    else { a.yaw = yawTo(a, p.to); const i = sim.reach(a, dt); if (i && (i.kind !== 'spring' || a.water > 90)) { a.plan = null; if (sim.clock > 40) a.pause = 0.3 + sim.r() * 1.1; } }
   } else if (p.mode === 'go') { if (dist(a, p.to) > p.near) toward(p.to); run = p.run; }
   else if (p.mode === 'roam') { if (dist(a, p.to) > 2) toward(p.to); }
   // Out of a fight they stop to look over what they found, glance about, and never walk a ruler-straight line.

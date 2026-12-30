@@ -56,6 +56,8 @@ export class Sounding {
     f(76, w.name.toUpperCase(), 40, 96); let line = '', y = 152; for (const q of `${w.text} `.split(' ')) { x.font = '700 34px "Saira Condensed","Arial Narrow",sans-serif'; if (x.measureText(line + q).width > 660) { f(34, line, 40, y, '#a9c3c6', 700); y += 42; line = ''; } line += `${q} `; } f(34, line, 40, y, '#a9c3c6', 700);
     f(34, `Fighter from ${this.home}`, 40, 330, '#a9c3c6', 700); f(150, left > 0 ? `0:${String(Math.ceil(left)).padStart(2, '0')}` : 'SEALED', 36, 478, left > 5 ? '#e8f0ef' : '#e2705f'); this.tex.needsUpdate = true; this.shown = Math.ceil(left);
   }
+  // Hold E: true on the step the item comes free.
+  reach(dt) { if (!this.near || this.took) { this.grab = 0; return false; } this.grab = (this.grab || 0) + dt; return this.grab >= 0.5 && this.take(); }
   take() { const q = this.near; if (!q || this.took || this.up >= 0) return false; this.took = q; const p = this.sim.player; p.inv[q.id] = (p.inv[q.id] || 0) + 1; return true; }
   talk(text) { this.say = { name: '', text }; this.sayT = 4; }
   // move: x and z from the keys, already in the range -1 to 1.

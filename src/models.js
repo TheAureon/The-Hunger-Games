@@ -100,6 +100,7 @@ export class Person {
     if (a.speed > 5) { r = -s * 1.05 + 0.25; l = s * 1.05 + 0.25; tw = s * 0.16; }
     if (air) { to(this.legR, 'x', 0.75); to(this.legL, 'x', -0.25); to(this.legR.knee, 'x', -1.1); to(this.legL.knee, 'x', -0.6); r = 0.7; l = -0.5; rz = 0.55; lz = -0.55; this.drop = 0.16; } else if (this.drop > 0) this.drop = Math.max(0, this.drop - dt * 0.7);
     if (a.crouch) lean = a.resting ? -0.25 : -0.5;
+    if (a.work) { const q = Math.sin(time * 11) * 0.16; lean = -0.72; r = 1.25 + q; l = 1.25 - q; rz = -0.12; lz = 0.12; }
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
     if (a.hurtT < 0.22) { lean += 0.45 * (1 - a.hurtT / 0.22); tw = 0.3; }
     if (a.dodge > 0) { lean = -0.9; r = -0.9; l = -0.9; }

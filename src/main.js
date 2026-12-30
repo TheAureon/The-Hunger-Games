@@ -14,7 +14,7 @@ import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('conquest.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('conquest.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide'], ['Z', 'Lie down and rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow. Strike at a sprint or in a jump to hit harder'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['G', 'Throw your knife, hatchet, spear or trident, then pick it up again. Aim for the head'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from water bottle'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide'], ['Z', 'Lie down and rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow. Strike at a sprint or in a jump to hit harder'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['G', 'Throw your knife, hatchet, spear or trident, then pick it up again. Aim for the head'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E, held', 'Pick up, gather, open or drink. Heavy things take longer, and being hit stops you'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from water bottle'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
 document.querySelectorAll('.keys').forEach(d => (d.innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')));
 
 let view;
@@ -73,9 +73,10 @@ function begin(yard = false) {
 }
 function arrive() { view.ride = null; view.sound = new Sounding(sim, home); view.yaw = 0; view.pitch = 0; setMode('sound'); sfx.gate(); soundHud(); }
 // The Sounding Room: walk about, take one thing, step into the lock.
+const bar = k => (k > 0 ? `<i class="grab"><u style="transform:scaleX(${Math.min(1, k).toFixed(2)})"></u></i>` : '');
 function soundHud() {
   const r = view.sound; $('aboard').textContent = r.up >= 0 ? (r.up < 2.9 ? 'The lock is sealed' : 'Going up') : r.t < 4 ? 'The start room, under the arena' : r.t < LIMIT ? 'Step into the Sea Lock' : 'Out of time';
-  setHTML('facing', r.near ? `<kbd>E</kbd> Take ${r.near.name}<br>You can only take one` : ''); setHTML('spoken', r.say ? `<b>${r.say.name}</b>${r.say.text}` : '');
+  setHTML('facing', r.near ? `<kbd>E</kbd> Hold to take ${r.near.name}<br>You can only take one${bar((r.grab || 0) / 0.5)}` : ''); setHTML('spoken', r.say ? `<b>${r.say.name}</b>${r.say.text}` : '');
   setHTML('ridekeys', r.up < 0 ? '<span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Walk</span><span><kbd>Space</kbd> Skip</span>' : '<span><kbd>Space</kbd> Skip</span>'); $('glare').style.opacity = r.glare || 0;
 }
 // What you can see and do on the crossing.
@@ -112,7 +113,7 @@ addEventListener('keydown', e => {
   if (mode === 'sheet' && e.code === 'Escape') return closeSheet();
   if (mode === 'pause' && (e.code === 'KeyP') && !e.repeat) return resume();
   if ((mode === 'sound' || mode === 'ride') && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); if (!e.repeat) mode === 'ride' ? arrive() : land(); return; }
-  if (mode === 'sound') { keys.add(e.code); if (/^(Tab|Arrow)/.test(e.code)) e.preventDefault(); if (e.code === 'KeyE' && !e.repeat && view.sound.take()) sfx.pick(); return; }
+  if (mode === 'sound') { keys.add(e.code); if (/^(Tab|Arrow)/.test(e.code)) e.preventDefault(); return; }
   if (mode === 'ride') { if (e.code === 'KeyT' && !e.repeat) gesture('nod'); return; }
   if (mode === 'watch') { if (e.code === 'Escape') return setMode('end'); if (e.code === 'KeyA' || e.code === 'ArrowLeft') return cycle(-1); if (e.code === 'KeyD' || e.code === 'ArrowRight') return cycle(1); const n = /^Digit(\d)$/.exec(e.code)?.[1]; if (n) meddle(n - 1); return; }
   if (mode !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -178,6 +179,7 @@ function handle(e) {
     case 'swing': sfx.swing(vol(e.a)); break; case 'shoot': if (mine) tick('shots'); sfx.shoot(vol(e.a)); break;
     case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (e.by === me) { mark(e.blocked ? 'blk' : e.t.hp <= 0 ? 'down' : 'hit'); stop = e.heavy ? 0.09 : e.blocked ? 0.03 : 0.045; view.shake = Math.max(view.shake, e.heavy ? 0.5 : 0.15); if (e.heavy) sfx.thunder(0.25); } if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.by === me || e.t === me) view.number(e.t.x, y + 0.75, e.t.z, Math.max(1, Math.round(e.n)), e.t === me ? '#d2493b' : e.blocked ? '#8fa3a6' : '#eceee9', e.heavy || e.by?.attack?.combo === 2); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { if (!e.blocked) { const w = $('wound'); w.className = ''; void w.offsetWidth; w.className = 'on'; } view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
     case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => WEAPONS[w]?.name || 'Scale vest'), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; l.length ? l.forEach(x => note(x)) : note('Empty'); } break;
+    case 'work': if (mine) sfx.step(0.9); else if (e.a) near('step', vol(e.a) * 0.6, 0); break;
     case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); note(`${ITEMS[k]} ×${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
     case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { tick('crafts'); sfx.craft(); note(`Made: ${e.r.name}`); } break;
@@ -260,7 +262,7 @@ function hud() {
   setHTML('belt', p.hot.map((h, i) => { const w = h && WEAPONS[h], n = !h ? '' : w ? (w.ammo ? p.inv[w.ammo] || 0 : '') : p.inv[h] || 0, has = w ? p.weapons.includes(h) : n > 0; return `<span class="${h && h === p.weapon ? 'on' : has ? '' : 'none'}"><em>${i + 1}</em>${n === '' ? '' : `<b>${n}</b>`}${h ? pic(h) : ''}</span>`; }).join('') + `<span class="bag"><em>Tab</em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V3h6v3M6 6h12l2 4v11H4V10zM4 13h16M10 13v3h4v-3"/></svg></span>`);
   $('keys2').className = sim.time > 40 ? 'off' : ''; setHTML('keys2', `<kbd>M</kbd> Map<br><kbd>Z</kbd> Rest<br>${WEAPONS[p.weapon].toss ? '<kbd>G</kbd> Throw<br>' : ''}<kbd>L</kbd> Lantern ${p.lantern ? 'on' : 'off'}`);
   setHTML('favour', `<b>${Math.round(p.favour)}</b> support`);
-  const i = sim.interactable(p); setHTML('prompt', i && p.alive && !count && panel !== 'pack' ? `<kbd>E</kbd> ${i.act}` : '');
+  const i = sim.interactable(p); setHTML('prompt', i && p.alive && !count && panel !== 'pack' ? `<kbd>E</kbd> ${sim.grabTime(p, i) > 0 ? `Hold: ${i.act.toLowerCase()}` : i.act}${p.work ? bar(p.work.t / p.work.dur) : ''}` : '');
   const f = p.alive ? view.lookedAt() : null, ally = f && !f.beast && sim.allied(p, f), near = f && Math.hypot(f.x - p.x, f.z - p.z) < 16, known = near || ally || yard;
   setHTML('target', !f || !known ? '' : f.beast ? f.name : f.spar ? 'Sparring partner' : yard === 'hall' ? TRAITS[f.trait].name : `<b>${f.name}</b> of ${f.home}, ${f.pact === 'hunt' ? 'hunting party' : TRAITS[f.trait].name.toLowerCase()}, ${f.hp > 75 ? 'healthy' : f.hp > 40 ? 'wounded' : 'badly hurt'}${ally ? ', your ally' : near && f.pact !== 'hunt' && !sim.pactsOver && !yard ? '<br><kbd>T</kbd> Offer an alliance' : ''}`);
   const x = $('cross'); x.className = (p.drawing ? 'draw ' : '') + (f && !ally ? 'foe' : ''); x.style.setProperty('--d', `${34 - p.draw * 24}px`);
@@ -311,13 +313,13 @@ function advance(dt) {
   if (mode === 'ride') { for (const e of view.ride.events.splice(0)) ({ thunder: () => sfx.thunder(0.7), klaxon: sfx.klaxon, gate: sfx.gate, engine: sfx.engine, idle: sfx.idle })[e](); rideHud(); if (view.ride.t >= RIDE) arrive(); return; }
   if (mode === 'sound') {
     const r = view.sound; for (const e of r.events.splice(0)) ({ step: () => sfx.step(0.7), tick: () => sfx.drum(2), seal: sfx.gate, flood: sfx.flood, lift: sfx.lift, hatch: sfx.klaxon })[e]();
-    r.move = { x: (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), z: (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) }; soundHud(); if (r.done) land(); return;
+    r.move = { x: (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), z: (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) }; if (keys.has('KeyE')) { if (r.reach(dt)) sfx.pick(); } else r.grab = 0; soundHud(); if (r.done) land(); return;
   }
   if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); } if (count > 1) return; }
   // Lie low somewhere safe and the hours slip by; anything moving nearby wakes you.
   const calm = mode === 'play' && p.alive && p.still > 3 && !sim.world.yard && sim.squall <= 0 && p.bleed <= 0 && p.burn <= 0 && p.poison <= 0 && p.warmth > 12 && p.food > 8 && p.water > 8 && !tideNear() && ![...sim.actors, ...sim.beasts].some(o => o !== p && o.alive && !sim.allied(p, o) && Math.hypot(o.x - p.x, o.z - p.z) < 24);
   if (calm !== asleep) { asleep = calm; if (!calm && p.alive && p.crouch) { sfx.pick(); toast(lie && [...sim.actors, ...sim.beasts].some(o => o !== p && o.alive && !sim.allied(p, o) && Math.hypot(o.x - p.x, o.z - p.z) < 24) ? 'Something is close. You wake.' : 'You wake up.'); } } $('rest').className = calm ? 'on' : ''; if (calm) setHTML('rest', `<b>Resting</b>${dayClock()}<i><u style="transform:scaleX(${(1 - p.fatigue / 100).toFixed(2)})"></u></i><small>Energy ${Math.round(100 - p.fatigue)}. Press Z or move to get up.</small>`);
-  acc += dt * (calm ? 6 : 1); while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
+  acc += dt * (calm ? 6 : 1); while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.reach(p, STEP); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
   if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.1) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
   if (mode === 'play' || mode === 'watch') listen(dt); ambience(1 - sim.living().length / sim.actors.length, sim.squall > 0, sim.isNight(), !sim.world.yard && sim.world.arena.cover > 0.5);
   if (endT > 0 && (endT -= dt) <= 0) { document.exitPointerLock?.(); if (mode === 'play') { setMode('end'); $('again').focus(); } }

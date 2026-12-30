@@ -16,7 +16,7 @@ An original single-player survival-arena game for the browser. Twenty-four fight
 | Right mouse | Block |
 | 1–6 | Use a hotbar slot |
 | Wheel | Change weapon |
-| E | Gather, open crates, drink from springs |
+| E (hold) | Pick up, gather, open crates, drink from springs. Heavier things take longer |
 | Q / F / R | Bandage / eat / waterskin |
 | Tab | Backpack and crafting |
 | L | Lantern: helps you see, and be seen |

@@ -162,4 +162,11 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const s = new Sim({ seed: 8, autopilot: true }), n = () => s.living().filter(a => a.pact === 'hunt').length; assert.equal(n(), 4);
   let over = false; for (let i = 0; i < 60 * 1500 && !s.over; i++) { s.step(1 / 60, null); s.events.length = 0; if (s.living().length <= 7) { assert.equal(n(), 0); over = true; } } assert(s.over && over);
 }
+{ // Picking things up takes time that depends on the thing, and a blow or letting go starts it over
+  const s = new Sim({ seed: 5 }), p = s.player; s.actors.length = 1; s.beasts.length = 0; s.world.crates.length = s.world.nodes.length = s.world.springs.length = 0; s.world.height = () => 20; s.time = 5; Object.assign(p, { x: 40, z: 40, y: 20 });
+  const lay = o => { s.world.crates.length = 0; const c = { kind: 'drop', inv: {}, tier: 1, open: false, x: 40, z: 39, y: 20, ...o }; s.world.crates.push(c); p.weapons = ['fists']; p.weapon = 'fists'; p.work = null; p.useCd = 0; p.hurtT = 9; return c; }, hold = n => { let i = 0; for (; i < n; i++) { if (s.reach(p, 1 / 60)) break; s.step(1 / 60, idle); } return i / 60; };
+  lay({ weapon: 'knife' }); const quick = hold(300); lay({ weapon: 'maul' }); const slow = hold(300); lay({ kind: 'crate' }); const box = hold(300); assert(quick > 0.2 && slow > quick * 2 && box > slow);
+  const c = lay({ weapon: 'maul' }); hold(50); assert(p.work); s.damage(p, 1, null, 'x'); assert(!p.work && !c.open); hold(10); assert(!p.work); hold(40); assert(p.work && !c.open);
+  for (let i = 0; i < 10; i++) s.step(1 / 60, idle); assert(!p.work);
+}
 console.log('ok');

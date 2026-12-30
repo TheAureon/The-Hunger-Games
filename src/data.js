@@ -28,6 +28,12 @@ export const STACK = { food: 3, skin: 3, flask: 3, bandage: 3, tonic: 3, snare: 
 export const PACK = 12, HOTBAR = 6;
 export const USABLE = ['bandage', 'food', 'skin', 'tonic', 'snare'];
 
+// Seconds of holding E to pick up, gather or open something. Heavier and bulkier things take longer.
+export const GRAB = { knife: 0.3, darts: 0.3, twins: 0.45, hatchet: 0.5, cutlass: 0.5, spear: 0.6, mace: 0.6, bow: 0.6, trident: 0.7, glaive: 0.8, axe: 0.9, maul: 1.1,
+  food: 0.3, skin: 0.35, flask: 0.3, bandage: 0.25, tonic: 0.25, arrows: 0.3, snare: 0.5, herb: 0.3, fibre: 0.35, wood: 0.5, stone: 0.6 };
+export const GATHER = { herb: 0.7, fruit: 0.8, fibre: 0.9, giant: 1.4, cypress: 1.4, coral: 1.4, rock: 1.8 };
+export const OPEN = { crate: 1.5, gift: 2.5, spring: 1.2 };
+
 export const BEASTS = {
   crawler: { name: 'Giant crab', hp: 48, dmg: 11, speed: 4.7, sight: 20, cd: 1.5, reach: 1.9 },
   stalker: { name: 'Wolf', hp: 34, dmg: 8, speed: 6.4, sight: 30, cd: 1.1, reach: 1.7, bleed: 0.35 },
@@ -36,7 +42,7 @@ export const BEASTS = {
 
 export const PERKS = {
   coldblood: ['Cold blood', 'You lose warmth half as fast.'],
-  quickhands: ['Quick hands', 'Bandages heal more, and using supplies takes half the time.'],
+  quickhands: ['Quick hands', 'Bandages heal more, and using supplies takes half the time. You also pick things up a third faster.'],
   rhythm: ['Rhythm', 'Landing a melee hit gives back half its stamina.'],
   softtread: ['Quiet steps', 'Rivals and beasts notice you later.'],
   hide: ['Thick hide', 'Beasts deal 35% less damage to you.'],

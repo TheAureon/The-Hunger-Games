@@ -1,5 +1,5 @@
 // Match rules. No rendering or DOM here, so whole matches can run headless in tests.
-import { HOMES, ITEMS } from './data.js';
+import { GRAB, GATHER, OPEN, HOMES, ITEMS } from './data.js';
 import { World, rng } from './world.js';
 import { WEAPONS, RECIPES, GIFTS, RIVALS, TRAITS, DIFFICULTY, TIDES, STACK, PACK, HOTBAR, USABLE, BEASTS } from './data.js';
 import { think, act } from './ai.js';
@@ -59,7 +59,7 @@ export class Sim {
     const free = this.actors.slice(1).sort(() => this.r() - 0.5);
     for (let i = 0; i < 3; i++) { const a = free.pop(), b = free.pop(); a.pact = b.pact = 'r' + i; }
     // The hunting party: the four boldest of the rest. They take the best gear, move together and turn on each other late.
-    for (const a of free.sort((a, b) => b.aggr - a.aggr).slice(0, 4)) { a.pact = 'hunt'; a.rush = true; a.hands = 0.7 + this.r() * 0.2; }
+    for (const a of free.sort((a, b) => b.aggr - a.aggr).slice(0, 4)) { a.pact = 'hunt'; a.rush = true; a.armour = 60; a.hands = 0.7 + this.r() * 0.2; }
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
   living() { return this.actors.filter(a => a.alive); }
@@ -121,7 +121,7 @@ export class Sim {
       if (len > 1) { dx /= len; dz /= len; }
       const canRun = run && a.stam > 1 && a.tired <= 0 && a.leg <= 0 && !a.crouch && !a.blocking && !a.drawing;
       sp = a.crouch ? 2.1 : a.blocking || a.drawing ? 2.6 : canRun ? 7.6 : 4.9;
-      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= a.attack.charge > 0 && !a.attack.hit ? 0.55 : a.attack.dur > 0.8 ? 0.65 : 0.82; if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
+      if (a.attack && !WEAPONS[a.weapon].ranged) sp *= a.attack.charge > 0 && !a.attack.hit ? 0.55 : a.attack.dur > 0.8 ? 0.65 : 0.82; if (a.work) sp = Math.min(sp, 1.2); if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
       if (!a.swimming && w.arena.mire) sp *= 1 - 0.45 * w.mire(a.x, a.z);
       const rise = (w.height(a.x + dx, a.z + dz) - ground);
       if (!a.swimming && rise > 0) sp *= Math.max(0.4, 1 - rise * 0.45);
@@ -238,7 +238,7 @@ export class Sim {
       if (src.stagger) { t.rooted = Math.max(t.rooted || 0, src.stagger); if (!t.beast) t.attack = null; }
     }
     if (by && kind !== 'snare') { this.shove(t, by.x, by.z, (blocked ? 1.2 : 1.6) + Math.min(3, n / 12) + (by.attack?.combo === 2 ? 2 : 0) + (by.heavy ? 3 : 0)); if (by.heavy && !blocked) t.rooted = Math.max(t.rooted || 0, 0.45); }
-    t.hp -= n; t.hurtT = 0; t.healLeft *= 0.5; t.lastHit = kind;
+    t.work = null; t.hp -= n; t.hurtT = 0; t.healLeft *= 0.5; t.lastHit = kind;
     this.emit('hit', { t, by, n, kind, blocked, heavy: !!by?.heavy });
     if (by && !by.beast && !t.beast) {
       t.foes.set(by.id, this.time); t.lastFoe = by;
@@ -309,7 +309,7 @@ export class Sim {
     let best = null, bd = 9;
     const consider = (o, r, act, kind) => {
       if (!near(o, r)) return;
-      const d = Math.hypot(o.x - a.x, o.z - a.z) + Math.abs(angDiff(yawTo(a, o), a.yaw)) * 0.5 - (kind === 'crate' ? 1 : 0);
+      const d = Math.hypot(o.x - a.x, o.z - a.z) + Math.abs(angDiff(yawTo(a, o), a.yaw)) * 0.5 - (kind === 'crate' ? 1 : 0) - (a.work?.o === o ? 3 : 0);
       if (d < bd) { bd = d; best = { o, act, kind }; }
     };
     for (const c of this.world.crates) if (!c.open) consider(c, 2.3, c.kind === 'rack' ? `Take the ${WEAPONS[c.weapon].name.toLowerCase()}` : c.kind === 'drop' ? `Pick up ${(c.weapon ? WEAPONS[c.weapon].name : ITEMS[Object.keys(c.inv)[0]]).toLowerCase()}` : c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
@@ -320,6 +320,29 @@ export class Sim {
       consider(n, 2.4, { giant: 'Cut wood', cypress: 'Cut wood', coral: 'Cut wood', rock: 'Break stone', fibre: 'Pull fibre', herb: 'Pick herbs', fruit: 'Eat fruit' }[n.type], 'node');
     }
     return best;
+  }
+  // How long this takes to pick up, search or gather.
+  grabTime(a, { o, kind }) {
+    let t = 0;
+    if (kind === 'node') t = GATHER[o.type];
+    else if (kind === 'spring') t = OPEN.spring;
+    else if (kind === 'crate') {
+      if (o.kind === 'rack' || o.kind === 'drop') t = GRAB[o.weapon || Object.keys(o.inv)[0]] || 0.4;
+      else if (o.kind === 'pack') t = Math.min(2.4, 0.7 + 0.2 * ((o.weapons?.length || 0) + Object.values(o.inv).filter(n => n > 0).length + (o.armour ? 1 : 0)));
+      else t = o.kind === 'gift' ? (o.air ? OPEN.gift : OPEN.crate) : OPEN.crate + (o.tier - 1) * 0.25;
+    }
+    return a.perks.has('quickhands') ? t * 0.67 : t;
+  }
+  // Called every step that someone keeps at it. Moving off, fighting or being hit starts it over.
+  reach(a, dt) {
+    if (a.useCd > 0 || a.hurtT < 0.35 || a.attack || a.drawing || a.blocking || a.dodge > 0) { a.work = null; return null; }
+    const i = this.interactable(a); if (!i) { a.work = null; return null; }
+    const dur = this.grabTime(a, i);
+    if (dur > 0) {
+      if (a.work?.o !== i.o) { a.work = { o: i.o, t: 0, dur }; this.emit('work', { a, kind: i.kind, o: i.o }); }
+      a.work.at = this.time; a.work.t += dt; if (a.work.t < dur) return null;
+    }
+    const done = this.interact(a); a.work = null; if (dur > 0) a.useCd = 0.2; return done;
   }
   interact(a) {
     if (a.useCd > 0) return null;
@@ -522,6 +545,7 @@ export class Sim {
   }
   maxStam(a) { return 100 - Math.max(0, a.fatigue - 40) * 0.95; }
   upkeep(a, dt) {
+    if (a.work && this.time - a.work.at > 0.04) a.work = null;
     a.hurtT += dt; a.useCd -= dt; a.rooted -= dt; a.dodge -= dt; a.dodgeCd = (a.dodgeCd || 0) - dt; a.tired -= dt; a.recoil -= dt; a.spent -= dt; if (a.blocking) { if (a.guardT > 8) a.guardT = a.lowT > 0.45 && a.isPlayer ? 0 : 1; a.guardT = Math.min(8, a.guardT + dt); a.lowT = 0; } else { a.guardT = 9; a.lowT += dt; }
     if (a.attack) {
       // Holding the button at the top of a swing winds it up into a heavy blow.
