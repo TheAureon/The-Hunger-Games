@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Person, part, crate } from './models.js';
 
-export const RIDE = 32, GATE = 26.5, LOOKS_LEFT = 3;
+export const RIDE = 17, GATE = 13, HORN = GATE - 1.9, LOOKS_LEFT = 3;
 const FACE = -Math.PI / 2, SEAT = 0.92; // you sit on the port bench, looking across
 const TALK = {
   steadfast: ['When the ramp drops, bend your knees. The first step is the deep one.', 'My daughter tied this scarf. I mean to bring it home.', 'If you see me out there, I will not lie to you.'],
@@ -60,7 +60,7 @@ export class Ride {
     for (const o of this.folk.slice(1)) { v.set(o.x, 1.3, o.z).sub(this.eye); const L = v.length(), a = Math.acos(Math.min(1, v.dot(f) / L)) - 0.12 / L; if (L > 0.9 && a < bd) { bd = a; best = o; } }
     return best;
   }
-  speak(o, text) { this.say = o.a; this.text = text; this.sayT = 4.6; this.sayFor = this.t; o.gaze = 1; o.gazeT = 4; }
+  speak(o, text) { this.say = o.a; this.text = text; this.sayT = 3.6; this.sayFor = this.t; o.gaze = 1; o.gazeT = 4; }
   gesture(kind) {
     const o = this.target; if (!o || this.left < 1 || this.done.has(o)) return null;
     this.done.add(o); this.left--; const r = this.sim.greet(o.a, kind); o.act = kind === 'nod' ? (o.a.trait === 'proud' ? 'scoff' : 'nod') : o.a.trait === 'wary' ? 'shrink' : 'lean'; o.actT = 2.2; o.mark = kind;
@@ -70,14 +70,14 @@ export class Ride {
     const t = (this.t += dt), roll = Math.sin(t * 0.9) * 0.022 + Math.sin(t * 2.3) * 0.01, cam = view.camera, open = Math.max(0, Math.min(1, (t - GATE) / 1.6));
     this.sayT -= dt; if (this.sayT <= 0) this.say = null;
     const step = (at, f) => { if (t >= at && t - dt < at) f(); };
-    for (const at of [8.5, 19.5]) step(at, () => { this.lurch = 1; this.flash = 1; this.events.push('thunder'); });
-    for (const at of [5.5, 12, 17.5, 22]) step(at, () => { if (this.say) return; const l = this.folk.slice(1).filter(o => o.side > 0 && Math.abs(o.z - this.eye.z) < 3 && !o.spoke && !this.done.has(o)); if (l.length) { const o = pickOne(l); o.spoke = true; this.speak(o, pickOne(TALK[o.a.trait])); } });
-    for (const at of [24.6, 25.5]) step(at, () => this.events.push('klaxon')); step(GATE, () => this.events.push('gate')); if ((this.beat -= dt) < 0) { this.beat = 0.45; this.events.push(t > GATE + 1 ? 'idle' : 'engine'); }
+    for (const at of [6.5]) step(at, () => { this.lurch = 1; this.flash = 1; this.events.push('thunder'); });
+    for (const at of [3, 8.5]) step(at, () => { if (this.say) return; const l = this.folk.slice(1).filter(o => o.side > 0 && Math.abs(o.z - this.eye.z) < 3 && !o.spoke && !this.done.has(o)); if (l.length) { const o = pickOne(l); o.spoke = true; this.speak(o, pickOne(TALK[o.a.trait])); } });
+    for (const at of [HORN, HORN + 0.9]) step(at, () => this.events.push('klaxon')); step(GATE, () => this.events.push('gate')); if ((this.beat -= dt) < 0) { this.beat = 0.45; this.events.push(t > GATE + 1 ? 'idle' : 'engine'); }
     this.lurch = Math.max(0, this.lurch - dt * 0.8); this.flash = Math.max(0, this.flash - dt * 1.8);
     const jolt = Math.sin(t * 17) * this.lurch * this.lurch * 0.05; this.hull.rotation.z = roll + jolt; this.hull.rotation.x = Math.sin(t * 0.52) * 0.018;
     this.hull.position.y = Math.sin(t * 61) * 0.0022 + Math.sin(t * 3.1) * 0.012; // engine shiver, and the skirt riding the swell
     const cut = this.lurch > 0.35 && Math.sin(t * 40) > 0 ? 0.25 : 1; for (const { m, l } of this.lamps) { l.intensity = 7 * cut; m.material.emissiveIntensity = 2.4 * cut; }
-    const warn = t > 24.6 ? 0.5 + 0.5 * Math.sin((t - 24.6) * 9) : 0; this.alarm.material.emissiveIntensity = 0.4 + warn * 5; this.red.intensity = warn * 22 * (1 - open); this.fan.rotation.z += dt * 17;
+    const warn = t > HORN ? 0.5 + 0.5 * Math.sin((t - HORN) * 9) : 0; this.alarm.material.emissiveIntensity = 0.4 + warn * 5; this.red.intensity = warn * 22 * (1 - open); this.fan.rotation.z += dt * 17;
     for (const q of this.streaks) { const u = q.userData; u.p = (u.p + dt * u.v * (1 - open * 0.95)) % 2; q.position.x = (u.p - 1) * -u.s * 0.72; q.visible = Math.abs(q.position.x) < 0.5; }
     for (const m of this.ports) m.material.color.set('#4d6a76').lerp(WHITE, this.flash);
     this.gate.rotation.x = -1.5 * open * open * (3 - 2 * open); this.dawn.visible = open > 0; this.day.intensity = open * 16;
@@ -95,7 +95,7 @@ export class Ride {
     if (o.actT > 0) o.actT -= dt; else o.act = null;
     let lean = -0.12, turn = 0, nod = 0.1, r = 0.72, l = 0.72, rz = 0.06, lz = -0.06; const T = me ? 'steadfast' : o.a.trait;
     if (T === 'wary') { lean = -0.42; r = l = 0.95; rz = -0.32; lz = 0.32; nod = 0.2; } if (T === 'proud') { lean = 0.06; r = l = 1.05; rz = -0.75; lz = 0.75; nod = -0.08; } if (T === 'opportunist') { lean = 0.02; r = 2.75; rz = 0.12; }
-    if (o.gaze === 1 || this.t > GATE - 1.9) { const q = this.t > GATE - 1.9 ? { x: 0, z: -7 } : this.eye, d = Math.atan2(-(q.x - o.x), -(q.z - o.z)) - o.yaw; turn = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(d), Math.cos(d)))); nod = 0; } else if (o.gaze === 2) turn = o.side2 || 0; else nod -= 0.32;
+    if (o.gaze === 1 || this.t > HORN) { const q = this.t > HORN ? { x: 0, z: -7 } : this.eye, d = Math.atan2(-(q.x - o.x), -(q.z - o.z)) - o.yaw; turn = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(d), Math.cos(d)))); nod = 0; } else if (o.gaze === 2) turn = o.side2 || 0; else nod -= 0.32;
     if (o.act === 'nod') nod = -0.35 * Math.max(0, Math.sin(o.actT * 7)); if (o.act === 'lean') { lean = -0.5; r = l = 0.6; nod = 0.4; } if (o.act === 'shrink') { lean = -0.6; turn = 1; nod = -0.5; } if (o.act === 'scoff') { turn = -0.9; nod = 0.25; }
     to(p.body, 'x', lean + b * 0.02 + this.lurch * 0.1); to(p.body, 'z', -roll * 1.5 * o.side); if (!me) { to(p.head, 'y', turn); to(p.head, 'x', nod - lean * 0.6); }
     if (me) { r = l = 0.62; rz = -0.12; lz = 0.12; } to(p.armR, 'x', r + b * 0.02); to(p.armL, 'x', l + b * 0.02); to(p.armR, 'z', rz); to(p.armL, 'z', lz);

@@ -6,7 +6,7 @@ import { HOMES } from './data.js';
 import { Cast } from './cast.js';
 import { Hall } from './hall.js';
 import { icons } from './models.js';
-import { Ride, RIDE, GATE, skill } from './ride.js';
+import { Ride, RIDE, GATE, HORN, skill } from './ride.js';
 import { Yard, TRIAL } from './yard.js';
 import * as P from './profile.js';
 import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
@@ -23,7 +23,7 @@ let arena = store.get('arena', 'forest'), pace = store.get('pace', 'short'); if 
 const PIC = icons(['fists', ...Object.keys(WEAPONS).filter(w => w !== 'fists'), ...Object.keys(ITEMS).filter(k => k !== 'darts')]), pic = id => `<img src="${PIC[id]}" alt="">`;
 if (!CALLINGS[calling]) calling = 'diver'; if (!DIFFICULTY[level]) level = 'rough';
 let prof = P.clean(store.get('profile', null)), introT = 0, picked = null, watchT = 0;
-const INTRO = 11, saveProf = () => store.set('profile', prof);
+const INTRO = 9, saveProf = () => store.set('profile', prof);
 let home = store.get('home', null); if (!HOMES.includes(home)) store.set('home', (home = HOMES[Math.floor(Math.random() * HOMES.length)]));
 let cast = null, sayT = 0, showMap = store.get('map', false);
 let run = {}, sheet = null, sheetFrom = 'menu', stop = 0; // run: totals from this match that count towards challenges
@@ -74,11 +74,11 @@ function arrive() { view.ride = null; introT = 0; view.stageIntro(0); setMode('i
 // What you can see and do on the crossing.
 function rideHud() {
   const r = view.ride, o = r.target, t = r.t, seen = o && r.done.has(o);
-  $('aboard').textContent = t < 5 ? 'Aboard the hovercraft Long Patience' : t < 11 ? 'These are the people you will have to outlive.' : t < 24.6 ? '' : t < GATE ? 'The horn. Get ready.' : 'The ramp is down!';
+  $('aboard').textContent = t < 3.5 ? 'Aboard the hovercraft Long Patience' : t < 8 ? 'These are the people you will have to outlive.' : t < HORN ? '' : t < GATE ? 'The horn. Get ready.' : 'The ramp is down!';
   setHTML('facing', !o || t > GATE ? '' : `<b>${o.a.name}</b>${o.a.home}<br>${TRAITS[o.a.trait].name}. ${skill(o.a)}.${seen ? `<br><em>${o.mark === 'nod' ? (o.a.trait === 'proud' ? 'Not interested' : 'More likely to swear a pact') : o.a.trait === 'wary' ? 'Will keep away from you' : 'Will come looking for you'}</em>` : ''}`);
   setHTML('spoken', r.say ? `<b>${r.say.name}</b>${r.text}` : '');
   setHTML('ridekeys', t > GATE ? '' : `${r.left ? `<span><kbd>T</kbd> Nod</span><span><kbd>Click</kbd> Stare down</span><span>${r.left} ${r.left === 1 ? 'look' : 'looks'} left</span>` : ''}<span><kbd>Space</kbd> Skip</span>`);
-  $('glare').style.opacity = Math.max(0, Math.min(1, (t - GATE - 2.6) / 2.2));
+  $('glare').style.opacity = Math.max(0, Math.min(1, (t - GATE - 2.2) / 1.6));
 }
 function gesture(kind) { const r = view.ride?.gesture(kind); if (r) (r === 'warm' ? sfx.sworn : r === 'grudge' ? () => sfx.drum(3) : sfx.pick)(); }
 function land() { view.ride = null; view.stageIntro(1); const b = sim.world.barge, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is in the wreck. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
@@ -270,7 +270,7 @@ function advance(dt) {
   if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
   if (stop > 0) { stop -= dt; return; }
   if (mode === 'ride') { for (const e of view.ride.events.splice(0)) ({ thunder: () => sfx.thunder(0.7), klaxon: sfx.klaxon, gate: sfx.gate, engine: sfx.engine, idle: sfx.idle })[e](); rideHud(); if (view.ride.t >= RIDE) arrive(); return; }
-  if (mode === 'intro') { const was = introT; introT += dt; if (Math.floor(introT / 0.45) !== Math.floor(was / 0.45)) introT < INTRO * 0.46 ? sfx.engine() : sfx.idle(); if (introT > INTRO * 0.45 && was <= INTRO * 0.45) sfx.gate(); view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 4 ? 'Twenty-four harbours. One sea wall.' : introT < 7.2 ? `You are the claimant from ${home}.` : 'If you fall, the sea takes them next.'; if (introT >= INTRO) land(); return; }
+  if (mode === 'intro') { const was = introT; introT += dt; if (Math.floor(introT / 0.45) !== Math.floor(was / 0.45)) introT < INTRO * 0.46 ? sfx.engine() : sfx.idle(); if (introT > INTRO * 0.45 && was <= INTRO * 0.45) sfx.gate(); view.stageIntro(Math.min(1, introT / INTRO)); $('caption').textContent = introT < 3.2 ? 'Twenty-four harbours. One sea wall.' : introT < 6 ? `You are the claimant from ${home}.` : 'If you fall, the sea takes them next.'; if (introT >= INTRO) land(); return; }
   if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); if (Math.ceil(count) === 1) cast?.say('go'); } if (cast) onAir(dt); if (count > 1) return; }
   if (cast && !(count > 0)) onAir(dt);
   acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
