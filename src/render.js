@@ -5,7 +5,7 @@ import { WEAPONS } from './data.js';
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, gull, crate, kite, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, gull, crate, chute, smoke, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -111,9 +111,9 @@ export class View {
     }
     const t = this.pour.clone(); t.repeat.set(u, v); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, color, roughness, metalness: 0.08, side: THREE.DoubleSide });
   }
-  // One square hatch in the ground for every claimant, its rim still lit, and a line of light joining each arm of eight.
+  // One square hatch in the ground for every fighter, its rim still lit, and a line of light closing the circle.
   hatches() {
-    const W = this.sim.world; for (let n = 0; n < 24; n++) if (n % 8 < 7) { const a = W.hatch(n), b = W.hatch(n + 1), d = Math.hypot(b.x - a.x, b.z - a.z), m = part(this.scene, 'box', [0.1, 0.05, 1], '#eafcfa', (a.x + b.x) / 2, W.hub.y + 0.03, (a.z + b.z) / 2, { emissive: '#bff3ee', emissiveIntensity: 1.3 }); m.scale.z = d - 2.1; m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); }
+    const W = this.sim.world; for (let n = 0; n < 24; n++) { const a = W.hatch(n), b = W.hatch(n + 1), d = Math.hypot(b.x - a.x, b.z - a.z), m = part(this.scene, 'box', [0.1, 0.05, 1], '#eafcfa', (a.x + b.x) / 2, W.hub.y + 0.03, (a.z + b.z) / 2, { emissive: '#bff3ee', emissiveIntensity: 1.3 }); m.scale.z = d - 2.1; m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); }
     for (const a of this.sim.actors) { const l = a.landing, w = this.sim.world, g = new THREE.Group(), d = 0.9, sx = Math.atan2(w.height(l.x, l.z + d) - w.height(l.x, l.z - d), 2 * d), sz = -Math.atan2(w.height(l.x + d, l.z) - w.height(l.x - d, l.z), 2 * d); g.position.set(l.x, w.height(l.x, l.z), l.z); g.rotation.set(-sx, 0, -sz); this.scene.add(g); part(g, 'box', [1.9, 0.3, 1.9], '#1b2226', 0, -0.09, 0, { roughness: 0.2, metalness: 0.5 }); for (const k of [-1, 1]) { part(g, 'box', [1.9, 0.05, 0.07], '#eafcfa', 0, 0.06, k * 0.9, { emissive: '#d8f4f2', emissiveIntensity: 1.7 }); part(g, 'box', [0.07, 0.05, 1.9], '#eafcfa', k * 0.9, 0.06, 0, { emissive: '#d8f4f2', emissiveIntensity: 1.7 }); } }
   }
   // A cast block whose panel seams keeps the same scale on every face, whatever the size.
@@ -397,7 +397,8 @@ export class View {
     this.sync(s.snares, 'snare', snare, (m, a) => m.position.set(a.x, a.y, a.z));
     this.sync(s.tents, 'tent', tent, (m, a) => { m.position.set(a.x, a.y, a.z); m.rotation.y = a.yaw; });
     this.sync(s.fires, 'fire', fire, (m, a) => { m.position.set(a.x, a.y, a.z); m.userData.flame.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 17) * 0.2, 1); });
-    this.sync(s.gifts, 'gift', kite, (m, g) => { const h = Math.max(0, g.land - s.time); m.position.set(g.x + Math.sin(h) * h, g.y + h * 5, g.z + h * 2); m.rotation.z = Math.sin(t * 2) * 0.08; });
+    this.sync(s.gifts, 'gift', chute, (m, g) => { const h = Math.max(0, g.land - s.time); m.position.set(g.x + Math.sin(h) * h * 0.6, g.y + h * 5, g.z + h * 1.4); m.rotation.set(Math.sin(t * 1.3) * 0.07, t * 0.15, Math.sin(t * 1.7) * 0.1); });
+    this.sync(s.world.crates.filter(c => c.air && !c.open).map(c => (c.sm ||= { c })), 'smoke', smoke, (m, o) => { m.position.set(o.c.x, o.c.y + 0.5, o.c.z); m.userData.tick(t); });
     this.sync(s.strikes, 'strike', () => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.RingGeometry(3.3, 3.6, 28), new THREE.MeshBasicMaterial({ color: '#c9b98a', transparent: true, depthTest: false })); m.rotation.x = -1.57; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 70, 5), new THREE.MeshBasicMaterial({ color: '#fffbd8' })); b.position.y = 35; g.add(m, b); g.userData = { m, b }; return g; }, (m, o) => { m.position.set(o.x, o.y + 0.5, o.z); m.userData.m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(t * 14)); m.userData.b.visible = !!o.done; });
     // Health bars over anything the player has struck lately.
     const foes = [...s.actors, ...s.beasts].filter(o => o.alive && o !== s.player && s.time - (o.struck ?? -9) < 4 && o.kind !== 'fish');

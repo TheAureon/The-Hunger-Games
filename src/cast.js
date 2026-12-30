@@ -7,7 +7,7 @@ const LINES = {
   death: ['Bel: {t} of {home}, gone. {n} left.', 'Orrin: Turn the lamps down in {home}. {n} remain.', 'Bel: {t} said the water would never reach {home}.', 'Orrin: That is {t} out. Our audience is wide awake now.'],
   low: ['Bel: {you} is badly hurt. Look away if you are watching from {myhome}.', 'Orrin: {you} is hanging on by a thread. Do not touch that dial!'],
   crit: ['Orrin: Oh, beautifully done! Play that one again.', 'Bel: Patient. Cold, but patient.'],
-  pact: ['Bel: A pact! How long do we give it?', 'Orrin: Friends, on this island. How sweet. How brief.'],
+  pact: ['Bel: An alliance! How long do we give it?', 'Orrin: Friends, on this island. How sweet. How brief.'],
   betrayal: ['Orrin: Betrayal! I had money on this!', 'Bel: And there it is. There it always is.'],
   tide: ['Orrin: The Wardens have opened the sea gates. Climb, my darlings!', 'Bel: Here comes the water. It has never once been late.'],
   squall: ['Orrin: The Wardens are playing with the weather again.', 'Bel: Somebody upstairs wants a better picture.'],
@@ -15,9 +15,11 @@ const LINES = {
   hide: ['Bel: {you} is in the grass, barely breathing. Clever.', 'Orrin: Can you see {you}? No? Neither can they.'],
   five: ['Orrin: Five left! Five harbours still have a candle in the window.', 'Bel: Five. Nobody is anybody’s friend from here.'],
   two: ['Bel: Two left. One sea wall. You know the rules.', 'Orrin: And then there were two! Nobody is going to bed now!'],
-  gift: ['Orrin: A kite for {you}! Somebody out there is in love.', 'Bel: A gift. They only feed the ones they enjoy.'],
+  airdrop: ['Orrin: Parachute! Red smoke! Everyone on this island just looked up.', 'Bel: One crate, and I count at least three pairs of eyes on it.'],
+  restock: ['Orrin: Fresh crates on the summit in thirty seconds. Run, or miss it.', 'Bel: Everything they need, in the one place they should not go.'],
+  gift: ['Orrin: A parachute for {you}! Somebody out there is in love.', 'Bel: A gift. They only feed the ones they enjoy.'],
 };
-const RANK = { hide: 0, crit: 1, pact: 1, gift: 1, squall: 1, death: 2, low: 2, kill: 3, tide: 3, bored: 4, open: 4, go: 4, first: 4, betrayal: 4, five: 5, two: 6 };
+const RANK = { hide: 0, crit: 1, pact: 1, gift: 1, airdrop: 3, restock: 4, squall: 1, death: 2, low: 2, kill: 3, tide: 3, bored: 4, open: 4, go: 4, first: 4, betrayal: 4, five: 5, two: 6 };
 export class Cast {
   constructor(sim, show) { this.sim = sim; this.show = show; this.t = 0; this.wait = 0; this.next = null; this.heat = 0; this.used = {}; this.fallen = []; this.hideT = 0; this.lowSaid = -99; }
   // They only break the silence for the big moments.
@@ -42,7 +44,7 @@ export class Cast {
     if (!this.next || this.wait > (RANK[this.next[0]] > 3 ? 4 : 0)) return;
     const [kind, v, at] = this.next; this.next = null; if (this.t - at > 9) return;
     const set = LINES[kind], i = (this.used[kind] ??= Math.floor(Math.random() * set.length))  % set.length; this.used[kind]++;
-    const all = { you: p.name === 'You' ? 'Our claimant' : p.name, myhome: p.home, ...v }, [who, ...rest] = set[i].replace(/\{(\w+)\}/g, (_, k) => all[k]).split(': ');
+    const all = { you: p.name === 'You' ? 'Our fighter' : p.name, myhome: p.home, ...v }, [who, ...rest] = set[i].replace(/\{(\w+)\}/g, (_, k) => all[k]).split(': ');
     this.show(who, rest.join(': ')); this.wait = 8;
   }
 }

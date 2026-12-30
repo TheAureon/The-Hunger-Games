@@ -34,10 +34,11 @@ export class Sim {
     this.events = []; this.arrows = []; this.loose = []; this.snares = []; this.fires = []; this.beasts = []; this.gifts = []; this.strikes = [];
     this.squallAt = (pace > 1 ? [130, 270, 400, 560] : [160, 440]).map(t => (t + this.r() * 60) * pace); this.squall = 0; this.strikeCd = 0;
     this.stalkAt = (pace > 1 ? [150, 290, 420, 540] : [400, 540]).map(t => (t + this.r() * 45) * pace);
+    this.dropAt = [70, 165, 255, 385, 480].map(t => (t + this.r() * 25) * pace); this.stockAt = 205 * pace;
     this.actors = [];
     const roster = yard ? [['You', null]] : [['You', null], ...RIVALS], turn = this.r() * 6.28;
     const slots = roster.map((_, i) => i).sort(() => this.r() - 0.5);
-    // Everyone comes up in hatches that wind out from the Breakwater.
+    // Everyone comes up in one circle around the Breakwater.
     if (!yard) this.world.breakwater(turn); this.quiet = 0; this.meddled = 0;
     roster.forEach(([name, trait, from], i) => {
       const p = yard ? { x: 0, z: 30 } : this.world.hatch(slots[i]);
@@ -47,6 +48,7 @@ export class Sim {
       if (trait) { a.trait = trait; a.aggr = Math.max(0.05, TRAITS[trait].aggr + this.diff.aggr); a.calling = Object.keys({ diver: 1, fowler: 1, mason: 1, gleaner: 1 })[i % 4]; }
       else { a.isPlayer = true; a.calling = calling; a.auto = autopilot; a.trait = 'steadfast'; a.aggr = 0.4; a.perks = new Set(perks); a.hot = Array(HOTBAR).fill(null); if (a.perks.has('darling')) a.favour = 30; if (calling === 'fowler') this.give(a, { snare: 1 }); }
       a.carry = this.r() < 0.4; // carries a lit lantern after dark
+      if (trait) a.favour = Math.floor(this.r() * 60); // some arrive with sponsors already
       a.rush = !!trait && this.r() < 0.3 + a.aggr * 0.7;
       this.actors.push(a);
     });
@@ -366,9 +368,25 @@ export class Sim {
       if (this.world.height(x, z) > this.sea + 0.5) break;
       x = a.x; z = a.z;
     }
-    this.gifts.push({ x, z, g, land: this.time + 7, y: this.world.height(x, z) });
+    this.gifts.push({ x, z, g, a, land: this.time + 7, y: this.world.height(x, z) });
     this.emit('giftSent', { a, g });
     return true;
+  }
+  // An airdrop for whoever gets there first: it comes down slowly, trailing smoke, close to several fighters at once.
+  airdrop() {
+    const L = this.living(), floor = Math.max(this.sea, this.nextTide()?.[2] ?? this.sea) + 1.5; let best = null, score = -1e9;
+    for (let i = 0; i < 40; i++) {
+      const an = this.r() * 6.28, d = 14 + this.r() * 130, x = Math.cos(an) * d, z = Math.sin(an) * d, y = this.world.height(x, z); if (y < floor || this.world.slope(x, z) > 0.6 || this.world.near(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.2)) continue;
+      const near = L.map(a => Math.hypot(a.x - x, a.z - z)).sort((a, b) => a - b).slice(0, 4), s = -near.reduce((a, b) => a + b, 0) / near.length - (near[0] < 18 ? 60 : 0); if (s > score) { score = s; best = { x, z, y }; }
+    }
+    if (!best) return false;
+    const g = { name: 'Airdrop', weapon: ['axe', 'glaive', 'trident', 'maul', 'cutlass', 'bow'][Math.floor(this.r() * 6)], armour: 60, inv: { bandage: 2, tonic: 1, food: 2, arrows: 10 } };
+    this.gifts.push({ ...best, g, air: true, land: this.time + 13 }); this.emit('airdrop', best); return true;
+  }
+  // Early in the hunt, the high ground is stocked again, with warning, and everyone hears about it.
+  restock() {
+    for (let i = 0; i < 6; i++) { const a = i * 1.047, x = Math.sin(a) * 6.2, z = Math.cos(a) * 6.2; this.world.crates.push({ kind: 'gift', air: i === 0, x, z, y: this.world.height(x, z), inv: [{ bandage: 3 }, { food: 3, skin: 2 }, { tonic: 2 }][i % 3], weapon: i % 2 ? ['axe', 'trident', 'bow'][i >> 1] : null, armour: i % 2 ? 0 : 60, open: false, tier: 3, rot: a }); }
+    this.emit('restock');
   }
 
   // Bought by a fallen player for whoever they are watching.
@@ -377,7 +395,7 @@ export class Sim {
     p.favour -= cost;
     if (id === 'squall') { this.squall = 42; this.emit('squall'); }
     else if (id === 'stalkers') this.loosePack(near);
-    else { const g = id === 'aid' ? { name: 'Aid', inv: { food: 2, bandage: 2 } } : { name: 'Weapon', weapon: ['cutlass', 'glaive', 'maul', 'trident', 'axe'][Math.floor(this.r() * 5)], inv: {} }; this.gifts.push({ x: near.x + 3, z: near.z + 2, g, land: this.time + 5, y: this.world.height(near.x + 3, near.z + 2) }); this.emit('giftSent', { a: p, g }); }
+    else { const g = id === 'aid' ? { name: 'Aid', inv: { food: 2, bandage: 2 } } : { name: 'Weapon', weapon: ['cutlass', 'glaive', 'maul', 'trident', 'axe'][Math.floor(this.r() * 5)], inv: {} }; this.gifts.push({ x: near.x + 3, z: near.z + 2, g, a: p, land: this.time + 5, y: this.world.height(near.x + 3, near.z + 2) }); this.emit('giftSent', { a: p, g }); }
     return true;
   }
   loosePack(near) {
@@ -567,6 +585,11 @@ export class Sim {
     this.loose = this.loose.filter(l => !l.taken);
   }
   stepThings() {
+    if (!this.world.yard && this.clock > 0) {
+      if (this.dropAt.length && this.time > this.dropAt[0]) { this.dropAt.shift(); if (this.living().length > 2) this.airdrop(); }
+      if (this.stockAt && this.time > this.stockAt - 30 && !this.stockWarned) { this.stockWarned = true; if (this.living().length > 2) this.emit('restockSoon'); else this.stockAt = 0; }
+      if (this.stockAt && this.time > this.stockAt) { this.stockAt = 0; this.restock(); }
+    }
     for (const s of this.snares) if (!s.done && this.time > s.armed) for (const t of [...this.actors, ...this.beasts]) {
       if (!t.alive || t === s.by || this.allied(s.by, t) || Math.hypot(t.x - s.x, t.z - s.z) > 0.95) continue;
       s.done = true; t.rooted = 3.5; this.damage(t, 18, s.by, 'snare'); this.emit('snared', { t, by: s.by }); break;
@@ -575,8 +598,8 @@ export class Sim {
     this.tents = this.tents.filter(f => f.y > this.sea);
     this.fires = this.fires.filter(f => this.time < f.until && f.y > this.sea);
     for (const g of this.gifts) if (!g.done && this.time > g.land) {
-      g.done = true;
-      this.world.crates.push({ kind: 'gift', x: g.x, z: g.z, y: g.y, inv: g.g.inv || {}, weapon: g.g.weapon, armour: g.g.armour || 0, open: false, tier: 3, rot: 0 });
+      g.done = g.open = true;
+      this.world.crates.push({ kind: 'gift', air: g.air, x: g.x, z: g.z, y: g.y, inv: g.g.inv || {}, weapon: g.g.weapon, armour: g.g.armour || 0, open: false, tier: 3, rot: 0 });
       this.emit('giftLanded', { g });
     }
     this.gifts = this.gifts.filter(g => !g.done);

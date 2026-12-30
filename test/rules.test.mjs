@@ -121,4 +121,10 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const p = P.clean({ xp: 105, owned: ['bogus'] }); assert.equal(P.level(p).l, 2); assert.equal(P.points(p), 2); assert(P.unlock(p, 'pockets')); assert(P.unlock(p, 'hide')); assert(!P.unlock(p, 'rhythm'));
   assert.deepEqual(p.worn, ['pockets']); assert(!P.wear(p, 'hide')); P.wear(p, 'pockets'); assert(P.wear(p, 'hide'));
 }
+{ // An even circle, contested airdrops, a restock, and rivals with sponsors of their own
+  const s = new Sim({ seed: 4, autopilot: true }), h = s.world.hub, far = s.actors.map(a => Math.hypot(a.x - h.x, a.z - h.z)); assert(Math.max(...far) - Math.min(...far) < 0.01);
+  assert(s.airdrop()); const g = s.gifts[0]; assert(g.y > s.sea + 1); s.time = g.land + 0.1; s.stepThings(); assert(g.open && s.world.crates.some(c => c.air && c.x === g.x));
+  s.restock(); assert.equal(s.world.crates.filter(c => Math.hypot(c.x, c.z) < 7 && c.kind === 'gift').length, 6);
+  s.actors[1].favour = 40; assert(s.buyGift(s.actors[1], 'medic')); assert.equal(s.gifts.at(-1).a, s.actors[1]);
+}
 console.log('ok');

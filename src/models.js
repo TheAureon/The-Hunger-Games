@@ -138,18 +138,24 @@ export function crawler() {
 export function crate(tier, kind) {
   const r = new THREE.Group(), lid = new THREE.Group(); r.userData.lid = lid;
   if (kind === 'pack') { part(r, 'ico', [0.36, 0], '#8b5e3c', 0, 0.24, 0).scale.set(1, 0.8, 0.8); part(r, 'box', [0.5, 0.06, 0.6], ROPE, 0, 0.3, 0); part(lid, 'ico', [0.13, 0], '#7a2a22', 0, 0.56, 0); r.add(lid); return r; }
-  const c = kind === 'gift' ? '#e2553d' : tier === 3 ? '#2f7f86' : tier === 2 ? '#8b5e3c' : '#a07a52', trim = tier === 3 ? '#7d6a40' : '#5a3d2b';
+  const c = kind === 'gift' ? '#5b2520' : tier === 3 ? '#34484a' : tier === 2 ? '#4e4034' : '#5c5142', trim = tier === 3 ? '#7d6a40' : '#2b2a28';
   part(r, 'box', [1.05, 0.55, 0.7], c, 0, 0.28, 0);
   for (const x of [-0.4, 0.4]) part(r, 'box', [0.1, 0.58, 0.74], trim, x, 0.28, 0);
   lid.position.set(0, 0.56, 0.35); r.add(lid); part(lid, 'box', [1.1, 0.13, 0.76], c, 0, 0.06, -0.35); for (const x of [-0.4, 0.4]) part(lid, 'box', [0.11, 0.16, 0.79], trim, x, 0.06, -0.35);
   return r;
 }
-export function kite() {
-  const r = new THREE.Group();
-  const k = new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), mat('#e2553d')); k.scale.set(1, 0.14, 1.3); k.position.y = 4.4; r.add(k);
-  part(r, 'box', [3.1, 0.06, 0.08], '#f3ead6', 0, 4.68, 0);
-  for (const [x, z] of [[-1, 0], [1, 0], [0, 1.4], [0, -1.4]]) { const m = part(r, 'cyl', [0.015, 0.015, 3.9, 3], ROPE, x / 2, 2.5, z / 2); m.rotation.z = -x * 0.25; m.rotation.x = z * 0.18; }
+// A supply crate under a parachute: ribbed canopy, open vent, shroud lines.
+export function chute() {
+  const r = new THREE.Group(), g = new THREE.SphereGeometry(2.3, 16, 6, 0, 6.2832, 0.16, 1.2), c = new THREE.Mesh(g, mat('#6b2a24', { side: THREE.DoubleSide })); c.scale.y = 0.72; c.position.y = 3.7; c.castShadow = true; r.add(c); r.userData.canopy = c;
+  for (let i = 0; i < 8; i++) { const a = i * 0.785, e = new THREE.Vector3(Math.sin(a) * 2.24, 4.05, Math.cos(a) * 2.24), o = new THREE.Vector3(Math.sin(a) * 0.35, 0.7, Math.cos(a) * 0.3), m = part(r, 'cyl', [0.012, 0.012, 1, 3], '#8a8478'); m.scale.y = e.distanceTo(o); m.position.copy(e).add(o).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.sub(o).normalize()); }
   r.add(crate(3, 'gift')); return r;
+}
+// Red signal smoke, climbing and spreading above a drop.
+let puff;
+export function smoke() {
+  if (!puff) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; for (let i = 0; i < 46; i++) { const a = i * 2.4, d = (i / 46) * 36, r = 16 + ((i * 7) % 13), X = 64 + Math.cos(a) * d, Y = 64 + Math.sin(a) * d, g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, 'rgba(255,255,255,.15)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } puff = new THREE.CanvasTexture(c); }
+  const r = new THREE.Group(), P = []; for (let i = 0; i < 34; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: i % 3 ? '#7d2a22' : '#4f1d19', transparent: true, depthWrite: false, rotation: i * 1.9 })); r.add(m); P.push(m); }
+  r.userData.tick = t => P.forEach((m, i) => { const k = (t * 0.07 + i / 34) % 1; m.position.set(Math.sin(i * 2.4 + t * 0.2) * k * 1.3 + k * k * 7, 0.3 + k * 21, Math.cos(i * 1.7) * k * 1.3); m.scale.setScalar(0.9 + k * 6); m.material.rotation = i * 1.9 + t * 0.12; m.material.opacity = 0.95 * Math.pow(1 - k, 1.3) * Math.min(1, k * 14); }); return r;
 }
 // The Long Patience: the Wardens' hovercraft. Black skirt, pale panelled hull, two ducted fans astern, ramp at the bow (-Z).
 export function hovercraft() {

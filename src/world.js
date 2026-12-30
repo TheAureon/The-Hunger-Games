@@ -180,8 +180,8 @@ export class World {
     for (let i = 0; i < 18; i++) this.drop(...at(this.r() * 6.283, 14 + this.r() * 8));
     for (let i = 0; i < 46; i++) { const q = this.spot(3, 32, 1); this.drop(q.x, q.z); }
   }
-  // Where the hatches open: three arms winding out from the Breakwater, eight to an arm.
-  hatch(n) { const h = this.hub, a = h.turn + 0.3 + Math.floor(n / 8) * 2.0944 + (n % 8) * 0.232, r = 26 + (n % 8) * 0.8; return { x: h.x + Math.sin(a) * r, z: h.z + Math.cos(a) * r }; }
+  // Where the hatches open: an even circle, everyone the same distance from the middle.
+  hatch(n) { const h = this.hub, a = h.turn + 0.13 + n * Math.PI / 12, r = 27; return { x: h.x + Math.sin(a) * r, z: h.z + Math.cos(a) * r }; }
   populateHall() {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
     P('sail', 'Hovercraft', 'Board for the island', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);

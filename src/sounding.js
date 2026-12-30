@@ -31,7 +31,7 @@ export class Sounding {
       B(s, 2.4, 4.2, 0.5, k * 2.9, 2.05, -4.3); B(s, 0.12, 3.2, 0.1, k * 1.66, 1.6, -4.02, '#eafcfa', LIGHT);
     }
     B(s, 8.4, 4.2, 0.3, 0, 2.05, 4.2); B(s, 3.6, 1.1, 0.5, 0, 3.65, -4.3); B(s, 1.8, 2.5, 0.06, 0, 1.25, 4.03, DARK, GLASS);
-    // The window: a deep sill and leaning fins, with the other claimants' locks standing out in the dark.
+    // The window: a deep sill and leaning fins, with the other fighters' locks standing out in the dark.
     B(s, 0.7, 0.75, 8.4, -4, 0.37, 0, STEEL); for (let i = 0; i < 5; i++) { const f = B(s, 0.6, 2.1, 0.14, -4, 1.65, i * 2 - 4, DARK, GLASS); f.rotation.x = 0.22; }
     const deep = new THREE.Mesh(new THREE.PlaneGeometry(60, 26), new THREE.MeshBasicMaterial({ color: '#0b2a33', fog: false })); deep.position.set(-26, 2, 0); deep.rotation.y = Math.PI / 2; s.add(deep); this.far = [];
     for (let i = 0; i < 14; i++) { const g = new THREE.Group(), r = 9 + (i % 3) * 4; g.position.set(-r, -1.4, (i - 6.5) * 2.5); s.add(g); const add = (w, h, d, y, c) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c, fog: false })); o.position.y = y; g.add(o); return o; }; add(1.3, 16, 1.3, 6, '#071a20'); const lit = add(1.36, 0.1, 1.36, 1.2, '#7fb9bd'); lit.userData.v = 0.5 + (i * 7 % 5) * 0.12; this.far.push(lit); }
@@ -54,7 +54,7 @@ export class Sounding {
   draw(left) {
     const x = this.ink, w = this.sim.world.arena; x.fillStyle = '#071014'; x.fillRect(0, 0, 768, 512); x.textAlign = 'left'; const f = (s, t, X, Y, c = '#e8f0ef', b = 800) => { x.font = `${b} ${s}px "Saira Condensed","Arial Narrow",sans-serif`; x.fillStyle = c; x.fillText(t, X, Y, 690); };
     f(76, w.name.toUpperCase(), 40, 96); let line = '', y = 152; for (const q of `${w.text} `.split(' ')) { x.font = '700 34px "Saira Condensed","Arial Narrow",sans-serif'; if (x.measureText(line + q).width > 660) { f(34, line, 40, y, '#a9c3c6', 700); y += 42; line = ''; } line += `${q} `; } f(34, line, 40, y, '#a9c3c6', 700);
-    f(34, `Claimant from ${this.home}`, 40, 330, '#a9c3c6', 700); f(150, left > 0 ? `0:${String(Math.ceil(left)).padStart(2, '0')}` : 'SEALED', 36, 478, left > 5 ? '#e8f0ef' : '#e2705f'); this.tex.needsUpdate = true; this.shown = Math.ceil(left);
+    f(34, `Fighter from ${this.home}`, 40, 330, '#a9c3c6', 700); f(150, left > 0 ? `0:${String(Math.ceil(left)).padStart(2, '0')}` : 'SEALED', 36, 478, left > 5 ? '#e8f0ef' : '#e2705f'); this.tex.needsUpdate = true; this.shown = Math.ceil(left);
   }
   take() { const q = this.near; if (!q || this.took || this.up >= 0) return false; this.took = q; const p = this.sim.player; p.inv[q.id] = (p.inv[q.id] || 0) + 1; return true; }
   talk(text) { this.say = { name: 'Bel', text }; this.sayT = 4; }

@@ -1,4 +1,4 @@
-// The Sluice House, an old flood-pumping station: where claimants wait between matches. Nobody fights here.
+// The Sluice House, an old flood-pumping station: where fighters wait between matches. Nobody fights here.
 import { Sim, yawTo } from './sim.js';
 import { RIVALS } from './data.js';
 

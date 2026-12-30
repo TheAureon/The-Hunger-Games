@@ -94,7 +94,13 @@ export function think(sim, a) {
     for (const o of list) { if (o.y < safe || !ok(o) || o === a.gaveUp) continue; const d = dist(a, o); if (d < bd) { bd = d; b = o; } }
     return b;
   };
+  // Rivals have sponsors as well, and spend what they have earned.
+  if (!a.isPlayer) { if (a.favour >= 40 && a.hp < 75 && !(a.inv.bandage > 0)) sim.buyGift(a, 'medic'); else if (a.favour >= 85 && a.weapons.length < 3) sim.buyGift(a, 'cutlass'); else if (a.favour >= 25 && Math.min(a.food, a.water) < 40) sim.buyGift(a, 'meal'); }
   let to = null;
+  // Smoke in the sky, or fresh crates on the summit: the bold go straight for them.
+  if (a.hp > 45 && (a.aggr > 0.42 || a.weapons.length === 1)) to = pick([...sim.gifts, ...w.crates].filter(o => o.air), 115, c => !c.open);
+  if (!to && sim.stockWarned && sim.stockAt && a.hp > 55 && a.aggr > 0.42 && Math.hypot(a.x, a.z) > 24) { a.plan = { mode: 'go', to: { x: 0, z: 0 }, near: 20, run: a.stam > 40 }; return; }
+  if (!to) to = pick(w.crates, 20, c => c.kind === 'gift' && !c.open);
   if (a.water < 45) to = pick(w.springs, 110);
   if (!to && a.food < 45) to = pick(w.nodes, 80, n => n.type === 'fruit' && n.charges > 0);
   if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : 55, c => !c.open);

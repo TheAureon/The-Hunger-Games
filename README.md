@@ -1,6 +1,6 @@
 # Conquest
 
-An original single-player survival-arena game for the browser. Twenty-four claimants land on a drowning island; the sea climbs in seven tides, and whoever is left alive takes the throne.
+An original single-player survival-arena game for the browser. Twenty-four fighters land on a drowning island; the sea climbs in seven tides, and whoever is left alive takes the throne.
 
 **To play:** open `dist/index.html` in a desktop browser. No install or server is needed.
 
@@ -11,7 +11,7 @@ An original single-player survival-arena game for the browser. Twenty-four claim
 | WASD, Shift, Space, C | Move, sprint, jump, crouch |
 | Left mouse | Attack; hold for a heavy blow, or to draw a bow |
 | X | Dodge |
-| M | Show or hide the map and favour |
+| M | Show or hide the map and support |
 | Right mouse | Block |
 | 1–6 | Use a hotbar slot |
 | Wheel | Change weapon |
@@ -20,17 +20,17 @@ An original single-player survival-arena game for the browser. Twenty-four claim
 | Tab | Backpack and crafting |
 | L | Lantern: helps you see, and be seen |
 | C, then stay still | Hide in tall grass and rest |
-| T / B | Offer a pact / ask patrons for a gift |
+| T / B | Offer an alliance / ask sponsors for a gift |
 | V | Switch first and third person |
 | P or Esc | Pause |
 
-After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
+After you die, watch the survivors and spend support to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
 
 Between matches you walk around the Sluice House, a vast flood-pumping hall of pale panels, black glass and light: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
 
 Each match opens aboard the hovercraft Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
 
-Every claimant fights for a home harbour, whose prize is a sea wall. After the crossing comes the Sounding Room (`src/sounding.js`), on the sea bed under the island: take one supply, then step into the Sea Lock, which lifts you to the surface. All twenty-four come up around the Breakwater, a ring of leaning slabs with the best gear inside, and two hosts (`src/cast.js`) talk over the match.
+Every fighter fights for a home harbour, whose prize is a sea wall. After the crossing comes the Sounding Room (`src/sounding.js`), on the sea bed under the island: take one supply, then step into the Sea Lock, which lifts you to the surface. All twenty-four come up around the Breakwater, a ring of leaning slabs with the best gear inside, and two hosts (`src/cast.js`) talk over the match.
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
 
