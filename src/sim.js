@@ -1,5 +1,5 @@
 // Match rules. No rendering or DOM here, so whole matches can run headless in tests.
-import { GRAB, GATHER, OPEN, BAGS, HOMES, ITEMS } from './data.js';
+import { GRAB, GATHER, OPEN, BAGS, PACKING, WEAPON_RANK, HOMES, ITEMS } from './data.js';
 import { World, rng } from './world.js';
 import { WEAPONS, RECIPES, GIFTS, RIVALS, TRAITS, DIFFICULTY, TIDES, STACK, PACK, HOTBAR, USABLE, BEASTS } from './data.js';
 import { think, act } from './ai.js';
@@ -78,7 +78,7 @@ export class Sim {
   has(a, need) { return Object.entries(need).every(([k, n]) => (a.inv[k] || 0) >= n); }
   // Only a human player is held to pack space, cold and tiredness; rivals manage off-screen.
   human(a) { return a.isPlayer && !a.auto; }
-  capacity(a) { return this.human(a) && !this.world.yard ? PACK + BAGS[a.bag][1] + (a.perks.has('pockets') ? 4 : 0) : Infinity; }
+  capacity(a) { return !this.world.yard ? PACK + BAGS[a.bag][1] + (a.perks.has('pockets') ? 4 : 0) : Infinity; }
   spaces(a) { return a.weapons.filter(w => w !== 'fists' && w !== 'darts').length + Object.entries(a.inv).reduce((n, [k, v]) => n + Math.ceil(v / STACK[k]), 0); }
   room(a, k) { const n = a.inv[k] || 0; return Math.max(0, this.capacity(a) - this.spaces(a)) * STACK[k] + ((STACK[k] - (n % STACK[k])) % STACK[k]); }
   // Adds what fits and returns what didn't, or null.
@@ -309,6 +309,34 @@ export class Sim {
   }
 
   // ---- items ----------------------------------------------------------------
+  // Rivals weigh what they carry against what they have found, keep the best that fits and leave the rest.
+  sortPack(a, c) {
+    const cap = this.capacity(a), found = c.weapons || (c.weapon ? [c.weapon] : []), own = a.weapons.filter(w => w !== 'fists' && w !== 'darts'), had = a.inv;
+    const arrows = (had.arrows || 0) + (c.inv.arrows || 0), worth = w => (w === 'bow' && !arrows ? 0 : WEAPON_RANK[w]);
+    const keep = [...new Set([...own, ...found])].sort((x, y) => worth(y) - worth(x)).slice(0, 3), left = {}, inv = {}; let free = cap - keep.length;
+    for (const k of new Set([...Object.keys(had), ...Object.keys(c.inv)])) left[k] = (had[k] || 0) + (c.inv[k] || 0);
+    for (const k of [...PACKING, ...Object.keys(left)]) { if (free < 1) break; if (!(left[k] > 0) || (k === 'arrows' && !keep.includes('bow'))) continue; const n = Math.min(left[k], STACK[k]); inv[k] = (inv[k] || 0) + n; left[k] -= n; free--; }
+    const got = keep.filter(w => !own.includes(w)), gain = {}; for (const k in inv) if (inv[k] > (had[k] || 0)) gain[k] = inv[k] - (had[k] || 0);
+    if (!got.length && !Object.keys(gain).length) return { got, gain, stay: found, rest: c.inv };
+    // Whatever was theirs and no longer fits is put down for anyone to take.
+    const shed = {}, rest = {}; for (const k in left) if (left[k] > 0) { const mine = Math.min(left[k], Math.max(0, (had[k] || 0) - (inv[k] || 0))); if (mine) shed[k] = mine; if (left[k] > mine) rest[k] = left[k] - mine; }
+    const out = own.filter(w => !keep.includes(w)); if (out.length || Object.keys(shed).length) this.putDown(a, shed, out);
+    a.inv = inv; a.weapons = ['fists', ...keep, ...(inv.darts ? ['darts'] : [])]; if (!a.weapons.includes(a.weapon)) a.weapon = 'fists';
+    if (a.hot) { a.hot = a.hot.map(h => (h && (a.weapons.includes(h) || inv[h] > 0) ? h : null)); for (const id of [...got, ...Object.keys(gain)]) this.toHotbar(a, id); }
+    return { got, gain, stay: found.filter(w => !keep.includes(w)), rest };
+  }
+  putDown(a, inv, weapons) {
+    const x = a.x + Math.sin(a.yaw) * 0.9, z = a.z + Math.cos(a.yaw) * 0.9, c = { kind: 'pack', x, z, y: Math.max(this.world.height(x, z), 0), inv, weapons, armour: 0, open: false, counted: true, tier: 1, rot: a.yaw };
+    this.world.crates.push(c); this.pass(a, c);
+  }
+  // Something a rival has already looked at and does not want again for a while.
+  pass(a, o) { (a.passed ??= new Map()).set(o, this.time); }
+  wants(a, o) { return !(this.time - (a.passed?.get(o) ?? -999) < 90); }
+  // Frees one space for a material that is needed now. False if there is nothing they would give up.
+  makeRoom(a, k) {
+    const with_ = { herb: 'fibre', fibre: 'herb', stone: 'wood', wood: 'stone' }[k], id = ['stone', 'wood', 'snare', 'flask', 'fibre', 'herb', 'darts', 'arrows'].find(q => q !== k && q !== with_ && a.inv[q] > 0); if (!id) return false;
+    const n = a.inv[id] % STACK[id] || STACK[id]; a.inv[id] -= n; if (id === 'darts' && !a.inv.darts) { a.weapons = a.weapons.filter(w => w !== 'darts'); if (a.weapon === 'darts') a.weapon = 'fists'; } this.putDown(a, { [id]: n }, []); return this.room(a, k) > 0;
+  }
   // A backpack no bigger than your own, or a second coat, is left where it lies.
   spare(a, c) { return c.kind === 'drop' && ((c.bag > 0 && c.bag <= a.bag) || (c.coat && a.coat)); }
   interactable(a) {
@@ -319,11 +347,11 @@ export class Sim {
       const d = Math.hypot(o.x - a.x, o.z - a.z) + Math.abs(angDiff(yawTo(a, o), a.yaw)) * 0.5 - (kind === 'crate' ? 1 : 0) - (a.work?.o === o ? 3 : 0);
       if (d < bd) { bd = d; best = { o, act, kind }; }
     };
-    for (const c of this.world.crates) if (!c.open && !this.spare(a, c)) consider(c, 2.3, c.kind === 'rack' ? `Take the ${WEAPONS[c.weapon].name.toLowerCase()}` : c.kind === 'drop' ? `Pick up ${(c.bag ? BAGS[c.bag][0] : c.coat ? 'Warm coat' : c.weapon ? WEAPONS[c.weapon].name : ITEMS[Object.keys(c.inv)[0]]).toLowerCase()}` : c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
+    for (const c of this.world.crates) if (!c.open && !this.spare(a, c) && (a.isPlayer || this.wants(a, c))) consider(c, 2.3, c.kind === 'rack' ? `Take the ${WEAPONS[c.weapon].name.toLowerCase()}` : c.kind === 'drop' ? `Pick up ${(c.bag ? BAGS[c.bag][0] : c.coat ? 'Warm coat' : c.weapon ? WEAPONS[c.weapon].name : ITEMS[Object.keys(c.inv)[0]]).toLowerCase()}` : c.kind === 'pack' ? 'Search the pack' : 'Open the crate', 'crate');
     for (const p of this.world.posts) consider(p, 2.6, p.act, 'post');
     if (a.isPlayer && a.inv.wood > 0) for (const f of this.fires) if (f.until - this.time < 150 * Math.sqrt(this.pace)) consider(f, 2.4, 'Add wood to the fire', 'fire');
     for (const s of this.world.springs) if (s.y > this.sea) consider(s, 2.6, 'Drink from the spring', 'spring');
-    for (const n of this.world.nodes) if (n.charges > 0 && n.y > this.sea - 0.6) {
+    for (const n of this.world.nodes) if (n.charges > 0 && n.y > this.sea - 0.6 && (a.isPlayer || this.wants(a, n))) {
       if (Math.abs(n.x - a.x) > 3 || Math.abs(n.z - a.z) > 3) continue;
       consider(n, 2.4, { giant: 'Cut wood', cypress: 'Cut wood', coral: 'Cut wood', rock: 'Break stone', fibre: 'Pull fibre', herb: 'Pick herbs', fruit: 'Eat fruit' }[n.type], 'node');
     }
@@ -368,6 +396,7 @@ export class Sim {
       else {
         const k = { giant: 'wood', cypress: 'wood', coral: 'wood', rock: 'stone', fibre: 'fibre', herb: 'herb' }[o.type];
         const got = { [k]: k === 'fibre' ? 2 * n : n };
+        if (this.room(a, k) < 1 && !this.human(a) && !this.makeRoom(a, k)) this.pass(a, o);
         if (this.room(a, k) < 1) { o.charges++; this.emit('full', { a }); return i; }
         this.give(a, got); this.emit('gather', { a, got, node: o });
       }
@@ -380,6 +409,13 @@ export class Sim {
     const got = [], stay = [], inv = {};
     if (c.bag > a.bag) { a.bag = c.bag; got.push('bag'); c.bag = 0; } // first, so that the rest has somewhere to go
     if (c.coat && !a.coat) { a.coat = true; got.push('coat'); c.coat = false; }
+    if (!this.human(a) && !this.world.yard) {
+      if (c.armour > a.armour) { a.armour = c.armour; got.push('vest'); c.armour = 0; }
+      const r = this.sortPack(a, c); got.push(...r.got); if (r.got.length && a.weapon === 'fists') a.weapon = r.got[0];
+      if (!c.counted && c.kind !== 'drop') { c.counted = true; a.crates++; this.addFavour(a, 2); }
+      if (r.stay.length || Object.values(r.rest).some(n => n > 0)) { c.inv = r.rest; c.weapon = c.kind === 'drop' ? r.stay[0] || null : null; c.weapons = r.stay; this.pass(a, c); } else c.open = true;
+      if (got.length || Object.keys(r.gain).length) this.emit('loot', { a, inv: r.gain, got, crate: c }); return;
+    }
     for (const w of c.weapons || (c.weapon ? [c.weapon] : [])) { if (this.addWeapon(a, w)) got.push(w); else if (!a.weapons.includes(w)) stay.push(w); }
     if (c.armour > a.armour) { a.armour = c.armour; got.push('vest'); c.armour = 0; }
     const left = this.give(a, c.inv);

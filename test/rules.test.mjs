@@ -177,4 +177,11 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const f = { x: p.x, z: p.z - 1, y: p.y, until: s.time + 20 }; s.fires.push(f); s.world.crates.length = s.world.nodes.length = 0; p.yaw = 0; p.useCd = 0; p.inv.wood = 2; const was = f.until; s.interact(p); assert(f.until > was + 20 && p.inv.wood === 1); p.inv.wood = 0; assert.notEqual(s.interactable(p)?.kind, 'fire');
   let n = 0; for (let i = 0; i < 60 * 6; i++) { p.stam = 100; p.leg = 0; s.time += 1 / 60; if (i % 50 === 0) { p.ground = true; if (s.jump(p)) n++; } } assert(n >= 4 && n < 7);
 }
+{ // Rivals carry no more than the player could, keep what is best, and nothing disappears on the way
+  const s = new Sim({ seed: 4 }), a = s.actors[3], box = o => ({ kind: 'crate', x: 0, z: 0, inv: {}, open: false, ...o }); Object.assign(a, { bag: 0, inv: { stone: 30, wood: 8 }, weapons: ['fists', 'knife'] }); assert.equal(s.capacity(a), PACK);
+  const c = box({ weapons: ['cutlass', 'hatchet', 'axe'], inv: { bandage: 2, food: 3, stone: 8 } }), n = s.world.crates.length; s.openCrate(a, c); const down = s.world.crates.slice(n);
+  assert(s.spaces(a) <= PACK && !c.open && a.weapons.includes('cutlass') && a.weapons.includes('axe') && !a.weapons.includes('knife') && a.inv.bandage === 2); assert.equal(down.length, 1); assert(down[0].weapons.includes('knife'));
+  const sum = k => [a.inv, c.inv, down[0].inv].reduce((t, i) => t + (i[k] || 0), 0); assert.equal(sum('stone'), 38); assert.equal(sum('wood'), 8); assert(!s.wants(a, c) && !s.wants(a, down[0]) && s.wants(s.actors[4], c));
+  let full = 0, over = 0, most = 0; const seen = new Map(), m = new Sim({ seed: 21, autopilot: true }), open = m.openCrate.bind(m); m.openCrate = (q, o) => { if (!q.isPlayer) { const id = q.id + ' ' + m.world.crates.indexOf(o), k = (seen.get(id) || 0) + 1; seen.set(id, k); most = Math.max(most, k); } return open(q, o); }; for (let i = 0; i < 60 * 300 && !m.over; i++) { m.step(1 / 60, null); m.events.length = 0; if (i % 60 === 0) for (const q of m.living()) { if (m.spaces(q) >= m.capacity(q)) full++; if (m.spaces(q) > m.capacity(q) + 1) over++; } } assert(full > 0 && over === 0 && most <= 5, 'nobody fusses over the same pile');
+}
 console.log('ok');

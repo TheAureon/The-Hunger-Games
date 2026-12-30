@@ -37,6 +37,9 @@ export const GRAB = { knife: 0.3, darts: 0.3, twins: 0.45, hatchet: 0.5, cutlass
 export const GATHER = { herb: 0.7, fruit: 0.8, fibre: 0.9, giant: 1.4, cypress: 1.4, coral: 1.4, rock: 1.8 };
 export const OPEN = { crate: 1.5, gift: 2.5, spring: 1.2, fire: 0.5 };
 
+// What rivals pack first when space is short, one space at a time: supplies, then ammunition, then materials.
+export const PACKING = ['bandage', 'food', 'skin', 'arrows', 'tonic', 'darts', 'bandage', 'flask', 'food', 'snare', 'fibre', 'herb', 'skin', 'wood', 'stone', 'arrows', 'tonic', 'darts', 'bandage', 'food'];
+
 export const BEASTS = {
   crawler: { name: 'Giant crab', hp: 48, dmg: 11, speed: 4.7, sight: 20, cd: 1.5, reach: 1.9 },
   stalker: { name: 'Wolf', hp: 34, dmg: 8, speed: 6.4, sight: 30, cd: 1.1, reach: 1.7, bleed: 0.35 },

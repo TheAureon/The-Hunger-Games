@@ -117,7 +117,7 @@ export function think(sim, a) {
   if (a.plan?.mode === 'errand' && a.plan.until > sim.time && !a.plan.to.open && a.plan.to.charges !== 0 && a.plan.to.y > sim.sea) return;
   const pick = (list, max, ok = () => true) => {
     let b = null, bd = max;
-    for (const o of list) { if (o.y < safe || !ok(o) || o === a.gaveUp) continue; const d = dist(a, o); if (d < bd) { bd = d; b = o; } }
+    for (const o of list) { if (o.y < safe || !ok(o) || o === a.gaveUp || !sim.wants(a, o)) continue; const d = dist(a, o); if (d < bd) { bd = d; b = o; } }
     return b;
   };
   // Rivals have sponsors as well, and spend what they have earned.
