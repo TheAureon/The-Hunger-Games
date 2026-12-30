@@ -1,8 +1,8 @@
-// The hall under the upturned hull: where claimants wait between matches. Nobody fights here.
+// The Sluice House, an old flood-pumping station: where claimants wait between matches. Nobody fights here.
 import { Sim, yawTo } from './sim.js';
 import { RIVALS } from './data.js';
 
-const SPOTS = [[-6, -13], [6, -14], [-10, -5], [10, -5], [-10, 7], [10, 8], [-4, 2], [4, 1], [3, -7], [-4, -7], [-5, 13], [6, 14]];
+const SPOTS = [[-6, -13], [6, -14], [-10, -5], [10, -5], [-10, 7], [10, 8], [-6, 2], [6, 1], [5, -8], [-5, -8], [-5, 13], [6, 14]];
 export class Hall extends Sim {
   constructor(o) {
     super({ ...o, seed: 11, yard: 'hall' });

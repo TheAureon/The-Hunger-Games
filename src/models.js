@@ -220,7 +220,7 @@ export function tent() {
 }
 // Furniture of the hall, one piece per post.
 export function station(id) {
-  const r = new THREE.Group(), glow = (c, x, y, z, s = 0.12) => part(r, 'ico', [s, 1], c, x, y, z, { emissive: c, emissiveIntensity: 2 }), D = '#2b2422', M = '#4a3a30';
+  const r = new THREE.Group(), glow = (c, x, y, z, s = 0.12) => part(r, 'ico', [s, 1], c, x, y, z, { emissive: c, emissiveIntensity: 2 }), D = '#2b3337', M = '#7d8486';
   if (id === 'sail') { for (let i = 0; i < 6; i++) part(r, 'box', [0.5, 0.06, 0.5], i % 2 ? '#1c2022' : '#e0b23c', i * 0.5 - 1.25, 0.04, -1); for (const x of [-1.6, 1.6]) { part(r, 'cyl', [0.12, 0.16, 3.6, 6], D, x, 1.8, 0); glow('#5fe6d0', x, 3.5, 0, 0.2); } part(r, 'box', [3.4, 0.2, 0.2], D, 0, 3.2, 0); part(r, 'box', [1.1, 1.5, 0.05], '#ff6f52', 0, 2.4, 0.05); }
   if (id === 'chart') { part(r, 'cyl', [1.15, 1.15, 0.12, 9], M, 0, 1, 0); part(r, 'cyl', [0.2, 0.45, 1, 6], D, 0, 0.5, 0); part(r, 'cyl', [0.85, 0.85, 0.04, 9], '#1d6672', 0, 1.08, 0); part(r, 'cone', [0.45, 0.32, 7], '#3f6b3d', 0.1, 1.24, 0); part(r, 'cone', [0.18, 0.16, 5], '#dfe8e8', -0.5, 1.16, 0.3); glow('#ffc878', 0.8, 1.25, -0.6); }
   if (id === 'perks') { part(r, 'box', [2.4, 2.2, 0.14], D, 0, 1.4, 0); for (let i = 0; i < 12; i++) part(r, 'torus', [0.13, 0.045, 5, 8], i % 5 === 1 ? '#5fe6d0' : ROPE, (i % 4) * 0.55 - 0.82, 0.75 + Math.floor(i / 4) * 0.65, 0.12, i % 5 === 1 ? { emissive: '#22d6bd', emissiveIntensity: 1 } : undefined); }

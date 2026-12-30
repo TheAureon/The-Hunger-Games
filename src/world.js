@@ -39,7 +39,7 @@ export class World {
       const top = smooth(20, 11, d);          // flat summit court
       y = y * (1 - top) + 35.6 * top;
       if (yard) y = d < 34 ? 4 : 4 - (d - 34) * 0.8;
-      if (yard === 'hall') y = d < 25 ? 4 : 4 - (d - 25) * 4;
+      if (yard === 'hall') y = d < 28 ? 4 : 4 - (d - 28) * 4;
       this.h[j * (N + 1) + i] = y;
     }
     this.colliders = [];
@@ -177,8 +177,8 @@ export class World {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
     P('sail', 'Hovercraft', 'Board for the island', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);
     P('board', 'Challenge board', 'Read the challenges', -13, 4); P('mirror', 'Sea chest', 'Change your clothes', 13, 4); P('islet', 'Training skiff', 'Row to the training islet', 0, 19);
-    this.addCollider(0, -3, 1.7, 4);
-    for (const s of [1, -1]) for (let z = -20; z <= 20; z += 8) this.addCollider(s * (19.5 - Math.abs(z) * 0.32), z, 0.8, 9);
+    this.addCollider(0, -3, 3.1, 4);
+    this.buttress = []; for (let i = 0; i < 12; i++) { const a = 0.45 + (i % 6) * 0.449 + (i > 5 ? Math.PI : 0), x = Math.sin(a) * 23.4, z = Math.cos(a) * 23.4; this.buttress.push([x, z]); this.addCollider(x, z, 1.2, 9); }
   }
   populateYard() {
     const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts'];

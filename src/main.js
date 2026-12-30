@@ -47,7 +47,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 
 const look = () => Object.fromEntries(Object.keys(LOOKS).map(k => [k, LOOKS[k][prof.look[k]][1]]));
 function newSim(yard) {
-  view.look = look(); view.great = null; run = {};
+  view.look = look(); run = {};
   sim = yard === 'hall' ? new Hall({ calling }) : yard ? new Yard({ calling, perks: prof.worn }) : new Sim({ home, arena, pace: PACES[pace].k, seed: (Math.random() * 1e9) | 0, calling, difficulty: level, perks: prof.worn });
   view.load(sim); mapSea = -99; view.markAlways = prof.worn.includes('tidewise'); view.nightEyes = prof.worn.includes('nighteyes');
 }
@@ -213,7 +213,7 @@ const EFFECTS = p => [
   p.resting ? ['Resting', '#5fe6d0'] : p.fatigue > 55 && ['Exhausted', '#b8b8a8'], p.food < 15 && ['Starving', '#d99a3a'], p.water < 15 && ['Parched', '#d9c23a'], p.crouch && sim.world.cover(p.x, p.z) > 0.55 && ['Hidden', '#6fae5a'], p.healLeft > 0 && ['Mending', '#7fe08a'],
 ].filter(Boolean);
 function hud() {
-  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'The Upturned Hull' : yard ? (tr ? `${tr.hits} of ${TRIAL.need}` : 'Training islet') : `${left} left`);
+  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'The Sluice House' : yard ? (tr ? `${tr.hits} of ${TRIAL.need}` : 'Training islet') : `${left} left`);
   const wait = t ? t[0] - sim.time : 0; $('tide').textContent = yard === 'hall' ? `Next: ${ARENAS[arena].name}, ${PACES[pace].name.toLowerCase()}, ${DIFFICULTY[level].name.toLowerCase()}` : yard ? (tr ? `${Math.ceil(tr.until - sim.time)} seconds` : prof.trial ? 'Trial passed' : 'Pass the trial for a perk point') : (!t ? 'The island is gone' : wait > 0 ? `Tide in ${clock(Math.ceil(wait))}` : 'Tide rising');  $('hud').classList.toggle('map', showMap); const hr = (6 + (sim.sun() * 14) / 575) % 24; setHTML('clock', yard ? '' : `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 6) * 10).padStart(2, '0')}, ${Math.round(sim.air(focus || p))} °C`); if (!yard && t && wait > 40 && !showMap && mode !== 'watch') $('tide').textContent = ''; $('tide').className = !yard && t && wait < 30 ? 'soon' : '';
   if (mode === 'watch') { setHTML('watchbar', focus ? `<h3>${focus.name}, ${Math.ceil(focus.hp)} health</h3><div><button type="button" data-c="-1">Previous</button>${DISASTERS.map((d, i) => `<button type="button" data-m="${i}" ${p.favour < d.cost ? 'disabled' : ''}>${d.name} (${d.cost})</button>`).join('')}<button type="button" data-c="1">Next</button></div><p>${Math.floor(p.favour)} favour to spend, and you earn more by watching. <button type="button">Back to results</button></p>` : ''); drawMap(); return; }
   setHTML('needs', [['hp', p.hp, '#ff5a45'], ['', p.stam, '#dfe6dc'], ['', p.food, '#e09a3e'], ['', p.water, '#4aa8e0']].map(([k, v, c], i) => `<div class="${k}${v < 25 && i !== 1 ? ' low' : ''}"><i style="--c:${c};transform:scaleX(${(v / 100).toFixed(2)})"></i>${i === 1 && p.fatigue > 40 ? `<u style="width:${(100 - sim.maxStam(p)).toFixed(0)}%"></u>` : ''}</div>`).join(''));
