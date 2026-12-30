@@ -1,21 +1,34 @@
-// The training islet: every weapon on a rack, dummies, a sparring partner and a timed trial.
+// The Dry Basin, a drained water tank under the Sluice House: weapon racks, dummies, a sparring partner, a timed trial and a stealth run.
 import { Sim, yawTo } from './sim.js';
+
+// How far the watch-lamp reaches, and half the width of its light in radians. The light on the floor is drawn to match.
+export const LAMP = { reach: 22, half: 0.95 };
 
 export const TRIAL = { need: 12, time: 60, life: 7 };
 export class Yard extends Sim {
   constructor(o) {
     super({ ...o, seed: 7, yard: true });
     const p = this.player; p.x = 0; p.z = 14; p.y = 4; p.yaw = 0; p.landing = { x: 0, z: 30, yaw: 0 };
-    this.trial = null;
+    this.trial = null; this.creep = null; this.watcher = { x: 17.5, z: -14.5, y: 4, yaw: Math.PI, lit: 0 }; this.goal = { x: 17.5, z: -6.6, y: 4 };
     [[-6, 0], [0, 1], [6, 0]].forEach(([x, z]) => this.prop('dummy', x, z, 90));
-    [[-10, -24], [9, -27]].forEach(([x, z], i) => { const d = this.prop('dummy', x, z, 60); d.rail = { x, w: 6, s: 0.7 + i * 0.4 }; });
+    [[-9, -20], [5, -22]].forEach(([x, z], i) => { const d = this.prop('dummy', x, z, 60); d.rail = { x, w: 5, s: 0.7 + i * 0.4 }; });
   }
   prop(kind, x, z, hp) { const b = { beast: true, kind, name: kind === 'dummy' ? 'Straw claimant' : 'Lit fish', id: kind + Math.random(), x, z, y: 4, yaw: 0, hp, max: hp, alive: true, speed: 0, born: this.time }; this.beasts.push(b); return b; }
   interact(a) {
     const i = super.interact(a);
     if (i?.o.id === 'trial' && !this.trial) { this.trial = { hits: 0, until: this.time + TRIAL.time, next: 0 }; this.emit('trialStart'); }
+    if (i?.o.id === 'creep' && !this.creep) { this.creep = { seen: 0 }; this.emit('creepStart'); }
     if (i?.o.id === 'spar' && !this.actors.some(x => x.spar && x.alive)) this.callPartner();
     return i;
+  }
+  // The watch-lamp swings to and fro. During a run it calls out anyone it holds in its light for a moment.
+  watch(dt) {
+    const w = this.watcher, p = this.player; w.yaw = Math.PI + Math.sin(this.time * 0.72) * 2.05; const c = this.creep; w.lit = Math.max(0, w.lit - dt); if (!c) return;
+    if (p.z > 17 || p.x < 11) { this.creep = null; this.emit('creepEnd', { won: false, left: true }); return; }
+    const d = Math.hypot(p.x - w.x, p.z - w.z), off = Math.atan2(Math.sin(yawTo(w, p) - w.yaw), Math.cos(yawTo(w, p) - w.yaw));
+    c.seen = d < LAMP.reach && Math.abs(off) < LAMP.half && !(p.crouch && this.world.cover(p.x, p.z) > 0.5) ? c.seen + dt : Math.max(0, c.seen - dt * 2);
+    if (c.seen > 0.25) { w.lit = 1.5; this.creep = null; this.emit('creepEnd', { won: false }); }
+    else if (Math.hypot(p.x - this.goal.x, p.z - this.goal.z) < 1.6) { this.creep = null; this.emit('creepEnd', { won: true }); }
   }
   callPartner() {
     const Actor = this.player.constructor, a = new Actor('Sparring partner', -9, 2);
@@ -34,7 +47,8 @@ export class Yard extends Sim {
       if (b.kind === 'dummy' && !b.alive && this.time - b.diedAt > 2.5) { b.alive = true; b.hp = b.max; }
       if (b.kind === 'fish' && b.alive && this.time - b.born > TRIAL.life) { b.alive = false; b.diedAt = -99; }
     }
-    const t = this.trial; if (!t) return;
+    const P = this.player, far = Math.hypot(P.x, P.z); if (far > 26.8) { P.x *= 26.8 / far; P.z *= 26.8 / far; }
+    this.watch(dt); const t = this.trial; if (!t) return;
     if (this.time > t.next && this.beasts.filter(b => b.kind === 'fish' && b.alive).length < 3) {
       t.next = this.time + 0.8; const a = this.r() * 6.28, d = 6 + this.r() * 17, f = this.prop('fish', Math.cos(a) * d, Math.sin(a) * d, 1); f.y = 4.2;
     }

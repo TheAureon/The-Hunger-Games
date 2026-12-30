@@ -1,9 +1,10 @@
+import { LAMP } from './yard.js';
 import { WEAPONS } from './data.js';
 // Draws a Sim with three.js.
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, tent, thing, wreck, gull, crate, kite, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, wreck, gull, crate, kite, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -75,7 +76,7 @@ export class View {
     this.slash = new THREE.Mesh(new THREE.RingGeometry(0.9, 2, 20, 1, 0, 2.4), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
     if (sim.world.barge) { const b = sim.world.barge, w = wreck(); w.position.set(b.x, b.y, b.z); w.rotation.y = b.yaw; s.add(w); }
     this.gulls = sim.world.yard ? [] : [0, 1].map(() => { const g = gull(); s.add(g); return g; });
-    this.bars = new Map(); if (this.hall) this.buildHall();
+    this.wheel = this.lampost = null; this.bars = new Map(); if (this.hall) this.buildHall(); else if (sim.world.yard) this.buildBasin();
   }
   label(text, sub = '') {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = 8; x.fillStyle = '#eef1ea'; x.font = '700 52px "Saira Condensed","Arial Narrow",sans-serif'; x.fillText(text, 256, 58); x.font = '500 30px Saira,sans-serif'; x.fillStyle = '#5fe6d0'; x.fillText(sub, 256, 104);
@@ -98,7 +99,7 @@ export class View {
     const H = new THREE.Group(); H.position.y = 4; this.scene.add(H); const S = '#2b3337', O = '#d9702f', add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.userData.own = true; H.add(o); return o; };
     const P = (r, y) => new THREE.Vector2(r, y), wall = this.concrete(9, 2), roof = this.concrete(14, 3, '#7b8184'), rib = this.concrete(0.5, 2, '#969b9c');
     const fl = add(new THREE.CylinderGeometry(28.6, 28.6, 0.5, 48), this.concrete(11, 11, '#8d9496'), 0, -0.225, 0); fl.castShadow = false;
-    // Walls, left open at the sluice gate (-z) and the skiff steps (+z). Angles run from +z.
+    // Walls, left open at the sluice gate (-z) and the lift to the Dry Basin (+z). Angles run from +z.
     for (const [from, len] of [[0.2, Math.PI - 0.48], [Math.PI + 0.28, Math.PI - 0.48]]) add(new THREE.LatheGeometry([P(27.6, -0.2), P(27.6, 1), P(28, 1.1), P(28, 9.2)], 26, from, len), wall);
     add(new THREE.LatheGeometry([P(28.8, 9), P(28.8, 10.6), P(7.4, 12.2), P(7.4, 10.4), P(8.2, 10.2), P(28.8, 9)], 48), roof);
     for (const [z, w] of [[-27.6, 16.5], [27.4, 12]]) { const l = add(new THREE.BoxGeometry(w, 3.4, 1.3), wall, 0, 7.6, z); l.castShadow = true; }
@@ -119,6 +120,26 @@ export class View {
     // Daylight falling through the ring.
     this.shaft = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.4, 11, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#cfe4e8', transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); this.shaft.position.y = 5.6; H.add(this.shaft);
     this.sim.actors.forEach((a, i) => { if (i) { const l = this.label(a.name, a.home); l.position.y = 2.45; l.scale.multiplyScalar(0.72); this.people[i].root.add(l); } });
+  }
+  // The Dry Basin: an eight-sided concrete tank, roofed in slabs with daylight slots between them.
+  buildBasin() {
+    const w = this.sim.world, H = new THREE.Group(); H.position.y = 4; this.scene.add(H); const O = '#d9702f', S = '#2b3337', wall = this.concrete(16, 2), slab = this.concrete(9, 1.4, '#7b8184'), rib = this.concrete(0.6, 2, '#969b9c');
+    const add = (g, m, x = 0, y = 0, z = 0, cast = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; o.userData.own = true; H.add(o); return o; }, oct = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 8, 1, true);
+    const floor = add(new THREE.CylinderGeometry(31.5, 31.5, 0.4, 8), this.concrete(12, 12, '#8d9496'), 0, -0.19, 0, false);
+    add(oct(31.2, 30.4, 9), wall, 0, 4.4, 0); const step = add(new THREE.CylinderGeometry(30.6, 30.6, 0.9, 8, 1, true), rib, 0, 0.4, 0, false); step.scale.set(0.975, 1, 0.975);
+    for (const y of [2.6, 4.1]) add(oct(30.62 + y * 0.05, 30.6 + y * 0.05, 0.1), mat(y > 3 ? '#33453f' : O), 0, y, 0, false); // tidemark and safety line
+    for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(64, 0.7, 9.6), slab, 0, 9.3, i * 12.6);
+    for (const [x, z, a] of w.pillars) { const g = add(new THREE.BoxGeometry(1.7, 9.2, 2.2), rib, x, 4.5, z); g.rotation.y = a; const c = add(new THREE.BoxGeometry(2.7, 0.7, 3.2), rib, x, 8.6, z); c.rotation.y = a; const l = add(new THREE.BoxGeometry(0.12, 2.6, 0.14), new THREE.MeshBasicMaterial({ color: '#eef8f6' }), x - Math.sin(a) * 1.18, 4.6, z - Math.cos(a) * 1.18, false); l.rotation.y = a; }
+    for (const [x, z] of [[-12, -10], [12, -12], [-12, 12], [11, 11]]) { const l = new THREE.PointLight('#dff0ee', 80, 26, 1.5); l.position.set(x, 7.4, z); H.add(l); }
+    // A round sparring mat under the dummies, with a chalk ring.
+    add(new THREE.CylinderGeometry(9.4, 9.5, 0.12, 40), mat('#8d4a36'), 0, 0.03, 1, false); const ring = add(new THREE.RingGeometry(8.5, 8.7, 48), new THREE.MeshBasicMaterial({ color: '#e8dcc0', side: THREE.DoubleSide }), 0, 0.1, 1, false); ring.rotation.x = -Math.PI / 2;
+    // Rails for the moving targets, and inlet pipes high on the wall behind them.
+    for (const b of this.sim.beasts) if (b.rail) for (const k of [-0.3, 0.3]) add(new THREE.BoxGeometry(12, 0.08, 0.08), mat(S), b.rail.x, 0.05, b.z + k, false);
+    for (const a of [2.75, 3.14, 3.53]) { const x = Math.sin(a) * 28.2, z = Math.cos(a) * 28.2, p = add(new THREE.CylinderGeometry(1.25, 1.25, 2.4, 14, 1, true), mat('#59646a', { side: THREE.DoubleSide }), x, 5.9, z); p.rotation.set(Math.PI / 2, 0, -a, 'YXZ'); p.rotation.set(Math.PI / 2, a, 0, 'YXZ'); const d = add(new THREE.CircleGeometry(1.2, 14), new THREE.MeshBasicMaterial({ color: '#07090a' }), x * 0.985, 5.9, z * 0.985, false); d.rotation.y = a + Math.PI; }
+    // The filter bed: a kerb, dark soil, growth in three patches, and a marker at the far end.
+    const B = w.bed, cx = (B.x0 + B.x1) / 2, bw = B.x1 - B.x0; add(new THREE.BoxGeometry(bw + 1, 0.12, 20.6), mat('#2b2a22'), cx, 0.02, 1.4, false); for (const x of [B.x0 - 0.6, B.x1 + 0.6]) add(new THREE.BoxGeometry(0.35, 0.34, 21), rib, x, 0.17, 1.4);
+    this.lampost = watchlamp(LAMP.reach, LAMP.half); this.lampost.position.set(this.sim.watcher.x, 0, this.sim.watcher.z); H.add(this.lampost); const G = this.sim.goal; this.goalMark = part(H, 'ico', [0.24, 0], '#5fe6d0', G.x, 1, G.z, { emissive: '#22d6bd', emissiveIntensity: 2.4 }); part(H, 'cyl', [0.05, 0.05, 0.8, 5], S, G.x, 0.4, G.z);
+    for (const [t, sub, x, z] of [['Trial bell', 'Break the lit fish', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
   }
   buildSky() {
     this.skyU = { top: { value: C('#3f9fc4') }, low: { value: C('#ffc9a0') }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: C('#fff') }, night: { value: 0 } };
@@ -161,7 +182,7 @@ export class View {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.2,.06,abs(e-.05))*.85);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.12,.08),smoothstep(.16,.05,abs(wp.y-mark))*step(.35,fract((wp.x+wp.z)*.22-tm*.3))*(.6+.4*sin(tm*4.)));`);
     };
-    const land = new THREE.Mesh(g, m); land.receiveShadow = true; land.userData.own = true; this.scene.add(land);
+    const land = new THREE.Mesh(g, m); land.receiveShadow = true; land.userData.own = true; land.visible = this.sim.world.yard !== true; this.scene.add(land);
   }
   inst(geo, color, list, set, shadow = true) {
     if (!list.length) return null;
@@ -180,7 +201,8 @@ export class View {
     const crown = Z.crown[0]; for (const [f, w, h] of [[0.62, 5.4, 6], [0.8, 4.6, 7], [0.98, 3, 8]]) this.inst(cone, f > 0.7 ? Z.crown[1] : crown, gi, n => { flat(n, 30 * n.size * f, w * n.size, h * n.size); });
     this.glow = new THREE.MeshStandardMaterial({ color: Z.glow[0], emissive: Z.glow[1], emissiveIntensity: 0.5, flatShading: true });
     const shelf = gi.filter((_, i) => i % 2); this.inst(ico, this.glow, shelf, n => { const a = n.rot * 3; V.set(n.x + Math.cos(a) * 1.15 * n.size, n.y + 2.4 + n.size, n.z + Math.sin(a) * 1.15 * n.size); Q.identity(); this.sc.set(0.5, 0.13, 0.5); }, false);
-    const fr = []; for (let i = 0; i < 3600 * w.arena.cover + 100; i++) { const a = w.r() * 6.28, d = 20 + Math.sqrt(w.r()) * 155, x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.cover(x, z) > 0.2) fr.push({ x, z, y: w.height(x, z), size: (0.8 + w.r() * 0.9) * (1 + THREE.MathUtils.smoothstep(w.cover(x, z), 0.45, 0.85) * 1.4), rot: w.r() * 6 }); }
+    const fr = []; if (w.bed) for (let i = 0; i < 150; i++) { const x = w.bed.x0 + w.r() * (w.bed.x1 - w.bed.x0), z = -8 + w.r() * 19; if (w.cover(x, z)) fr.push({ x, z, y: 4, size: 0.9 + w.r() * 0.7, rot: w.r() * 6 }); }
+    for (let i = 0; i < 3600 * w.arena.cover + 100; i++) { const a = w.r() * 6.28, d = 20 + Math.sqrt(w.r()) * 155, x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.cover(x, z) > 0.2) fr.push({ x, z, y: w.height(x, z), size: (0.8 + w.r() * 0.9) * (1 + THREE.MathUtils.smoothstep(w.cover(x, z), 0.45, 0.85) * 1.4), rot: w.r() * 6 }); }
     const fern = new THREE.MeshStandardMaterial({ color: Z.fern, side: THREE.DoubleSide, roughness: 1 });
     fern.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 fo=instanceMatrix*vec4(0.,0.,0.,1.);transformed*=smoothstep(1.8,5.,length(fo.xz-cameraPosition.xz));'); };
     this.inst(fernGeo(), fern, fr, n => at(n, 0, 1));
@@ -208,11 +230,11 @@ export class View {
     this.grass.setColorAt(0, new THREE.Color());
   }
   plantGrass(px, pz) {
-    if (this.sim.world.yard || (this.grassAt && Math.hypot(px - this.grassAt.x, pz - this.grassAt.z) < 4)) return;
+    if (this.hall || (this.grassAt && Math.hypot(px - this.grassAt.x, pz - this.grassAt.z) < 4)) return;
     this.grassAt = { x: px, z: pz }; const w = this.sim.world, S = 0.68, R = this.grassR ?? 34, a = Math.floor(px / S), b = Math.floor(pz / S), k = Math.ceil(R / S), c = new THREE.Color(), lo = C(this.paint.blade[0]), hi = C(this.paint.blade[1]); let n = 0;
     for (let i = -k; i <= k && n < this.grassMax; i++) for (let j = -k; j <= k && n < this.grassMax; j++) {
       const q = i + a, r = j + b, h = (Math.imul(q, 374761393) ^ Math.imul(r, 668265263)) >>> 0, r1 = (h & 1023) / 1023, r2 = ((h >>> 10) & 1023) / 1023, r3 = ((h >>> 20) & 1023) / 1023, x = (q + r1) * S, z = (r + r2) * S, d = Math.hypot(x - px, z - pz); if (d > R) continue;
-      const cv = w.cover(x, z) * (1 - w.mire(x, z) * 0.7); if (cv < 0.04 && r3 > 0.22) continue; const y = w.height(x, z); if (y < this.sim.sea || Math.hypot(x, z) < 19 || y < 2.4) continue;
+      const cv = w.cover(x, z) * (1 - w.mire(x, z) * 0.7); if (cv < 0.04 && (w.bed || r3 > 0.22)) continue; const y = w.height(x, z); if (y < this.sim.sea || (!w.bed && Math.hypot(x, z) < 19) || y < 2.4) continue;
       const s = (0.3 + cv * 1.05) * (0.75 + r3 * 0.5) * Math.min(1, (R - d) / 7 + 0.05); this.grass.setMatrixAt(n, M4.compose(V.set(x, y - 0.04, z), Q.setFromEuler(E.set(0, r1 * 6.28, 0)), this.sc.set(0.8 + s * 0.5, s, 0.8 + s * 0.5))); this.grass.setColorAt(n, c.copy(lo).lerp(hi, r2 * 0.7)); n++;
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.grass.instanceColor.needsUpdate = true;
@@ -287,7 +309,7 @@ export class View {
     if (mode === 'ride' && this.ride) { this.ride.update(dt, this); this.t += dt; this.gl.render(this.ride.scene, this.camera); this.adapt(dt); return; }
     const s = this.sim, t = (this.t += dt), cam = this.camera, p = focus || s.player; this.frame = (this.frame || 0) + 1;
     // Sky and light
-    let nf = 0; const mt = mode === 'menu' ? 505 : this.hall ? 300 : s.world.yard ? 200 : s.sun(); let k = 0; while (k < SKY.length - 2 && mt > SKY[k + 1][0]) k++;
+    let nf = 0; const mt = mode === 'menu' ? 505 : s.world.yard ? 300 : s.sun(); let k = 0; while (k < SKY.length - 2 && mt > SKY[k + 1][0]) k++;
     const A = SKY[k], B = SKY[k + 1], u = Math.min(1, Math.max(0, (mt - A[0]) / (B[0] - A[0]))), storm = (this.storm = (this.storm || 0) + ((s.squall > 0 ? 1 : 0) - (this.storm || 0)) * Math.min(1, dt)), grey = C('#6f8790').multiplyScalar(1 - 0.88 * THREE.MathUtils.smoothstep(mt, 460, 575));
     this.skyU.top.value.copy(A[1]).lerp(B[1], u).lerp(grey, storm * 0.6); this.skyU.low.value.copy(A[2]).lerp(B[2], u).lerp(grey, storm * 0.6); this.skyU.night.value = THREE.MathUtils.smoothstep(mt, 540, 640) * (1 - storm);
     if (this.paint.sky) { const n = 1 - 0.8 * THREE.MathUtils.smoothstep(mt, 480, 580), c = C(this.paint.sky[0]).multiplyScalar(n); this.skyU.low.value.lerp(c, this.paint.sky[1]); this.skyU.top.value.lerp(c, this.paint.sky[1] * 0.6); }
@@ -346,7 +368,8 @@ export class View {
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.25 + nf * 0.75; this.motes.visible = mode !== 'menu';
     this.gulls.forEach((g, i) => { g.visible = mode !== 'menu'; const w = t * (0.35 - i * 0.1) + i * 2.6, R = 7 + i * 5; g.position.set(p.x + Math.cos(w) * R, p.y + 4.2 + i * 1.6 + Math.sin(t * 1.3 + i) * 0.5, p.z + Math.sin(w) * R); g.rotation.set(0.12, Math.atan2(g.position.x - p.x, g.position.z - p.z), 0); g.userData.wings.forEach((q, j) => (q.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.45)); });
     if (this.craft?.visible) { for (const f of this.craft.userData.fans) f.rotation.z += dt * (this.hall ? 0.8 : 26); this.craft.userData.skirt.scale.y = 1 + Math.sin(t * 9) * (this.hall ? 0 : 0.025); if (mode === 'play' && !s.world.yard) this.leave(dt); }
-    if (this.hall && this.wheel) { this.wheel.rotation.z += dt * 0.35; this.sun.intensity *= 1.5; this.hemi.intensity *= 0.55; }
+    if (this.lampost && s.watcher) { const u = this.lampost.userData, on = !!s.creep, hot = s.watcher.lit > 0; u.h.rotation.y = s.watcher.yaw; u.e.material.emissive.set(hot ? '#ff3a1a' : '#ffe2a0'); u.f.material.color.set(hot ? '#ff4a2a' : '#ffe2a0'); u.f.material.opacity = hot ? 0.3 : on ? 0.26 : 0.08; this.goalMark.rotation.y = t * 1.5; this.goalMark.material.emissiveIntensity = on ? 2.6 + Math.sin(t * 6) : 0.8; }
+    if (s.world.yard && mode !== 'menu') { if (this.wheel) this.wheel.rotation.z += dt * 0.35; this.sun.intensity *= 1.5; this.hemi.intensity *= 0.55; }
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }
     this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.visible = b.m.position.distanceTo(this.camera.position) > 1.6; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });
 

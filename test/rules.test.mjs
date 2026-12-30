@@ -48,7 +48,14 @@ for (const c in CALLINGS) { const s = new Sim({ seed: 5, calling: c }); for (let
 }
 for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: true }); for (let i = 0; i < 900; i++) s.step(1 / 30); }
 { const s = new Sim({ seed: 2, perks: ['secondwind'] }); s.damage(s.player, 500, s.actors[1], 'maul'); assert.equal(s.player.hp, 20); s.damage(s.player, 500, s.actors[1], 'maul'); assert(!s.player.alive); s.player.favour = 100; assert(s.meddle('stalkers', 40, s.actors[1])); assert(s.meddle('aid', 15, s.actors[1])); assert.equal(s.player.favour, 45); }
-{ // Training islet
+{ // The stealth run: creeping through in the lamp's blind moments works, walking in the open does not
+  const go = (crouch, patient, delay) => { const y = new Yard({}), p = y.player; for (let i = 0; i < delay * 30; i++) y.step(1 / 60, idle); Object.assign(p, { x: 15.5, z: 12.2, yaw: 0, useCd: 0 }); y.interact(p); assert(y.creep); p.x = 17.5; let won, was = 0;
+    for (let i = 0; i < 60 * 120 && won === undefined; i++) { const off = Math.abs(y.watcher.yaw - Math.PI), clear = off > 1 && off > was, edge = y.world.cover(p.x, p.z) > 0 && y.world.cover(p.x, p.z - 0.4) < 1; was = off;
+      y.step(1 / 60, { ...idle, crouch, z: patient && edge && !clear ? 0 : -1 }); for (const e of y.events) if (e.type === 'creepEnd') won = e.won; y.events.length = 0; } return won; };
+  const wins = (...a) => Array.from({ length: 20 }, (_, d) => go(...a, d)).filter(Boolean).length, r = [wins(true, true), wins(true, false), wins(false, false)]; console.log('# stealth run wins of 20: timed', r[0], 'crouched only', r[1], 'upright', r[2]);
+  assert(r[0] === 20 && r[1] < 12 && r[2] < 3);
+}
+{ // The Dry Basin
   const y = new Yard({}), p = y.player; for (const r of y.world.crates) { p.x = r.x; p.z = r.z + 0.5; p.useCd = 0; y.interact(p); } assert.equal(p.weapons.length, 13);
   p.x = 7; p.z = 10.5; p.useCd = 0; p.yaw = 0; y.interact(p); assert(y.trial); let won;
   for (let i = 0; i < 60 * 70 && won === undefined; i++) { y.step(1 / 60, idle); if (i % 30 === 0) { const f = y.beasts.find(b => b.kind === 'fish' && b.alive); if (f) y.damage(f, 5, p, 'knife'); } for (const e of y.events) if (e.type === 'trialEnd') won = e.won; y.events.length = 0; }

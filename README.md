@@ -24,9 +24,9 @@ An original single-player survival-arena game for the browser. Twenty-four claim
 | V | Switch first and third person |
 | P or Esc | Pause |
 
-After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The training islet has every weapon and a timed trial. Progress is saved in your browser.
+After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
 
-Between matches you walk around the Sluice House, a concrete flood-pumping station: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and skiff lead to a match or the training islet.
+Between matches you walk around the Sluice House, a concrete flood-pumping station: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
 
 Each match opens aboard the hovercraft Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
 
@@ -48,6 +48,6 @@ npm test        # plays whole matches without graphics
 - `src/sim.js`, `src/ai.js`, `src/world.js`: rules, rivals and the island. No graphics code.
 - `test/duel.mjs`: scripted duels that compare fighting styles; run `node test/duel.mjs` after changing combat.
 - `src/hall.js`: the hall between matches.
-- `src/yard.js`, `src/profile.js`: the training islet, and levels and perks.
+- `src/yard.js`, `src/profile.js`: the Dry Basin training hall, and levels and perks.
 - `src/render.js`, `src/models.js`, `src/audio.js`: drawing and sound.
 - `src/main.js`, `src/index.html`, `src/style.css`: input, interface and game loop.

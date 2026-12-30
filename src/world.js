@@ -38,7 +38,7 @@ export class World {
       if (this.arena.ravines) y -= Math.min(7, Math.max(0, y - 2.6)) * smooth(0.17, 0.07, Math.abs(noise(x / 58 + 20, z / 58 + 20))) * smooth(0.14, 0.24, t) * smooth(0.92, 0.8, t);
       const top = smooth(20, 11, d);          // flat summit court
       y = y * (1 - top) + 35.6 * top;
-      if (yard) y = d < 34 ? 4 : 4 - (d - 34) * 0.8;
+      if (yard) y = d < 29 ? 4 : 14; // the tank wall, so the camera stays inside
       if (yard === 'hall') y = d < 28 ? 4 : 4 - (d - 28) * 4;
       this.h[j * (N + 1) + i] = y;
     }
@@ -61,6 +61,7 @@ export class World {
   }
   // 0 = bare, 1 = growth tall enough to hide a crouching person.
   cover(x, z) {
+    if (this.bed) return x > this.bed.x0 && x < this.bed.x1 && this.bed.rows.some(([a, b]) => z > a && z < b) ? 1 : 0;
     const d = Math.hypot(x, z), y = this.height(x, z);
     if (this.yard || d < 19 || y < 2.2 || (this.barge && Math.hypot(x - this.barge.x, z - this.barge.z) < 12)) return 0;
     return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
@@ -176,16 +177,18 @@ export class World {
   populateHall() {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
     P('sail', 'Hovercraft', 'Board for the island', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);
-    P('board', 'Challenge board', 'Read the challenges', -13, 4); P('mirror', 'Sea chest', 'Change your clothes', 13, 4); P('islet', 'Training skiff', 'Row to the training islet', 0, 19);
+    P('board', 'Challenge board', 'Read the challenges', -13, 4); P('mirror', 'Sea chest', 'Change your clothes', 13, 4); P('islet', 'Dry Basin lift', 'Go down to train', 0, 19);
     this.addCollider(0, -3, 3.1, 4);
     this.buttress = []; for (let i = 0; i < 12; i++) { const a = 0.45 + (i % 6) * 0.449 + (i > 5 ? Math.PI : 0), x = Math.sin(a) * 23.4, z = Math.cos(a) * 23.4; this.buttress.push([x, z]); this.addCollider(x, z, 1.2, 9); }
   }
   populateYard() {
     const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts'];
     ids.forEach((weapon, i) => { const a = -Math.PI / 2 + (i - (ids.length - 1) / 2) * 0.17, x = Math.cos(a) * 15, z = Math.sin(a) * 15 + 6; this.crates.push({ kind: 'rack', weapon, x, z, y: 4, inv: weapon === 'bow' ? { arrows: 15 } : weapon === 'darts' ? { darts: 10 } : {}, open: false, tier: 1, rot: Math.atan2(-x, -z - 6) }); });
-    this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 });
+this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 }, { id: 'creep', act: 'Start the stealth run', x: 15.5, z: 13.5, y: 4 });
     for (const p of this.posts) this.addCollider(p.x, p.z, 0.5, 3);
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, x = Math.cos(a) * 31, z = Math.sin(a) * 31; this.ruins.push({ x, z, h: i % 2 ? 2 : 5, r: 0.6 }); this.addCollider(x, z, 0.7, 5); }
+    // Eight pillars, and the old filter bed that has gone to seed: growth in three patches with bare strips between.
+    this.pillars = []; for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2, x = Math.sin(a) * 25.4, z = Math.cos(a) * 25.4; this.pillars.push([x, z, a]); this.addCollider(x, z, 1.2, 9); }
+    this.bed = { x0: 13.5, x1: 21.5, rows: [[4.5, 11], [-2, 2.2], [-8, -4.4]] };
   }
   drop(x, z) {
     const r = this.r(), c = { x, z, y: this.height(x, z), kind: 'drop', tier: 1, inv: {}, open: false, rot: this.r() * 6.28 };

@@ -146,12 +146,6 @@ export function kite() {
   for (const [x, z] of [[-1, 0], [1, 0], [0, 1.4], [0, -1.4]]) { const m = part(r, 'cyl', [0.015, 0.015, 3.9, 3], ROPE, x / 2, 2.5, z / 2); m.rotation.z = -x * 0.25; m.rotation.x = z * 0.18; }
   r.add(crate(3, 'gift')); return r;
 }
-export function skiff() {
-  const r = new THREE.Group();
-  part(r, 'cyl', [0.75, 0.42, 0.55, 6], '#6b4a35', 0, 0.2, 0).scale.set(1, 1, 2.5);
-  part(r, 'cyl', [0.62, 0.62, 0.04, 6], '#3a2a2a', 0, 0.47, 0).scale.set(1, 1, 2.5);
-  part(r, 'cyl', [0.05, 0.06, 3, 5], WOOD, 0, 1.7, -0.2); return r;
-}
 // The Long Patience: a tired coastal hovercraft. Rubber skirt, patched orange hull, two ducted fans astern, ramp at the bow (-Z).
 export function hovercraft() {
   const r = new THREE.Group(), O = '#c4612f', W = '#d8cdb2', K = '#1c2022', S = '#59646a'; r.userData.fans = [];
@@ -211,10 +205,16 @@ export function rack(id) {
 }
 export function post(id) {
   const r = new THREE.Group(); part(r, 'cyl', [0.1, 0.13, 2.4, 6], '#26333a', 0, 1.2, 0);
-  if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#d9a441', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], '#f0654a', 0.42, 2, 0); }
+  if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#d9a441', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], id === 'creep' ? '#5b8f4e' : '#f0654a', 0.42, 2, 0); }
   return r;
 }
 
+// A lamp on a swivel that sweeps the filter bed, with the edge of its gaze drawn on the floor.
+export function watchlamp(reach, half) {
+  const r = new THREE.Group(), h = new THREE.Group(); part(r, 'cyl', [0.35, 0.5, 0.4, 8], '#6f777a', 0, 0.2, 0); part(r, 'cyl', [0.09, 0.12, 2, 6], '#2b3337', 0, 1.3, 0); r.add(h); h.position.y = 2.45;
+  part(h, 'cyl', [0.3, 0.38, 0.55, 9], '#d9702f', 0, 0, 0).rotation.x = Math.PI / 2; const e = part(h, 'cyl', [0.3, 0.3, 0.05, 12], '#fff0c0', 0, 0, -0.3, { emissive: '#ffe2a0', emissiveIntensity: 3 }); e.rotation.x = Math.PI / 2; e.material = e.material.clone();
+  const f = new THREE.Mesh(new THREE.CircleGeometry(reach, 26, Math.PI / 2 - half, half * 2), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide })); f.rotation.x = -Math.PI / 2; f.position.y = -2.3; h.add(f); r.userData = { h, e, f }; return r;
+}
 export function tent() {
   const r = new THREE.Group(); for (const s of [1, -1]) { const m = part(r, 'box', [0.06, 2.3, 2.6], '#4d5a4a', s * 0.72, 0.85, 0); m.rotation.z = s * 0.68; } part(r, 'cyl', [0.05, 0.05, 3, 5], WOOD, 0, 1.72, 0).rotation.x = 1.57; for (const z of [1.35, -1.35]) for (const s of [1, -1]) { const p = part(r, 'cyl', [0.04, 0.05, 2.2, 5], WOOD, s * 0.7, 0.85, z); p.rotation.z = s * 0.68; } return r;
 }
@@ -226,7 +226,7 @@ export function station(id) {
   if (id === 'perks') { part(r, 'box', [2.4, 2.2, 0.14], D, 0, 1.4, 0); for (let i = 0; i < 12; i++) part(r, 'torus', [0.13, 0.045, 5, 8], i % 5 === 1 ? '#5fe6d0' : ROPE, (i % 4) * 0.55 - 0.82, 0.75 + Math.floor(i / 4) * 0.65, 0.12, i % 5 === 1 ? { emissive: '#22d6bd', emissiveIntensity: 1 } : undefined); }
   if (id === 'board') { part(r, 'box', [2.1, 1.5, 0.1], M, 0, 1.7, 0); for (const x of [-0.9, 0.9]) part(r, 'box', [0.12, 2.5, 0.12], D, x, 1.2, -0.05); for (let i = 0; i < 6; i++) part(r, 'box', [0.45, 0.5, 0.03], ['#eef1ea', '#d9cda8'][i % 2], (i % 3) * 0.62 - 0.62, 1.4 + Math.floor(i / 3) * 0.62, 0.08).rotation.z = (i * 7 % 5 - 2) * 0.05; }
   if (id === 'mirror') { r.add(crate(3, 'crate')); part(r, 'box', [1, 1.9, 0.08], '#d9a441', 0, 1.5, -0.6, { metalness: 0.6, roughness: 0.35 }); part(r, 'box', [0.82, 1.7, 0.06], '#9fc4c8', 0, 1.5, -0.56, { metalness: 0.9, roughness: 0.15 }); }
-  if (id === 'islet') { const b = skiff(); b.scale.setScalar(0.8); part(b, 'torus', [0.4, 0.06, 5, 10], '#ff6f52', 0, 1.9, 0.02); r.add(b); }
+  if (id === 'islet') { for (const x of [-1.3, 1.3]) for (const z of [-1.1, 1.1]) part(r, 'box', [0.12, 3, 0.12], '#d9702f', x, 1.5, z); part(r, 'box', [2.8, 0.14, 2.4], D, 0, 3.05, 0); part(r, 'box', [2.7, 0.08, 2.3], M, 0, 0.05, 0); for (const y of [0.6, 1.1]) for (const x of [-1.3, 1.3]) part(r, 'box', [0.05, 0.05, 2.2], D, x, y, 0); part(r, 'cyl', [0.04, 0.04, 6, 5], D, 0, 6, 0); glow('#ffb45a', 0, 2.8, 0, 0.14); }
   return r;
 }
 // Item models used only for their pictures.
