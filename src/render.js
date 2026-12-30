@@ -5,7 +5,7 @@ import { WEAPONS } from './data.js';
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, gull, crate, chute, smoke, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, crate, chute, smoke, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -94,7 +94,6 @@ export class View {
     this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#b8bdb4', size: 0.05, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); this.motes.frustumCulled = false; this.motes.userData.own = true; s.add(this.motes);
     this.slash = new THREE.Mesh(new THREE.RingGeometry(0.9, 2, 20, 1, 0, 2.4), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
     if (sim.world.hub) { const b = sim.world.hub, m = breakwater(b, sim.world.fins), l = new THREE.PointLight('#cdeeed', 60, 26, 1.5); m.position.set(b.x, b.y, b.z); l.position.set(b.x, b.y + 7, b.z); s.add(m, l); }
-    this.gulls = sim.world.yard ? [] : [0, 1].map(() => { const g = gull(); s.add(g); return g; });
     this.lampost = null; this.bars = new Map(); if (this.hall) this.buildHall(); else if (sim.world.yard) this.buildBasin();
   }
   label(text, sub = '') {
@@ -135,7 +134,7 @@ export class View {
     // Side walls: a deep row of niches below, and a blind mass leaning out over them.
     for (const s of [-1, 1]) {
       S(dk, 1.5, 7, 52, s * 25.7, 3.5, 0); S(a, 6, 10.5, 52, s * 23.2, 12.2, 0); S(lt, 6.6, 0.9, 52, s * 22.9, 6.6, 0); line(0.06, 0.1, 50, s * 19.58, 6.5, 0);
-      // A broadcast screen as wide as a boat, three waves climbing.
+      // A wall of light as wide as a boat, three waves climbing.
       S(glass, 0.5, 7, 14.6, s * 18.6, 11.4, 0); this.wall(H, s * 18.32, 11.4, 0, -s * Math.PI / 2);
       for (let i = -4; i <= 4; i++) { S(a, 3.4, 6.2, 1.5, s * 24, 3.1, i * 5.6); if (i < 4) S(tube, 0.1, 4.6, 0.22, s * 24.92, 3, i * 5.6 + 2.8).castShadow = false; }
       for (let i = -8; i <= 8; i++) { S(a, 1.5, 7.6, 0.75, s * 19.6, 11.4, i * 2.8); if (i < 8 && i % 2) S(void_, 0.1, 5.2, 1.15, s * 20.18, 11.4, i * 2.8 + 1.4).castShadow = false; }
@@ -160,11 +159,11 @@ export class View {
     this.shaft = new THREE.Mesh(new THREE.BoxGeometry(22, 16, 22), new THREE.MeshBasicMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.022, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); this.shaft.position.y = 8; this.shaft.userData.own = true; H.add(this.shaft);
     this.sim.actors.forEach((o, i) => { if (i) { const l = this.label(o.name, o.home); l.position.y = 2.45; l.scale.multiplyScalar(0.72); this.people[i].root.add(l); this.tags.push(l); } });
   }
-  // The Long Watch's emblem on a wall of light: three hard-edged waves, each higher than the last.
+  // The emblem on a wall of light: three hard-edged waves, each higher than the last.
   wall(H, x, y, z, ry) {
     const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 1024; c.height = 480; q.fillStyle = '#08161b'; q.fillRect(0, 0, 1024, 480);
     ['#2c6068', '#7fb4b6', '#e4f6f4'].forEach((k, i) => { q.strokeStyle = k; q.lineWidth = 20; q.lineJoin = 'miter'; q.beginPath(); for (let n = 0; n < 7; n++) q.lineTo(60 + n * 60, (n % 2 ? 210 : 300) - i * 62 + 40); q.stroke(); });
-    q.fillStyle = '#e4f6f4'; q.font = '800 122px "Saira Condensed","Arial Narrow",sans-serif'; q.fillText('THE LONG', 500, 210); q.fillText('WATCH', 500, 325); q.fillStyle = '#9fc6c8'; q.font = '700 44px "Saira Condensed","Arial Narrow",sans-serif'; q.fillText('24 harbours. One sea wall.', 502, 396);
+    q.fillStyle = '#e4f6f4'; q.font = '800 122px "Saira Condensed","Arial Narrow",sans-serif'; q.fillText('THE SEA', 500, 210); q.fillText('IS COMING', 500, 325); q.fillStyle = '#9fc6c8'; q.font = '700 44px "Saira Condensed","Arial Narrow",sans-serif'; q.fillText('Climb. Hide. Outlast them.', 502, 396);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Mesh(new THREE.PlaneGeometry(13.8, 6.47), new THREE.MeshBasicMaterial({ map: t })); o.position.set(x, y, z); o.rotation.y = ry; o.userData.own = true; H.add(o);
   }
   // The Dry Basin: an eight-sided tank under the hall, roofed in the same deep grid with slots of daylight between the slabs.
@@ -281,8 +280,8 @@ export class View {
     this.grassAt = { x: px, z: pz }; const w = this.sim.world, S = 0.68, R = this.grassR ?? 34, a = Math.floor(px / S), b = Math.floor(pz / S), k = Math.ceil(R / S), c = new THREE.Color(), lo = C(this.paint.blade[0]), hi = C(this.paint.blade[1]); let n = 0;
     for (let i = -k; i <= k && n < this.grassMax; i++) for (let j = -k; j <= k && n < this.grassMax; j++) {
       const q = i + a, r = j + b, h = (Math.imul(q, 374761393) ^ Math.imul(r, 668265263)) >>> 0, r1 = (h & 1023) / 1023, r2 = ((h >>> 10) & 1023) / 1023, r3 = ((h >>> 20) & 1023) / 1023, x = (q + r1) * S, z = (r + r2) * S, d = Math.hypot(x - px, z - pz); if (d > R) continue;
-      const cv = w.cover(x, z) * (1 - w.mire(x, z) * 0.7); if (cv < 0.04 && (w.bed || r3 > 0.22)) continue; const y = w.height(x, z); if (y < this.sim.sea || (!w.bed && Math.hypot(x, z) < 19) || y < 2.4) continue;
-      const s = (0.3 + cv * 1.05) * (0.75 + r3 * 0.5) * Math.min(1, (R - d) / 7 + 0.05); this.grass.setMatrixAt(n, M4.compose(V.set(x, y - 0.04, z), Q.setFromEuler(E.set(0, r1 * 6.28, 0)), this.sc.set(0.8 + s * 0.5, s, 0.8 + s * 0.5))); this.grass.setColorAt(n, c.copy(lo).lerp(hi, r2 * 0.7)); n++;
+      const cv = w.cover(x, z) * (1 - w.mire(x, z) * 0.7); const hd = w.hub ? Math.hypot(x - w.hub.x, z - w.hub.z) : 99; if (hd < 13.5 || (hd > 25.5 && hd < 28.5)) continue; if (cv < 0.04 && (w.bed || r3 > 0.22)) continue; const y = w.height(x, z); if (y < this.sim.sea || (!w.bed && Math.hypot(x, z) < 19) || y < 2.4) continue;
+      const s = (0.3 + cv * 1.05 + (hd < 35 ? 0.4 : 0)) * (0.75 + r3 * 0.5) * Math.min(1, (R - d) / 7 + 0.05); this.grass.setMatrixAt(n, M4.compose(V.set(x, y - 0.04, z), Q.setFromEuler(E.set(0, r1 * 6.28, 0)), this.sc.set(0.8 + s * 0.5, s, 0.8 + s * 0.5))); this.grass.setColorAt(n, c.copy(lo).lerp(hi, r2 * 0.7)); n++;
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.grass.instanceColor.needsUpdate = true;
   }
@@ -417,7 +416,6 @@ export class View {
     }
     const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(like(s.player.weapon)) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (0.5 - j) * 1.6, 0.35); this.slash.scale.setScalar(like(s.player.weapon) === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.12 + nf * 0.25; this.motes.visible = mode !== 'menu';
-    this.gulls.forEach((g, i) => { g.visible = mode !== 'menu'; const w = t * (0.35 - i * 0.1) + i * 2.6, R = 7 + i * 5; g.position.set(p.x + Math.cos(w) * R, p.y + 4.2 + i * 1.6 + Math.sin(t * 1.3 + i) * 0.5, p.z + Math.sin(w) * R); g.rotation.set(0.12, Math.atan2(g.position.x - p.x, g.position.z - p.z), 0); g.userData.wings.forEach((q, j) => (q.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.45)); });
     if (this.craft) for (const f of this.craft.userData.fans) f.rotation.z += dt * 0.8;
     if (this.lampost && s.watcher) { const u = this.lampost.userData, on = !!s.creep, hot = s.watcher.lit > 0; u.h.rotation.y = s.watcher.yaw; u.e.material.emissive.set(hot ? '#ff3a1a' : '#ffe2a0'); u.f.material.color.set(hot ? '#ff4a2a' : '#ffe2a0'); u.f.material.opacity = hot ? 0.3 : on ? 0.26 : 0.08; this.goalMark.rotation.y = t * 1.5; this.goalMark.material.emissiveIntensity = on ? 2.6 + Math.sin(t * 6) : 0.8; }
     if (s.world.yard) { this.hemi.groundColor.set('#5d6a70'); this.sun.intensity *= 2.1; this.hemi.intensity *= 0.34; for (const l of this.tags) l.visible = mode !== 'menu'; }

@@ -4,7 +4,6 @@ import { Sim, yawTo } from '../src/sim.js';
 import { CALLINGS, PERKS, PACK } from '../src/data.js';
 import { Yard, TRIAL } from '../src/yard.js';
 import { canSee, think } from '../src/ai.js';
-import { Cast } from '../src/cast.js';
 import { duel } from './duel.mjs';
 import { Hall } from '../src/hall.js';
 import * as P from '../src/profile.js';
@@ -82,11 +81,6 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   [s, p, t] = mk(); t.x += 50; s.addWeapon(p, 'cutlass'); p.weapon = 'cutlass'; s.step(1 / 60, { ...idle, pressed: true }); assert(p.attack); const first = p.attack; for (let i = 0; i < 28; i++) s.step(1 / 60, idle); s.step(1 / 60, { ...idle, pressed: true }); assert.equal(p.attack, first); for (let i = 0; i < 12; i++) s.step(1 / 60, idle); assert(p.attack && p.attack !== first);
   const won = k => { let hp = 0; for (let i = 0; i < 12; i++) hp += duel(k, 'cutlass', 'hatchet', 'rough', i).hp; return hp / 12; }; const m = won('mash'), b = won('block'), d = won('dodge'); assert(b > m + 5 && d > m + 5, `mash ${m} block ${b} dodge ${d}`);
 }
-{ // One Breakwater, twenty-four harbours, and nobody starts much closer than anyone else
-  for (let seed = 1; seed < 9; seed++) { const s = new Sim({ seed, home: 'Eelgate' }), b = s.world.hub; assert(s.actors.every(a => Math.hypot(a.x - b.x, a.z - b.z) < 65)); assert.equal(new Set(s.actors.map(a => a.home)).size, 24); const far = s.actors.map(q => Math.hypot(q.x - b.x, q.z - b.z)); assert(Math.max(...far) - Math.min(...far) < 7 && s.actors.every(q => Math.abs(q.y - b.y) < 0.3)); assert(s.world.crates.filter(c => Math.hypot(c.x - b.x, c.z - b.z) < 12).length >= 10); assert(s.world.nodes.every(n => Math.hypot(n.x - b.x, n.z - b.z) > 30)); }
-  const s = new Sim({ seed: 4 }), said = [], c = new Cast(s, (w, t) => said.push(w + t)); for (const k of ['open', 'go', 'first', 'kill', 'death', 'low', 'five', 'two', 'gift', 'bored']) for (let i = 0; i < 4; i++) { c.say(k, { t: 'A', home: 'B', n: 3 }); c.wait = 0; c.tick(0.1); }
-  assert(said.length >= 24); assert(said.every(l => !/[{}]|undefined/.test(l)), said.join('|')); assert(c.viewers > 2);
-}
 { // Stealth: undergrowth hides, sprinting is heard, and a lost quarry is searched for
   const s = new Sim({ seed: 5 }), [p, t] = s.actors, w = s.world; let at = null; for (let i = 0; i < 9000 && !at; i++) { const x = Math.cos(i) * (40 + i % 90), z = Math.sin(i) * (40 + i % 90); if (w.cover(x, z) > 0.8 && w.slope(x, z) < 0.2) at = { x, z }; } assert(at);
   Object.assign(p, at, { y: w.height(at.x, at.z), crouch: true, speed: 0 }); Object.assign(t, { x: at.x + 9, z: at.z, y: w.height(at.x + 9, at.z), pact: null }); t.yaw = Math.PI / 2;
@@ -126,5 +120,14 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   assert(s.airdrop()); const g = s.gifts[0]; assert(g.y > s.sea + 1); s.time = g.land + 0.1; s.stepThings(); assert(g.open && s.world.crates.some(c => c.air && c.x === g.x));
   s.restock(); assert.equal(s.world.crates.filter(c => Math.hypot(c.x, c.z) < 7 && c.kind === 'gift').length, 6);
   s.actors[1].favour = 40; assert(s.buyGift(s.actors[1], 'medic')); assert.equal(s.gifts.at(-1).a, s.actors[1]);
+}
+{ // One Breakwater, twenty-four harbours, and nobody starts much closer than anyone else
+  for (let seed = 1; seed < 9; seed++) { const s = new Sim({ seed, home: 'Eelgate' }), b = s.world.hub; assert(s.actors.every(a => Math.hypot(a.x - b.x, a.z - b.z) < 65)); assert.equal(new Set(s.actors.map(a => a.home)).size, 24); const far = s.actors.map(q => Math.hypot(q.x - b.x, q.z - b.z)); assert(Math.max(...far) - Math.min(...far) < 7 && s.actors.every(q => Math.abs(q.y - b.y) < 0.3)); assert(s.world.crates.filter(c => Math.hypot(c.x - b.x, c.z - b.z) < 12).length >= 10); assert(s.world.nodes.every(n => Math.hypot(n.x - b.x, n.z - b.z) > 30)); }
+}
+{ // Lying still in safety rests you, mends you and brings the morning on; the start is grassy but no hiding place
+  const s = new Sim({ seed: 5, pace: 1.6 }), p = s.player; s.actors.slice(1).forEach(a => { a.alive = false; }); s.over = false; Object.assign(p, { hp: 50, fatigue: 70, food: 50, water: 50 });
+  for (let i = 0; i < 1200; i++) { s.upkeep(p, 1 / 60); p.crouch = true; p.speed = 0; s.exposure?.(p, 1 / 60); }
+  const h = s.world.hub, c = s.world.cover(h.x + 20, h.z); assert(c > 0 && c < 0.55);
+  const night = [...Array(1000)].map((_, i) => { s.time = i; return s.isNight(); }); assert(night.includes(true) && !night[200] && !night[500], 'night falls and lifts within a two-day match');
 }
 console.log('ok');

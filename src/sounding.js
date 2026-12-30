@@ -57,13 +57,13 @@ export class Sounding {
     f(34, `Fighter from ${this.home}`, 40, 330, '#a9c3c6', 700); f(150, left > 0 ? `0:${String(Math.ceil(left)).padStart(2, '0')}` : 'SEALED', 36, 478, left > 5 ? '#e8f0ef' : '#e2705f'); this.tex.needsUpdate = true; this.shown = Math.ceil(left);
   }
   take() { const q = this.near; if (!q || this.took || this.up >= 0) return false; this.took = q; const p = this.sim.player; p.inv[q.id] = (p.inv[q.id] || 0) + 1; return true; }
-  talk(text) { this.say = { name: 'Bel', text }; this.sayT = 4; }
+  talk(text) { this.say = { name: '', text }; this.sayT = 4; }
   // move: x and z from the keys, already in the range -1 to 1.
   update(dt, view, move) {
     const t = (this.t += dt), cam = view.camera, at = (k, f) => { if (t >= k && t - dt < k) f(); }; if ((this.sayT -= dt) <= 0) this.say = null;
     let u = this.up;
     if (u < 0) {
-      at(0.6, () => this.talk('Here they are, on the sea bed, taking one thing each. What would you take?')); at(5.2, () => this.talk(TIPS[this.sim.world.arenaId])); at(10, () => this.talk('The locks are about to close. Get in.'));
+      at(0.6, () => this.talk('Take one thing. You will not get a second.')); at(5.2, () => this.talk(TIPS[this.sim.world.arenaId])); at(10, () => this.talk('The locks are about to close. Get in.'));
       for (let k = LIMIT - 4; k < LIMIT; k++) at(k, () => this.events.push('tick')); const left = LIMIT - t; if (Math.ceil(left) !== this.shown) this.draw(left);
       let vx = 0, vz = 0; const n = Math.hypot(move.x, move.z);
       if (left <= 0) { const gx = this.z < -3.4 || Math.abs(this.x) < 0.15 ? 0 : -this.x, gz = Math.abs(this.x) < 0.9 ? -6.1 - this.z : 0, g = Math.hypot(gx, gz) || 1; vx = (gx / g) * 3.4; vz = (gz / g) * 3.4; }

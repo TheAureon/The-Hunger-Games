@@ -63,7 +63,7 @@ export class World {
   cover(x, z) {
     if (this.bed) return x > this.bed.x0 && x < this.bed.x1 && this.bed.rows.some(([a, b]) => z > a && z < b) ? 1 : 0;
     const d = Math.hypot(x, z), y = this.height(x, z);
-    if (this.yard || d < 19 || y < 2.2 || (this.hub && Math.hypot(x - this.hub.x, z - this.hub.z) < 35)) return 0;
+    if (this.yard || d < 19 || y < 2.2) return 0; if (this.hub && Math.hypot(x - this.hub.x, z - this.hub.z) < 35) return 0.19;
     return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
   }
   // 0 = firm, 1 = deep mire. Only the fen has any.

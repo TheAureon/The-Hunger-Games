@@ -83,16 +83,12 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #mark.hit,#mark.down,#mark.blk,#mark.crit{animation:mark .28s ease-out}#mark.down{--k:var(--coral);animation-duration:.6s}#mark.blk{--k:#8fa3a6}#mark.crit{--k:#f4efd2;animation-duration:.5s}
 #mark.open{--k:#f4efd2;animation:open 1.4s linear}
 @keyframes mark{0%{opacity:1;scale:1.5}100%{opacity:0;scale:1}}@keyframes open{0%,80%{opacity:1;scale:1.5}100%{opacity:0;scale:1.5}}
-#cast{left:16px;bottom:16px;width:min(300px,25vw);text-shadow:0 1px 4px #000,0 0 2px #000}#cast p{margin:0}#live{font-size:14px;font-weight:700}#live b{background:#a32d22;padding:1px 7px;margin-right:7px;text-shadow:none}#say{margin-top:6px!important;font-size:16px;line-height:1.35;min-height:4em}#say b{color:#c9c4ae}
-#roll{left:50%;width:min(560px,48vw);margin-left:calc(min(560px,48vw)/-2);top:74px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;text-align:center;opacity:0;text-shadow:0 2px 8px #000}#roll.on{animation:roll 8s both}#roll h3{width:100%;margin:0 0 4px;font:800 24px/1.1 "Saira Condensed",sans-serif}#roll p{margin:0;font-size:15px}
 @keyframes roll{0%,100%{opacity:0}10%,85%{opacity:1}}
-.hall #cast,.menu #cast,.end #cast,.end #roll{display:none}
-@media(max-width:1000px){#cast{bottom:128px;width:min(260px,34vw)}#say{font-size:14px}}
 #hud:has(#roll.on) #toast{top:215px}
 /* A quiet screen: the map and favour appear with M, and most lines only when they matter. */
 #clock{top:16px;right:18px;font-size:15px;font-weight:700;text-shadow:0 1px 4px #000;opacity:.85}#left{font-size:19px}#status{opacity:.9;text-shadow:0 1px 4px #000}
 #corner{top:46px}#hud:not(.map) #corner{display:none}.watch #corner,.end #corner{display:block!important}
-#feed{opacity:.85}#cast{transition:opacity .6s}#cast.off{opacity:0}#keys2.off{display:none}
+#feed{opacity:.85}#keys2.off{display:none}
 #vig{background:radial-gradient(ellipse at 50% 46%,transparent 38%,#01060999 78%,#010609e6)}
 .hall #clock,.menu #clock{display:none}
 #toast{font-size:16px;font-weight:500;opacity:.92}
@@ -132,7 +128,6 @@ kbd{padding:4px 9px;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)
 #needs div,#xp,#goals i{transform:skewX(-32deg)}
 #belt{gap:0}#belt span{width:78px;margin:0 -2px;border:0;clip-path:polygon(13px 0,100% 0,calc(100% - 13px) 100%,0 100%)}#belt img{inset:8px 12px 6px}#belt em{left:17px}#belt b{right:9px}
 #fx{gap:2px}#fx span{padding:3px 15px 3px 17px;border-bottom:0;background:linear-gradient(105deg,var(--c) 11px,#121c21d8 11.5px);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
-#live b{padding:1px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
 #map{border:0;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
 #cross:not(.draw) i{transform:rotate(45deg)}#cross.draw i{transform:rotate(45deg)}
 #slayer img{clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%)}
@@ -141,3 +136,5 @@ input[type=range]::-webkit-slider-thumb{width:18px;clip-path:polygon(40% 0,100% 
 @media(max-width:520px){#belt span{width:56px}#menu{clip-path:none;padding-right:20px}}
 h1,h2{padding-bottom:12px;background:linear-gradient(90deg,var(--bone) 72px,#0000 72px) 0 100%/100% 3px no-repeat}
 #map{filter:saturate(.35) brightness(.8)}
+#got{position:absolute;left:16px;bottom:16px;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000}#got p{margin:3px 0 0;padding:3px 14px 3px 9px;width:max-content;background:#0c1214c4;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:got 5s forwards}@keyframes got{0%{opacity:0;transform:translateX(-10px)}5%,85%{opacity:1;transform:none}100%{opacity:0}}
+#rest{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#020405;opacity:0;transition:opacity 1.2s;font-size:20px;color:#b9c4c4}#rest b{display:block;font-size:15px;font-weight:600;color:#7f8b8c}#rest.on{opacity:.9}.hall #got,.menu #got,.end #got,.menu #rest,.end #rest{display:none}

@@ -3,7 +3,6 @@ import { Sim } from './sim.js';
 import { View, PAINT } from './render.js';
 import { WEAPONS, ITEMS, RECIPES, GIFTS, CALLINGS, DIFFICULTY, TRAITS, PERKS, BEASTS, DISASTERS, STACK, ARENAS, PACES, CHALLENGES, LOOKS } from './data.js';
 import { HOMES } from './data.js';
-import { Cast } from './cast.js';
 import { Hall } from './hall.js';
 import { icons } from './models.js';
 import { Ride, RIDE, GATE, HORN, skill } from './ride.js';
@@ -14,19 +13,19 @@ import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('conquest.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('conquest.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide; stay still to rest'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide. Stay still to rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
 document.querySelectorAll('.keys').forEach(d => (d.innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')));
 
 let view;
 try { view = new View($('view')); } catch { $('menu').querySelector('p').textContent = 'Conquest needs WebGL to draw the island, and this browser has it turned off.'; $('begin').disabled = true; throw new Error('WebGL unavailable'); }
 let calling = store.get('calling', 'diver'), level = store.get('level', 'rough'), sens = store.get('sens', 1), quiet = store.get('mute', false);
-let arena = store.get('arena', 'forest'), pace = store.get('pace', 'short'); if (!ARENAS[arena]) arena = 'forest'; if (!PACES[pace]) pace = 'short';
+let arena = store.get('arena', 'forest'), pace = store.get('length', 'mid'); if (!ARENAS[arena]) arena = 'forest'; if (!PACES[pace]) pace = 'mid';
 const PIC = icons(['fists', ...Object.keys(WEAPONS).filter(w => w !== 'fists'), ...Object.keys(ITEMS).filter(k => k !== 'darts')]), pic = id => `<img src="${PIC[id]}" alt="">`;
 if (!CALLINGS[calling]) calling = 'diver'; if (!DIFFICULTY[level]) level = 'rough';
 let prof = P.clean(store.get('profile', null)), picked = null, watchT = 0;
 const saveProf = () => store.set('profile', prof);
 let home = store.get('home', null); if (!HOMES.includes(home)) store.set('home', (home = HOMES[Math.floor(Math.random() * HOMES.length)]));
-let cast = null, sayT = 0, showMap = store.get('map', false);
+let showMap = store.get('map', false);
 let run = {}, sheet = null, sheetFrom = 'menu', stop = 0; // run: totals from this match that count towards challenges
 const tick = (k, n = 1) => (run[k] = (run[k] || 0) + n);
 let sim, mode = 'menu', count = 0, acc = 0, last = 0, panel = null, focus = null, endT = 0, everLocked = false, stepD = 0, mapSea = -99;
@@ -39,7 +38,7 @@ function picks(id, data, get, set) {
 }
 picks('callings', CALLINGS, () => calling, v => store.set('calling', (calling = v)));
 picks('levels', DIFFICULTY, () => level, v => store.set('level', (level = v)));
-picks('paces', PACES, () => pace, v => store.set('pace', (pace = v)));
+picks('paces', PACES, () => pace, v => store.set('length', (pace = v)));
 function drawArenas() { $('arenas').innerHTML = Object.entries(ARENAS).map(([k, a]) => `<button type="button" id="a-${k}" style="--c:${a.hue}" aria-pressed="${k === arena}"><b>${a.name}</b><small>${a.text}</small></button>`).join(''); }
 $('arenas').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('arena', (arena = b.id.slice(2))); drawArenas(); $(b.id).focus(); } }; drawArenas();
 function record() { const r = store.get('record', null); $('record').textContent = r ? `${r.wins} ${r.wins === 1 ? 'win' : 'wins'} in ${r.played} ${r.played === 1 ? 'match' : 'matches'}. Best finish: ${ord(r.best)}.` : ''; }
@@ -67,7 +66,7 @@ function closeSheet() { if (!sheet) return; $(sheet).hidden = true; sheet = null
 document.querySelectorAll('.done').forEach(b => (b.onclick = closeSheet));
 function setMode(m) { mode = m; document.body.className = m === 'sheet' ? 'sheeted' : m === 'sound' ? 'ride' : ['menu', 'watch', 'ride', 'end'].includes(m) ? m : sim.world.yard === 'hall' ? 'hall' : ''; $('ride').hidden = m !== 'ride' && m !== 'sound'; for (const k in SHEETS) $(k).hidden = true; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; if (m !== 'play') { keys.clear(); mouse.fire = mouse.block = tap = false; } }
 function begin(yard = false) {
-  startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 11; $('roll').className = ''; $('say').textContent = ''; cast = yard ? null : new Cast(sim, (who, t) => { $('say').innerHTML = `<b>${who}</b> ${t}`; sayT = 7; }); focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
+  startAudio(); mute(quiet); newSim(yard); $('feed').innerHTML = $('toast').innerHTML = $('count').textContent = ''; count = yard ? 0 : 11; focus = null; endT = 0; crouch = false; acc = 0; picked = null; panel = null; drawPanel();
   view.yaw = sim.player.yaw; view.pitch = -0.08; view.cd = undefined; lock();
   if (yard) { setMode('play'); toast(yard === 'hall' ? 'Walk up to anything and press E, or use the keys below.' : 'Take any weapon from the racks. Leave from the pause menu.'); hud(); } else { view.ride = new Ride(sim, look()); view.yaw = -Math.PI / 2; view.pitch = -0.05; setMode('ride'); rideHud(); }
 }
@@ -88,7 +87,7 @@ function rideHud() {
   $('glare').style.opacity = Math.max(0, Math.min(1, (t - GATE - 2.2) / 1.6));
 }
 function gesture(kind) { const r = view.ride?.gesture(kind); if (r) (r === 'warm' ? sfx.sworn : r === 'grudge' ? () => sfx.drum(3) : sfx.pick)(); }
-function land() { view.ride = view.sound = null; view.rise = 0; $('glare').style.opacity = 0; const b = sim.world.hub, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is inside the Breakwater. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
+function land() { view.ride = view.sound = null; view.rise = 0; $('glare').style.opacity = 0; const b = sim.world.hub, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); toast('The best gear is inside the Breakwater. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
 function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* falls back to unlocked mouse look */ } }
 const pause = () => { if (mode === 'play') { setMode('pause'); document.exitPointerLock?.(); $('resume').focus(); } };
 const resume = () => { setMode('play'); lock(); setTimeout(() => { if (mode === 'play' && everLocked && !document.pointerLockElement) toast('Click the island to look around again.'); }, 500); };
@@ -138,7 +137,7 @@ function meddle(i) { const d = DISASTERS[i]; if (d && focus && sim.meddle(d.id, 
 $('watchbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) cycle(+b.dataset.c); else if (b.dataset.m) meddle(+b.dataset.m); else setMode('end'); };
 function pact() {
   const t = view.lookedAt(), p = sim.player; if (!t || t.beast || Math.hypot(t.x - p.x, t.z - p.z) > 16) return toast('Look at a rival within 16 metres to offer an alliance.');
-  const r = sim.offerPact(p, t); toast({ sworn: `${t.name} joins your alliance.`, refused: `${t.name} refuses.`, already: `${t.name} is already your ally.`, full: 'You can hold only two allies at once.', none: 'The time for alliances is over.' }[r]); if (r === 'sworn') { tick('pacts'); cast?.say('pact'); } r === 'sworn' ? sfx.sworn() : sfx.bad();
+  const r = sim.offerPact(p, t); toast({ sworn: `${t.name} joins your alliance.`, refused: `${t.name} refuses.`, already: `${t.name} is already your ally.`, full: 'You can hold only two allies at once.', none: 'The time for alliances is over.' }[r]); if (r === 'sworn') { tick('pacts'); } r === 'sworn' ? sfx.sworn() : sfx.bad();
 }
 function openPanel(k) { if (panel === k) return closePanel(); const was = panel; panel = k; picked = null; mouse.fire = mouse.block = false; if (k === 'pack') document.exitPointerLock?.(); else if (was === 'pack') lock(); drawPanel(); }
 function closePanel() { const was = panel; panel = null; drawPanel(); if (was === 'pack' && mode === 'play') lock(); }
@@ -159,6 +158,8 @@ function choose(i) {
   drawPanel();
 }
 
+// What you have just picked up, listed out of the way.
+function note(t) { const p = document.createElement('p'), g = $('got'); p.textContent = t; p.onanimationend = () => p.remove(); g.append(p); while (g.children.length > 6) g.firstChild.remove(); }
 function banner(t) { const b = $('banner'); b.textContent = t; b.className = ''; void b.offsetWidth; b.className = 'on'; }
 $('banner').onanimationend = () => ($('banner').className = '');
 // Shortcuts along the bottom of the hall, so nobody has to walk anywhere.
@@ -175,34 +176,33 @@ function handle(e) {
   switch (e.type) {
     case 'swing': sfx.swing(vol(e.a)); break; case 'shoot': if (mine) tick('shots'); sfx.shoot(vol(e.a)); break;
     case 'hit': { const v = vol(e.t), y = e.t.y + (e.t.beast ? 0.5 : 1.2); e.blocked ? sfx.block(v) : sfx.hit(v); if (e.by === me) { mark(e.blocked ? 'blk' : e.t.hp <= 0 ? 'down' : 'hit'); stop = e.heavy ? 0.09 : e.blocked ? 0.03 : 0.045; view.shake = Math.max(view.shake, e.heavy ? 0.5 : 0.15); if (e.heavy) sfx.thunder(0.25); } if (v > 0) view.burst(e.t.x, y, e.t.z, e.blocked ? '#ffe7a0' : e.t.kind === 'dummy' ? '#cdb37a' : e.t.beast ? '#5f7f7a' : '#a3271b', e.blocked ? 4 : 7); if (e.t.beast) e.t.hurtT = 0; if (e.t === me) { view.shake = Math.min(1, e.n / 18); $('hurt').style.opacity = Math.min(1, 0.35 + e.n / 40); if (!e.blocked) sfx.hurt(); } break; }
-    case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => WEAPONS[w]?.name || 'Scale vest'), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; toast(l.length ? 'Found: ' + l.join(', ') : 'Empty.'); } break;
-    case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); toast(`${ITEMS[k]} +${e.got[k]}`); } break;
+    case 'loot': if (mine) { sfx.open(); const l = [...e.got.map(w => WEAPONS[w]?.name || 'Scale vest'), ...Object.entries(e.inv).map(([k, n]) => `${ITEMS[k]} ×${n}`)]; l.length ? l.forEach(x => note(x)) : note('Empty'); } break;
+    case 'gather': if (mine) { const k = Object.keys(e.got)[0]; k === 'wood' || k === 'stone' ? sfx.chop() : sfx.pick(); note(`${ITEMS[k]} ×${e.got[k]}`); } break;
     case 'spent': view.spent(e.node); break; case 'eat': if (mine) sfx.eat(); break; case 'drink': if (mine) sfx.drink(); break; case 'arrow': if (mine) sfx.pick(); break;
-    case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { tick('crafts'); sfx.craft(); toast(`Made: ${e.r.name}`); } break;
-    case 'bored': sfx.horn(); cast?.say('bored'); banner('The Wardens want blood.'); break;
-    case 'death': sfx.bell(); cast?.death(e); if (mode !== 'play' || e.by === me || e.t === me || sim.allied(e.t, me) || Math.hypot(e.t.x - me.x, e.t.z - me.z) < 30) feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
+    case 'use': if (mine) ({ food: sfx.eat, skin: sfx.drink })[e.what]?.() ?? sfx.pick(); break; case 'craft': if (mine) { tick('crafts'); sfx.craft(); note(`Made: ${e.r.name}`); } break;
+    case 'death': sfx.bell(); if (mode !== 'play' || e.by === me || e.t === me || sim.allied(e.t, me) || Math.hypot(e.t.x - me.x, e.t.z - me.z) < 30) feed(e.by && !e.by.beast ? `${e.by === me ? 'You' : e.by.name} brought ${e.t === me ? 'you' : e.t.name} down` : `${e.t.name} ${cause[e.kind] || 'died'}`); if (e.t === me) finish(e); break;
     case 'beastDown': if (e.by === me) tick('beasts'), toast(`${e.t.name} killed. You take its meat.`); break;
     case 'post': if (sim.world.yard === 'hall') { sfx.open(); keys.clear(); if (e.id === 'sail') setTimeout(begin, 0); else if (e.id === 'islet') setTimeout(() => begin(true), 0); else openSheet(e.id); } break;
     case 'dodge': sfx.swing(vol(e.a) * 0.7); break; case 'dodged': if (e.t === me) { tick('dodges'); toast('Dodged. Strike back!'); mark('open'); } break;
     case 'parry': { const v = vol(e.t); sfx.parry(v); view.burst(e.t.x - Math.sin(e.t.yaw) * 0.6, e.t.y + 1.3, e.t.z - Math.cos(e.t.yaw) * 0.6, '#fff3b8', 12); if (e.t === me) { stop = 0.11; view.shake = Math.max(view.shake, 0.3); toast('Perfect block. Strike back!'); mark('open'); } break; }
     case 'broken': sfx.block(vol(e.t)); sfx.thunder(0.3 * vol(e.t)); if (e.t === me) { view.shake = 0.8; toast('Guard broken'); } else if (e.by === me) toast('Guard broken!'); break;
-    case 'crit': if (e.a === me) { cast?.say('crit'); cast?.stir(0.4); stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
+    case 'crit': if (e.a === me) { stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
     case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
-    case 'stalkers': sfx.howl(); banner('Fenstalkers are loose. They hunt in threes.'); break;
+    case 'stalkers': sfx.howl(); banner('Fenstalkers are hunting. They come in threes.'); break;
     case 'trialStart': sfx.bell(); toast(`Break ${TRIAL.need} lit fish in ${TRIAL.time} seconds.`); break; case 'fish': sfx.open(); break;
     case 'creepStart': sfx.pick(); toast('Reach the far marker unseen. Crouch with C, and cross the gaps when the lamp turns away.'); break;
     case 'creepEnd': { const first = e.won && !prof.crept; if (e.won) { sfx.win(); prof.xp += first ? 60 : 10; if (first) prof.crept = true; saveProf(); } else if (!e.left) sfx.bad(); toast(e.won ? `Unseen. +${first ? 60 : 10} XP.` : e.left ? 'You left the run.' : 'The lamp caught you. Go back to the start and try again.'); break; }
     case 'trialEnd': { const first = e.won && !prof.trial; e.won ? sfx.win() : sfx.lose(); if (first) { prof.trial = true; prof.bonus++; saveProf(); } else if (e.won) { prof.xp += 10; saveProf(); } toast(e.won ? (first ? 'Trial passed. You earned a perk point.' : 'Trial passed. +10 XP.') : `Out of time with ${e.hits} of ${TRIAL.need}. Ring the bell to try again.`); break; }
     case 'partner': sfx.horn(); toast('Your sparring partner steps up.'); break; case 'partnerDown': sfx.bell(); toast('You win the bout.'); break; case 'yardDown': sfx.bell(); toast('You were beaten. Nobody dies here, so dust yourself off.'); break;
     case 'tideWarn': sfx.horn(); toast(e.last ? 'The last tide is coming. It will cover everything.' : 'The tide rises in 30 seconds. Get above the red line.'); break;
-    case 'tideRise': sfx.horn(); if (cast) { cast.fallen.length ? callRoll() : toast('The sea is climbing.'); cast.say('tide'); } break;
-    case 'airdrop': sfx.engine?.(0.5); sfx.horn(); cast?.say('airdrop'); banner('Airdrop. Follow the red smoke.'); break; case 'restockSoon': sfx.horn(); cast?.say('restock'); banner('Fresh supplies reach the summit in 30 seconds.'); break; case 'restock': sfx.klaxon(); banner('The summit is stocked. Go.'); break;
-    case 'squall': cast?.say('squall'); banner(sim.world.arena.strike.warn); break; case 'squallEnd': banner('The storm has passed.'); break;
+    case 'tideRise': sfx.horn(); toast(`The sea is climbing. ${sim.living().length} left.`); break;
+    case 'airdrop': sfx.engine?.(0.5); sfx.horn(); banner('Airdrop. Follow the red smoke.'); break; case 'restockSoon': sfx.horn(); banner('Fresh supplies reach the summit in 30 seconds.'); break; case 'restock': sfx.klaxon(); banner('The summit is stocked. Go.'); break;
+    case 'squall': banner(sim.world.arena.strike.warn); break; case 'squallEnd': banner('The storm has passed.'); break;
     case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need a tonic.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} waterskins.` : 'Waterskin filled.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
-    case 'betrayal': cast?.say('betrayal'); cast?.stir(2); sfx.bad(); toast(e.by === me ? `You betrayed ${e.victim.name}. Your sponsors are displeased.` : `${e.by.name} has betrayed you!`); break;
+    case 'betrayal': sfx.bad(); toast(e.by === me ? `You betrayed ${e.victim.name}. Word will get round.` : `${e.by.name} has betrayed you!`); break;
     case 'pactsOver': banner('Too few remain. Every alliance is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your snare caught ${e.t.name}.`); break;
-    case 'giftLanded': if (e.g.a?.isPlayer) { sfx.open(); cast?.say('gift'); toast('Your sponsor drop has landed.'); } else if (e.g.air) { sfx.open(); toast('The airdrop is down.'); } break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
+    case 'giftLanded': if (e.g.a?.isPlayer) { sfx.open(); toast('Your sponsor drop has landed.'); } else if (e.g.air) { sfx.open(); toast('The airdrop is down.'); } break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
   }
 }
 function finish(e) {
@@ -212,8 +212,8 @@ function finish(e) {
   { const k = !won && e.by && !e.by.beast, w = k && WEAPONS[e.kind]; $('slayer').innerHTML = k ? `${w ? pic(e.kind) : ''}<div><b>${e.by.name}</b>${w ? `with ${/^(Fists|Twin|Urchin)/.test(w.name) ? '' : 'the '}${w.name.toLowerCase()}` : 'left you to die of your wounds'}, ${Math.ceil(e.by.hp)} health left</div>` : ''; }
   $('tally').innerHTML = [['Survived', sim.pace > 1 ? `Day ${1 + Math.floor(sim.time / 560)}` : clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Support', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
   const r = store.get('record', { wins: 0, played: 0, best: 24 }); store.set('record', { wins: r.wins + won, played: r.played + 1, best: Math.min(r.best, p.place) });
-  const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 1 ? 1.5 : 1)), was = P.level(prof).l; prof.xp += xp;
-  tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (p.place <= 10 && !(prof.seen ||= []).includes(sim.world.arenaId)) { prof.seen.push(sim.world.arenaId); tick('islands'); } if (sim.pace > 1 && p.place <= 3) tick('longThree');
+  const xp = Math.round(P.earned(p, sim.time, won) * (sim.pace > 2 ? 1.5 : sim.pace > 1 ? 1.2 : 1)), was = P.level(prof).l; prof.xp += xp;
+  tick('kills', p.kills); if (won) tick('wins'); if (won && !run.shots) tick('meleeWins'); if (sim.world.arenaId === 'reef' && p.place <= 5) tick('reefFive'); if (p.place <= 10 && !(prof.seen ||= []).includes(sim.world.arenaId)) { prof.seen.push(sim.world.arenaId); tick('islands'); } if (sim.pace > 2 && p.place <= 3) tick('longThree');
   const done = P.judge(prof, run); run = {}; saveProf(); const now = P.level(prof).l; $('gain').textContent = `+${xp} XP${now > was ? `. You reached level ${now} and earned a perk point` : ''}${done.length ? `. Challenge complete: ${done.map(k => `${CHALLENGES[k].name} (+${CHALLENGES[k].xp} XP)`).join(', ')}` : ''}`;
 }
 
@@ -260,10 +260,6 @@ function input() {
   const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, dodge: roll, crouch, fire: mouse.fire && panel !== 'pack' && sim.world.yard !== 'hall', pressed: tap && panel !== 'pack' && sim.world.yard !== 'hall', block: mouse.block, yaw: view.yaw, aim: null };
   if (i.run && (i.x || i.z)) crouch = i.crouch = false; if (sim.player.drawing) i.aim = view.aim(); return i;
 }
-// Runs the hosts and the audience figure.
-function onAir(dt) { cast.tick(dt); if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = ''; $('cast').className = sayT > 0 ? '' : 'off'; setHTML('live', `<b>LIVE</b>${cast.viewers.toFixed(1)} million watching`); }
-$('roll').onanimationend = () => ($('roll').className = '');
-function callRoll() { const f = cast.roll(), r = $('roll'); if (!f.length) return; r.innerHTML = `<h3>Lost since the last tide</h3>${f.map(a => `<p>${a === sim.player ? 'You' : a.name}, ${a.home}</p>`).join('')}`; r.className = ''; void r.offsetWidth; r.className = 'on'; sfx.toll(f.length); }
 // Flashes the crosshair: hit, blocked, counter ready or kill.
 function mark(k) { const c = $('mark'); c.className = ''; void c.offsetWidth; c.className = k; }
 // Footsteps of everyone nearby, louder and rustling when they run or push through growth. Crouching is almost silent.
@@ -277,6 +273,8 @@ function listen(dt) {
     near(g > 0.3 ? 'rustle' : 'step', v, pan); if (g > 0.3 && !o.crouch && Math.random() < 0.09) near('twig', v, pan);
   }
 }
+let asleep = false;
+const tideNear = () => { const t = sim.nextTide(); return t && sim.time > t[0] - 32 && sim.player.y < t[2] + 1.5; }, dayClock = () => { const h = (6 + (sim.sun() * 14) / 575) % 24; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`; };
 function advance(dt) {
   const p = sim.player;
   if (mode === 'pause' || mode === 'menu' || mode === 'sheet') return;
@@ -286,9 +284,11 @@ function advance(dt) {
     const r = view.sound; for (const e of r.events.splice(0)) ({ step: () => sfx.step(0.7), tick: () => sfx.drum(2), seal: sfx.gate, flood: sfx.flood, lift: sfx.lift, hatch: sfx.klaxon })[e]();
     r.move = { x: (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), z: (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) }; soundHud(); if (r.done) land(); return;
   }
-  if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); if (Math.ceil(count) === 1) cast?.say('go'); } if (cast) onAir(dt); if (count > 1) return; }
-  if (cast && !(count > 0)) onAir(dt);
-  acc += dt; while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
+  if (count > 0) { const was = Math.ceil(count); count = Math.max(0, count - dt); $('count').textContent = count > 1 ? Math.ceil(count - 1) : count > 0 ? 'Go' : ''; if (Math.ceil(count) !== was) { count > 1 ? sfx.drum(11 - count) : sfx.horn(); } if (count > 1) return; }
+  // Lie low somewhere safe and the hours slip by; anything moving nearby wakes you.
+  const calm = mode === 'play' && p.alive && p.still > 3 && !sim.world.yard && sim.squall <= 0 && p.bleed <= 0 && p.burn <= 0 && p.poison <= 0 && p.warmth > 12 && p.food > 8 && p.water > 8 && !tideNear() && ![...sim.actors, ...sim.beasts].some(o => o !== p && o.alive && !sim.allied(p, o) && Math.hypot(o.x - p.x, o.z - p.z) < 24);
+  if (calm !== asleep) { asleep = calm; if (!calm && p.alive && p.crouch) { sfx.pick(); toast('You are awake. Something has changed.'); } } $('rest').className = calm ? 'on' : ''; if (calm) setHTML('rest', `<b>Resting</b>${dayClock()}`);
+  acc += dt * (calm ? 6 : 1); while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.interact(p); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
   if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.1) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
   if (mode === 'play' || mode === 'watch') listen(dt); ambience(1 - sim.living().length / sim.actors.length, sim.squall > 0, sim.isNight(), !sim.world.yard && sim.world.arena.cover > 0.5);
   if (endT > 0 && (endT -= dt) <= 0) { document.exitPointerLock?.(); if (mode === 'play') { setMode('end'); $('again').focus(); } }

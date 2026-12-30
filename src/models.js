@@ -278,8 +278,3 @@ export function breakwater(hub, fins) {
   for (const s of [-1, 1]) { const q = part(r, 'box', [0.62, 9, 1.1], K, s * 0.5, 4.2, 0, G); q.rotation.z = -s * 0.045; } part(r, 'box', [0.16, 8.4, 0.7], '#eafcfa', 0, 4.1, 0, L); part(r, 'box', [4.4, 0.24, 4.4], K, 0, 0.06, 0, G).rotation.y = 0.5;
   return r;
 }
-// A clockwork gull that carries the broadcast's eye.
-export function gull() {
-  const r = new THREE.Group(); part(r, 'cone', [0.13, 0.6, 5], '#b9a06a', 0, 0, 0, { metalness: 0.7, roughness: 0.4 }).rotation.x = -1.57; r.userData.wings = [1, -1].map(s => { const g = new THREE.Group(); part(g, 'box', [0.7, 0.02, 0.22], '#d9d2bd', s * 0.38, 0, 0); r.add(g); return g; });
-  part(r, 'ico', [0.075, 1], '#ff3d2a', 0, -0.07, -0.26, { emissive: '#ff3d2a', emissiveIntensity: 3 }); return r;
-}

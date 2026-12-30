@@ -32,14 +32,14 @@ export class Sim {
     this.diff = DIFFICULTY[difficulty];
     this.time = 0; this.sea = 0; this.phase = 0; this.over = false;
     this.events = []; this.arrows = []; this.loose = []; this.snares = []; this.fires = []; this.beasts = []; this.gifts = []; this.strikes = [];
-    this.squallAt = (pace > 1 ? [130, 270, 400, 560] : [160, 440]).map(t => (t + this.r() * 60) * pace); this.squall = 0; this.strikeCd = 0;
-    this.stalkAt = (pace > 1 ? [150, 290, 420, 540] : [400, 540]).map(t => (t + this.r() * 45) * pace);
-    this.dropAt = [70, 165, 255, 385, 480].map(t => (t + this.r() * 25) * pace); this.stockAt = 205 * pace;
+    this.squallAt = (pace > 2 ? [130, 270, 400, 560] : [150, 420]).map(t => (t + this.r() * 60) * pace); this.squall = 0; this.strikeCd = 0;
+    this.stalkAt = (pace > 2 ? [150, 290, 420, 540] : [310, 520]).map(t => (t + this.r() * 45) * pace);
+    this.dropAt = (pace > 1 ? [95, 230, 380] : [70, 165, 255, 385, 480]).map(t => (t + this.r() * 25) * pace); this.stockAt = 205 * pace;
     this.actors = [];
     const roster = yard ? [['You', null]] : [['You', null], ...RIVALS], turn = this.r() * 6.28;
     const slots = roster.map((_, i) => i).sort(() => this.r() - 0.5);
     // Everyone comes up in one circle around the Breakwater.
-    if (!yard) this.world.breakwater(turn); this.quiet = 0; this.meddled = 0;
+    if (!yard) this.world.breakwater(turn); this.quiet = 0;
     roster.forEach(([name, trait, from], i) => {
       const p = yard ? { x: 0, z: 30 } : this.world.hatch(slots[i]);
       const a = new Actor(name, p.x, p.z);
@@ -411,10 +411,8 @@ export class Sim {
     this.time += dt;
     if (!this.world.yard) { this.stepSea(dt); this.stepSquall(dt); }
     if (this.stalkAt.length && this.time > this.stalkAt[0] && !this.world.yard) { this.stalkAt.shift(); const l = this.living(); this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : l[Math.floor(this.r() * l.length)]); }
-    // The Wardens dislike a dull show.
-    if (!this.world.yard && this.clock > 150 && this.time - this.quiet > 70 * Math.sqrt(this.pace) && this.living().length > 3) {
-      this.quiet = this.time; this.emit('bored'); if (this.meddled++ % 2 || this.squall > 0) this.loosePack(this.player.alive && this.r() < 0.5 ? this.player : this.living()[0]); else { this.squall = 24; this.emit('squall'); }
-    }
+    // When nobody has met anybody for a long while, a pack comes looking.
+    if (!this.world.yard && this.clock > 150 && this.time - this.quiet > 125 * Math.sqrt(this.pace) && this.living().length > 3) { this.quiet = this.time; this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : this.living()[Math.floor(this.r() * this.living().length)]); }
     for (const a of this.actors) {
       if (!a.alive) continue;
       if (a.isPlayer && !a.auto) this.stepPlayer(a, input, dt);
@@ -495,7 +493,8 @@ export class Sim {
     a.heat = this.air(a) > 26 && a.wet < 10 && (a.heat ? a.water < 60 : a.water < 40);
     if (a.warmth < 8) this.wither(a, dt * 0.8, 'the cold');
     a.still = a.speed < 0.1 && a.crouch && a.hurtT > 3 ? a.still + dt : 0; a.resting = a.still > 1.5;
-    a.fatigue = Math.max(0, Math.min(100, a.fatigue + dt * (a.resting ? (fire || tent ? -16 : -8) : a.speed > 5 ? 0.42 : 0.07 / this.pace)));
+    a.fatigue = Math.max(0, Math.min(100, a.fatigue + dt * (a.resting ? (fire || tent ? -16 : -8) : (a.speed > 5 ? 0.42 : 0.07 / this.pace) + (this.isNight() ? 0.2 : 0))));
+    if (a.resting && a.bleed <= 0 && a.food > 15 && a.water > 15) a.hp = Math.min(Math.max(a.hp, 85), a.hp + dt * 0.45); // sleep mends most things, slowly
     a.stam = Math.min(a.stam, this.maxStam(a));
   }
   maxStam(a) { return 100 - Math.max(0, a.fatigue - 40) * 0.95; }

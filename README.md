@@ -30,7 +30,7 @@ Between matches you walk around the Sluice House, a vast flood-pumping hall of p
 
 Each match opens aboard the hovercraft Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
 
-Every fighter fights for a home harbour, whose prize is a sea wall. After the crossing comes the Sounding Room (`src/sounding.js`), on the sea bed under the island: take one supply, then step into the Sea Lock, which lifts you to the surface. All twenty-four come up around the Breakwater, a ring of leaning slabs with the best gear inside, and two hosts (`src/cast.js`) talk over the match.
+Every fighter fights for a home harbour, whose prize is a sea wall. After the crossing comes the Sounding Room (`src/sounding.js`), on the sea bed under the island: take one supply, then step into the Sea Lock, which lifts you to the surface. All twenty-four come up around the Breakwater, a ring of leaning slabs with the best gear inside.
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
 

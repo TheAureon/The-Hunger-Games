@@ -107,6 +107,8 @@ export function think(sim, a) {
   if (!to && a.weapons.length === 1) to = pick(w.nodes, 40, n => n.charges > 0 && (a.inv.wood >= 2 ? n.type === 'rock' : n.type === 'cypress' || n.type === 'giant'));
   if (!to && !(a.inv.bandage > 0)) to = pick(w.nodes, 30, n => n.charges > 0 && n.type === (a.inv.herb > 0 ? 'fibre' : 'herb'));
   if (to) { a.plan = { mode: 'errand', to, until: sim.time + 14 + dist(a, to) / 3 }; return; }
+  // After dark most of them find cover, lie still and wait for the light.
+  if (sim.isNight() && !friend?.isPlayer && ground > safe + 1 && left > 2 && a.weapons.length > 1 && w.cover(a.x, a.z) > 0.5 && a.aggr < 0.85 && r() < 0.3) { a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 25 + r() * 30 }; return; }
   // The patient ones settle into the undergrowth and wait for somebody to walk past.
   if (a.plan?.mode === 'lurk' && a.plan.until > sim.time && ground > safe) { a.crouch = true; return; }
   if ((a.trait === 'wary' || a.trait === 'opportunist') && a.weapons.length > 1 && !friend && left > 4 && w.cover(a.x, a.z) > 0.55 && r() < 0.12 && sim.time > (a.lurkAgain || 0)) { a.lurkAgain = sim.time + 60; a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 12 + r() * 16 }; return; }

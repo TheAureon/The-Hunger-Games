@@ -42,7 +42,7 @@ export const PERKS = {
   redwork: ['Red work', 'Wounds you open bleed twice as long.'],
   pockets: ['Deep pockets', 'Your pack has four more spaces.'],
   tidewise: ['Tidewise', 'You always see where the sea will stop next.'],
-  darling: ['Crowd darling', 'Start every match with 30 support.'],
+  darling: ['Well backed', 'Start every match with 30 support.'],
   fletcher: ['Fletcher', 'Your arrows never break.'],
   secondwind: ['Second wind', 'Once a match, a killing blow leaves you at 20 health.'],
   nighteyes: ['Night eyes', 'The dark is brighter to you.'],
@@ -137,7 +137,7 @@ export const ARENAS = {
   fen: { hue: '#8a8f4a', name: 'Black Fen', text: 'Low, misty ground. The dark mire slows and soaks you, and marsh gas catches fire.', cover: 0.75, air: [-4, -4], thirst: 0.9, beasts: ['bogback', 'stalker'], mire: true,
     mix: { giant: 95, cypress: 150, coral: 150, rock: 90, fibre: 130, herb: 85, fruit: 65 }, strike: { name: 'marsh fire', warn: 'Marsh gas is rising. It burns where the ground is marked.', wet: 0, burn: 5, dmg: 26 } },
 };
-export const PACES = { short: { name: 'One day', k: 1 }, long: { name: 'Three days', k: 2.2 } };
+export const PACES = { short: { name: 'One day', k: 1 }, mid: { name: 'Two days', k: 1.6 }, long: { name: 'Three days', k: 2.2 } };
 
 // need: how many. stat: which running total counts towards it. best: counts a single match, not a total.
 export const CHALLENGES = {
