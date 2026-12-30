@@ -204,7 +204,7 @@ function handle(e) {
     case 'squall': banner(sim.world.arena.strike.warn); break; case 'squallEnd': banner('The storm has passed.'); break;
     case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need medicine.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} water bottles.` : 'Water bottle filled.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
     case 'betrayal': sfx.bad(); toast(e.by === me ? `You betrayed ${e.victim.name}. Word will get round.` : `${e.by.name} has betrayed you!`); break;
-    case 'pactsOver': banner('Too few remain. Every alliance is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your trap caught ${e.t.name}.`); break;
+    case 'pactsOver': banner('Too few remain. Every alliance is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a trap!'); else if (e.by === me) toast(`Your trap caught ${e.t.name}.`); break;
     case 'giftLanded': if (e.g.a?.isPlayer) { sfx.open(); toast('Your sponsor drop has landed.'); } else if (e.g.air) { sfx.open(); toast('The airdrop is down.'); } break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} wins the match`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
   }
 }
