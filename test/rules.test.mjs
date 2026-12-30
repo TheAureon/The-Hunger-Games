@@ -139,4 +139,10 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const run = win => { const y = new Yard({}), p = y.player; Object.assign(p, { x: -15.5, z: 12, useCd: 0 }); y.interact(p); assert(y.wave); let most = 0, end; for (let i = 0; i < 60 * 60 && !end; i++) { y.step(1 / 60, idle); const f = y.actors.filter(a => a.spar && a.alive); most = Math.max(most, f.length); if (win) f.forEach(a => y.kill(a, p)); else if (f.length) y.kill(p, f[0]); for (const e of y.events) if (e.type === 'wavesEnd') end = e; y.events.length = 0; } return [end?.won, most, y.wave]; };
   assert.deepEqual(run(true), [true, 3, null]); assert.deepEqual(run(false), [false, 1, null]);
 }
+{ // The archery range: ten arrows, rings times multiplier, nothing for shots from over the line, and it ends by itself
+  const run = (z, off = 0) => { const y = new Yard({}), p = y.player; Object.assign(p, { x: -20, z: 11.4, useCd: 0 }); y.interact(p); assert(y.range && p.weapon === 'bow'); Object.assign(p, { x: -16.4, z }); let end, shots = 0;
+    for (let i = 0; i < 60 * 65 && !end; i++) { const D = p.z - y.butts[0].z, t = D / 52, v = Math.hypot(off, 0.2 + 4.5 * t * t, D), full = p.draw >= 1; y.step(1 / 60, { ...idle, fire: !full, aim: { x: off / v, y: (0.2 + 4.5 * t * t) / v, z: -D / v } }); for (const e of y.events) { if (e.type === 'shoot') shots++; if (e.type === 'rangeEnd') end = e; } y.events.length = 0; }
+    return [end.score, shots, y.range]; };
+  assert.deepEqual(run(8), [100, 10, null]); assert.deepEqual(run(8, 0.5), [60, 10, null]); assert.deepEqual(run(8, 2), [0, 10, null]); assert.equal(run(4)[0], 0);
+}
 console.log('ok');

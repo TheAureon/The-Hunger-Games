@@ -1,11 +1,11 @@
 import './grit.js';
-import { LAMP } from './yard.js';
+import { RANGE, LAMP } from './yard.js';
 import { WEAPONS } from './data.js';
 // Draws a Sim with three.js.
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, crate, chute, smoke, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { butt, Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, crate, chute, smoke, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -181,10 +181,13 @@ export class View {
     // The sparring floor: one square slab with a painted edge.
     S(dk, 18, 0.18, 15, 0, 0, 1).castShadow = false; for (const s of [-1, 1]) { S(bone, 17, 0.02, 0.16, 0, 0.1, 1 + s * 7).castShadow = false; S(bone, 0.16, 0.02, 14.1, s * 8.42, 0.1, 1).castShadow = false; }
     for (const b of this.sim.beasts) if (b.rail) for (const k of [-0.3, 0.3]) add(new THREE.BoxGeometry(12, 0.08, 0.08), mat(D), b.rail.x, 0.05, b.z + k, false);
+    // The archery range: a firing line, a lane to each board and its distance and multiplier overhead.
+    S(bone, 7, 0.03, 0.18, -18.6, 0.02, RANGE.line).castShadow = false; for (const b of this.sim.butts) { const m = (b.mesh = butt()); m.position.set(b.x, 0, b.z); H.add(m); S(dk, 2.9, 0.2, 0.5, b.x0, 0.1, b.z - 0.2); const l = this.label(`×${b.m}`, `${Math.round(RANGE.line - b.z + 1)} metres`); const q = 1.3 + b.m * 0.45; l.scale.multiplyScalar(q); l.position.set(b.x0, 3 + q * 0.32, b.z); H.add(l); }
+    const rl = new THREE.PointLight('#e8efee', 90, 26, 1.4); rl.position.set(-17.5, 6.5, -5); H.add(rl);
     // The filter bed: thick kerbs, dark soil, growth in three patches, and a marker at the far end.
     const B = w.bed, cx = (B.x0 + B.x1) / 2, bw = B.x1 - B.x0; add(new THREE.BoxGeometry(bw + 0.4, 0.12, 20.6), mat('#2b2a22'), cx, 0.02, 1.4, false); for (const x of [B.x0 - 0.5, B.x1 + 0.5]) S(lt, 0.8, 0.6, 21, x, 0.3, 1.4);
     this.lampost = watchlamp(LAMP.reach, LAMP.half); this.lampost.position.set(this.sim.watcher.x, 0, this.sim.watcher.z); H.add(this.lampost); const G = this.sim.goal; this.goalMark = part(H, 'ico', [0.24, 0], '#5fe6d0', G.x, 1, G.z, { emissive: '#22d6bd', emissiveIntensity: 2.4 }); part(H, 'box', [0.4, 0.7, 0.4], '#2b3439', G.x, 0.35, G.z);
-    for (const [t, sub, x, z] of [['Target trial', 'Break the targets', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5], ['Wave fight', 'Beat six waves', -15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
+    for (const [t, sub, x, z] of [['Target trial', 'Break the targets', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5], ['Wave fight', 'Beat six waves', -15.5, 13.5], ['Archery range', 'Ten arrows, three boards', -20.6, 10]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
   }
   buildSky() {
     this.skyU = { top: { value: C('#3f9fc4') }, low: { value: C('#ffc9a0') }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: C('#fff') }, night: { value: 0 } };
@@ -342,7 +345,7 @@ export class View {
   // Point the crosshair rests on, as a direction from the player's hand.
   aim() {
     const p = this.sim.player, c = this.camera, d = V.set(0, 0, -1).applyQuaternion(c.quaternion).clone(), o = c.position;
-    let t = 4.5; for (; t < 75; t += 0.5) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < this.sim.world.height(x, z)) break; if ([...this.sim.actors, ...this.sim.beasts].some(a => a !== p && a.alive && Math.hypot(a.x - x, a.z - z) < 0.6 && y > a.y && y < a.y + 2)) break; }
+    let t = 4.5; for (; t < 75; t += 0.5) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < this.sim.world.height(x, z) || (this.sim.butts && p.x < -13 && p.z > 2 && this.sim.butts.some(b => Math.abs(z - b.z) < 0.26 && Math.abs(x - b.x) < 1.3 && y > 4 && y < 9))) break; if ([...this.sim.actors, ...this.sim.beasts].some(a => a !== p && a.alive && Math.hypot(a.x - x, a.z - z) < 0.6 && y > a.y && y < a.y + 2)) break; }
     const h = new THREE.Vector3(o.x + d.x * t - p.x, o.y + d.y * t - p.y - 1.5, o.z + d.z * t - p.z); return h.normalize();
   }
   lookedAt() {
@@ -430,6 +433,7 @@ export class View {
     const A0 = s.player.attack; if (A0 && !['bow', 'darts', 'spear', 'fists'].includes(like(s.player.weapon)) && mode === 'play') { const k = A0.t / A0.dur; if (k > 0.3 && k < 0.75) { const j = (k - 0.3) / 0.45; this.slash.position.set(s.player.x, s.player.y + 1.25, s.player.z); A0.combo === 2 ? this.slash.rotation.set(-0.15, s.player.yaw + 1.35, 0.9 - j * 1.7) : this.slash.rotation.set(-1.25, s.player.yaw + 0.35 + (A0.combo === 1 ? 0.5 - j : j - 0.5) * 1.6, A0.combo === 1 ? -0.3 : 0.3); this.slash.scale.setScalar(like(s.player.weapon) === 'glaive' ? 1.45 : 1); this.slash.material.opacity = Math.sin(j * Math.PI) * (this.first ? 0.18 : 0.3 + (A0.charge || 0) * 0.35); this.slash.material.color.set(A0.charge > 0.85 ? '#ffb27a' : '#f4fffb'); } else this.slash.material.opacity = 0; } else this.slash.material.opacity = 0;
     const mp = this.motes.geometry.attributes.position; for (let i = 0; i < 120; i++) { const w = (v, c) => ((((v - c) % 40) + 40) % 40) - 20 + c; const j = i * 3; mp.setXYZ(i, w(this.motePos[j] + Math.sin(t * 0.3 + i) * 2, p.x), p.y + 0.4 + (this.motePos[j + 1] % 5) + Math.sin(t * 0.7 + i) * 0.4, w(this.motePos[j + 2] + Math.cos(t * 0.25 + i) * 2, p.z)); } mp.needsUpdate = true; this.motes.material.opacity = 0.12 + nf * 0.25; this.motes.visible = mode !== 'menu';
     if (this.craft) for (const f of this.craft.userData.fans) f.rotation.z += dt * 0.8;
+    if (s.butts) for (const b of s.butts) if (b.mesh) b.mesh.position.x = b.x;
     if (this.lampost && s.watcher) { const u = this.lampost.userData, on = !!s.creep, hot = s.watcher.lit > 0; u.h.rotation.y = s.watcher.yaw; u.e.material.emissive.set(hot ? '#ff3a1a' : '#ffe2a0'); u.f.material.color.set(hot ? '#ff4a2a' : '#ffe2a0'); u.f.material.opacity = hot ? 0.3 : on ? 0.26 : 0.08; this.goalMark.rotation.y = t * 1.5; this.goalMark.material.emissiveIntensity = on ? 2.6 + Math.sin(t * 6) : 0.8; }
     if (s.world.yard) { this.hemi.groundColor.set('#5d6a70'); this.sun.intensity *= 2.1; this.hemi.intensity *= 0.34; for (const l of this.tags) l.visible = mode !== 'menu'; }
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }

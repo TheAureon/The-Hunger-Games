@@ -25,7 +25,7 @@ An original single-player survival-arena game for the browser. Twenty-four fight
 | V | Switch first and third person |
 | P or Esc | Pause |
 
-After you die, watch the survivors and spend support to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
+After you die, watch the survivors and spend support to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a target trial, a wave fight, a stealth run and an archery range (ten arrows, three boards, with medals at 80, 140 and 200 points). Progress is saved in your browser.
 
 Between matches you walk around the Sluice House, a vast flood-pumping hall of pale panels, black glass and light: the chart table sets the island, length, difficulty and class; the perks wall holds perks; the board holds challenges; the clothes stand holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
 

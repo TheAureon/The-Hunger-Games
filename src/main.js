@@ -8,7 +8,7 @@ import { Hall } from './hall.js';
 import { icons } from './models.js';
 import { Ride, RIDE, GATE, HORN, skill } from './ride.js';
 import { Sounding, LIMIT } from './sounding.js';
-import { Yard, TRIAL } from './yard.js';
+import { RANGE, medal, Yard, TRIAL } from './yard.js';
 import * as P from './profile.js';
 import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
 
@@ -194,6 +194,13 @@ function handle(e) {
     case 'trialStart': sfx.bell(); toast(`Break ${TRIAL.need} targets in ${TRIAL.time} seconds.`); break; case 'fish': sfx.open(); break;
     case 'wave': sfx.horn(); banner(e.n > 5 ? 'Final wave' : `Wave ${e.n}`); break;
     case 'wavesEnd': { const first = e.won && !prof.waves; if (e.won) { sfx.win(); prof.xp += first ? 100 : 20; prof.waves = true; saveProf(); } else sfx.bad(); toast(e.won ? `All six waves beaten. +${first ? 100 : 20} XP.` : `Beaten on wave ${e.n} of 6.`); break; }
+    case 'rangeStart': sfx.bell(); toast('Ten arrows. Shoot from behind the line, and aim high for the far board.'); break;
+    case 'board': near('step', 1, 0); view.number(e.x, e.y + 0.5, e.z + 0.4, e.n, e.bull ? '#e8c06a' : '#eceee9', true); mark(e.bull ? 'crit' : 'hit'); break;
+    case 'rangeEnd': {
+      if (e.away) { toast('You left the range.'); break; }
+      const m = medal(e.score), best = e.score > (prof.range || 0), gain = RANGE.medals.filter(q => e.score >= q[1] && (prof.range || 0) < q[1]).reduce((n, q) => n + q[2], 0);
+      if (best) prof.range = e.score; prof.xp += gain; saveProf(); m ? sfx.win() : sfx.bell(); banner(`${e.score} points${m ? `, ${m[0].toLowerCase()}` : ''}`); toast(gain ? `${m[0]} medal earned. +${gain} XP.` : best ? 'A new best score.' : `Your best is ${prof.range}.`); if (!m) toast(`Score ${RANGE.medals[0][1]} for bronze.`); break;
+    }
     case 'creepStart': sfx.pick(); toast('Reach the far marker unseen. Crouch with C, and cross the gaps when the lamp turns away.'); break;
     case 'creepEnd': { const first = e.won && !prof.crept; if (e.won) { sfx.win(); prof.xp += first ? 60 : 10; if (first) prof.crept = true; saveProf(); } else if (!e.left) sfx.bad(); toast(e.won ? `Unseen. +${first ? 60 : 10} XP.` : e.left ? 'You left the run.' : 'The lamp caught you. Go back to the start and try again.'); break; }
     case 'trialEnd': { const first = e.won && !prof.trial; e.won ? sfx.win() : sfx.lose(); if (first) { prof.trial = true; prof.bonus++; saveProf(); } else if (e.won) { prof.xp += 10; saveProf(); } toast(e.won ? (first ? 'Trial passed. You earned a perk point.' : 'Trial passed. +10 XP.') : `Out of time with ${e.hits} of ${TRIAL.need}. Ring the bell to try again.`); break; }
@@ -238,8 +245,8 @@ function exposure(p) {
 }
 let spotT = 0, spotted = false;
 function hud() {
-  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'Lobby' : yard ? (sim.wave ? `Wave ${sim.wave.n} of 6` : tr ? `${tr.hits} of ${TRIAL.need}` : 'Training') : `${left} alive`);
-  const wait = t ? t[0] - sim.time : 0; $('tide').textContent = yard === 'hall' ? `Next: ${ARENAS[arena].name}, ${PACES[pace].name.toLowerCase()}, ${DIFFICULTY[level].name.toLowerCase()}` : yard ? (tr ? `${Math.ceil(tr.until - sim.time)} seconds` : prof.trial ? 'Trial passed' : 'Pass the trial for a perk point') : (!t ? 'The island is gone' : wait > 0 ? `Tide in ${clock(Math.ceil(wait))}` : 'Tide rising');  $('hud').classList.toggle('map', showMap); const hr = (6 + (sim.sun() * 14) / 575) % 24; setHTML('clock', yard ? '' : `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 6) * 10).padStart(2, '0')}, ${Math.round(sim.air(focus || p))} °C`); if (!yard && t && wait > 40 && !showMap && mode !== 'watch') $('tide').textContent = ''; $('tide').className = !yard && t && wait < 30 ? 'soon' : '';
+  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'Lobby' : yard ? (sim.range ? `${sim.range.score} points` : sim.wave ? `Wave ${sim.wave.n} of 6` : tr ? `${tr.hits} of ${TRIAL.need}` : 'Training') : `${left} alive`);
+  const wait = t ? t[0] - sim.time : 0; $('tide').textContent = yard === 'hall' ? `Next: ${ARENAS[arena].name}, ${PACES[pace].name.toLowerCase()}, ${DIFFICULTY[level].name.toLowerCase()}` : yard ? (sim.range ? `${sim.range.left} ${sim.range.left === 1 ? 'arrow' : 'arrows'}, ${Math.max(0, Math.ceil(sim.range.until - sim.time))} seconds` : tr ? `${Math.ceil(tr.until - sim.time)} seconds` : prof.trial ? 'Trial passed' : 'Pass the trial for a perk point') : (!t ? 'The island is gone' : wait > 0 ? `Tide in ${clock(Math.ceil(wait))}` : 'Tide rising');  $('hud').classList.toggle('map', showMap); const hr = (6 + (sim.sun() * 14) / 575) % 24; setHTML('clock', yard ? '' : `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 6) * 10).padStart(2, '0')}, ${Math.round(sim.air(focus || p))} °C`); if (!yard && t && wait > 40 && !showMap && mode !== 'watch') $('tide').textContent = ''; $('tide').className = !yard && t && wait < 30 ? 'soon' : '';
   if (mode === 'watch') { setHTML('watchbar', focus ? `<h3>${focus.name}, ${Math.ceil(focus.hp)} health</h3><div><button type="button" data-c="-1">Previous</button>${DISASTERS.map((d, i) => `<button type="button" data-m="${i}" ${p.favour < d.cost ? 'disabled' : ''}>${d.name} (${d.cost})</button>`).join('')}<button type="button" data-c="1">Next</button></div><p>${Math.floor(p.favour)} support to spend, and you earn more by watching. <button type="button">Back to results</button></p>` : ''); drawMap(); return; }
   // The health you have just lost stays pale for a moment before it drains away.
   hpWas = p.hp > hpWas || !p.alive ? p.hp : p.hurtT < 0.5 ? hpWas : Math.max(p.hp, hpWas - 2.2);

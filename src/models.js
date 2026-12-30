@@ -214,6 +214,11 @@ export function bogback() { // a heavy brown bear with a humped back
 export function dummy() {
   const r = new THREE.Group(); part(r, 'cyl', [0.05, 0.05, 1.9, 5], WOOD, 0, 0.95, 0); part(r, 'cyl', [0.24, 0.3, 0.8, 7], '#8c7b58', 0, 1, 0); part(r, 'box', [1.2, 0.12, 0.12], WOOD, 0, 1.25, 0); part(r, 'ico', [0.2, 1], '#8c7b58', 0, 1.65, 0); part(r, 'torus', [0.29, 0.03, 4, 9], '#4c6a66', 0, 1, 0).rotation.x = 1.57; return r;
 }
+export function butt() { // an upright diamond board: pale edge, dark field, red heart. Its rings match RANGE in yard.js
+  const r = new THREE.Group(); part(r, 'box', [0.16, 1.2, 0.12], '#2b3337', 0, 0.55, -0.16);
+  for (const [half, z, c, e] of [[1.2, 0, '#cfd6d6', 0.35], [1.12, 0.02, '#1b2226', 0], [0.7, 0.04, '#cfd6d6', 0.45], [0.3, 0.06, '#c4382b', 1.1]]) part(r, 'box', [half * 1.414, half * 1.414, 0.1], c, 0, 1.7, z, e ? { emissive: c, emissiveIntensity: e } : undefined).rotation.z = 0.785;
+  return r;
+}
 export function fish() { // a floating square target, turned on its corner
   const r = new THREE.Group(); for (const [q, z, c, e] of [[0.8, 0, '#1b2226', 0], [0.62, 0.03, '#dfe6e6', 0.9], [0.38, 0.06, '#1b2226', 0], [0.2, 0.09, '#c4382b', 1.6]]) part(r, 'box', [q, q, 0.05 + z * 2], c, 0, 1.3, 0, e ? { emissive: c, emissiveIntensity: e } : undefined).rotation.z = 0.785;
   return r;
