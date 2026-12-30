@@ -37,12 +37,12 @@ export class Sim {
     this.actors = [];
     const roster = yard ? [['You', null]] : [['You', null], ...RIVALS], turn = this.r() * 6.28;
     const slots = roster.map((_, i) => i).sort(() => this.r() - 0.5);
-    // Everyone lands on one beach, in a crescent below the wreck.
-    if (!yard) this.world.wreck(turn); this.quiet = 0; this.meddled = 0;
+    // Everyone comes up in hatches that wind out from the Breakwater.
+    if (!yard) this.world.breakwater(turn); this.quiet = 0; this.meddled = 0;
     roster.forEach(([name, trait, from], i) => {
-      const p = this.world.shore(turn + (slots[i] - (roster.length - 1) / 2) * 0.027, 1.6);
+      const p = yard ? { x: 0, z: 30 } : this.world.hatch(slots[i]);
       const a = new Actor(name, p.x, p.z);
-      a.y = this.world.height(p.x, p.z); a.yaw = yawTo(a, { x: 0, z: 0 }); a.landing = { ...p, yaw: a.yaw };
+      a.y = this.world.height(p.x, p.z); a.yaw = yawTo(a, this.world.hub || { x: 0, z: 0 }); a.landing = { ...p, yaw: a.yaw };
       a.home = from || home;
       if (trait) { a.trait = trait; a.aggr = Math.max(0.05, TRAITS[trait].aggr + this.diff.aggr); a.calling = Object.keys({ diver: 1, fowler: 1, mason: 1, gleaner: 1 })[i % 4]; }
       else { a.isPlayer = true; a.calling = calling; a.auto = autopilot; a.trait = 'steadfast'; a.aggr = 0.4; a.perks = new Set(perks); a.hot = Array(HOTBAR).fill(null); if (a.perks.has('darling')) a.favour = 30; if (calling === 'fowler') this.give(a, { snare: 1 }); }

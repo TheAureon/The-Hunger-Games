@@ -88,7 +88,7 @@ function rideHud() {
   $('glare').style.opacity = Math.max(0, Math.min(1, (t - GATE - 2.2) / 1.6));
 }
 function gesture(kind) { const r = view.ride?.gesture(kind); if (r) (r === 'warm' ? sfx.sworn : r === 'grudge' ? () => sfx.drum(3) : sfx.pick)(); }
-function land() { view.ride = view.sound = null; view.rise = 0; $('glare').style.opacity = 0; const b = sim.world.barge, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is in the wreck. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
+function land() { view.ride = view.sound = null; view.rise = 0; $('glare').style.opacity = 0; const b = sim.world.hub, q = sim.player; view.yaw = Math.atan2(q.x - b.x, q.z - b.z); cast.say('open'); toast('The best gear is inside the Breakwater. So is everyone who wants it.'); view.pitch = -0.08; setMode('play'); hud(); }
 function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* falls back to unlocked mouse look */ } }
 const pause = () => { if (mode === 'play') { setMode('pause'); document.exitPointerLock?.(); $('resume').focus(); } };
 const resume = () => { setMode('play'); lock(); setTimeout(() => { if (mode === 'play' && everLocked && !document.pointerLockElement) toast('Click the island to look around again.'); }, 500); };

@@ -42,7 +42,7 @@ export class World {
       if (yard === 'hall') y = Math.max(Math.abs(x), Math.abs(z)) < 25 ? 4 : 14;
       this.h[j * (N + 1) + i] = y;
     }
-    this.colliders = [];
+    this.colliders = []; this.fins = [];
     this.grid = new Map();
     this.nodes = [];    // gatherable things
     this.crates = [];
@@ -63,19 +63,19 @@ export class World {
   cover(x, z) {
     if (this.bed) return x > this.bed.x0 && x < this.bed.x1 && this.bed.rows.some(([a, b]) => z > a && z < b) ? 1 : 0;
     const d = Math.hypot(x, z), y = this.height(x, z);
-    if (this.yard || d < 19 || y < 2.2 || (this.barge && Math.hypot(x - this.barge.x, z - this.barge.z) < 12)) return 0;
+    if (this.yard || d < 19 || y < 2.2 || (this.hub && Math.hypot(x - this.hub.x, z - this.hub.z) < 35)) return 0;
     return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
   }
   // 0 = firm, 1 = deep mire. Only the fen has any.
   mire(x, z) {
-    if (!this.arena.mire || this.yard || Math.hypot(x, z) < 24 || (this.barge && Math.hypot(x - this.barge.x, z - this.barge.z) < 14)) return 0;
+    if (!this.arena.mire || this.yard || Math.hypot(x, z) < 24 || (this.hub && Math.hypot(x - this.hub.x, z - this.hub.z) < 38)) return 0;
     const y = this.height(x, z); return smooth(0.08, 0.26, this.noise(x / 21 + 150, z / 21 + 30)) * smooth(2.4, 3.4, y) * smooth(30, 26, y);
   }
   // True if a tower stands between two points.
   walled(a, b) {
-    if (!this.towers.length) return false;
+    if (!this.towers.length && !this.fins.length) return false;
     const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz || 1;
-    return this.towers.some(t => { const k = ((t.x - a.x) * dx + (t.z - a.z) * dz) / L; return k > 0 && k < 1 && t.h > 2.5 && Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z) < t.r * 0.9; });
+    return [...this.towers, ...this.fins].some(t => { const k = ((t.x - a.x) * dx + (t.z - a.z) * dz) / L; return k > 0 && k < 1 && t.h > 2.5 && Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z) < t.r * 0.9; });
   }
   slope(x, z) {
     return Math.hypot(this.height(x + 1, z) - this.height(x - 1, z), this.height(x, z + 1) - this.height(x, z - 1)) / 2;
@@ -160,20 +160,28 @@ export class World {
     for (let i = 0; i < 18; i++) { const s = this.spot(2, 31, 1); this.crate(s.x, s.z, 1); }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.5; this.crate(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 3); }
   }
-  // A supply barge broken open above the landing beach. An early tide takes it.
-  wreck(angle) {
-    const s = this.shore(angle, 1.6), d = Math.hypot(s.x, s.z), k = (d - 27) / d, x = s.x * k, z = s.z * k, yaw = Math.atan2(-x, -z);
-    const clear = o => Math.hypot(o.x - x, o.z - z) > 13;
+  // The Breakwater: a curl of leaning slabs on levelled ground, with the best supplies inside. The sea takes it in time.
+  breakwater(angle) {
+    const s = this.shore(angle, 1.6), d = Math.hypot(s.x, s.z), k = (d - 48) / d, x = s.x * k, z = s.z * k, Y = 6.4, R = 36;
+    // Level the ground, easing back into the slopes around it, and settle whatever stood on the edges.
+    const was = [...this.nodes, ...this.ruins, ...this.towers, ...this.crates, ...this.springs, ...this.colliders].map(o => [o, this.height(o.x, o.z)]);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const q = Math.hypot(i * CELL - HALF - x, j * CELL - HALF - z); if (q < 54) { const m = smooth(54, R, q), n = j * (N + 1) + i; this.h[n] = this.h[n] * (1 - m) + Y * m; } }
+    for (const [o, h] of was) { const up = this.height(o.x, o.z) - h; if ('y' in o) o.y += up; if ('top' in o) o.top += up; }
+    const clear = o => Math.hypot(o.x - x, o.z - z) > R;
     this.nodes = this.nodes.filter(clear); this.ruins = this.ruins.filter(clear); this.towers = this.towers.filter(clear); this.crates = this.crates.filter(clear); this.springs = this.springs.filter(clear); this.colliders = this.colliders.filter(clear); for (const [q, g] of this.grid) this.grid.set(q, g.filter(clear));
-    this.barge = { x, z, y: this.height(x, z), yaw };
-    const at = (u, v) => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
-    for (const u of [-8, -5.5, 5.5, 8]) this.addCollider(...at(u, 0), 1.7, 4);
-    for (const [u, v] of [[-2, 0], [0, -1.6], [2, 0], [-1, 2], [1.4, 2.2]]) this.crate(...at(u, v), 3);
-    // Loose supplies: a trail from the beach to the wreck, and more lying about the woods.
-    for (let i = 0; i < 16; i++) this.drop(...at((this.r() - 0.5) * 34, 9 + this.r() * 13));
+    this.hub = { x, z, y: Y, turn: angle };
+    const at = (a, r) => [x + Math.sin(a) * r, z + Math.cos(a) * r];
+    // Nine slabs, each taller and closer in than the last, like a wave winding up to break.
+    this.fins = []; for (let i = 0; i < 9; i++) { const a = angle + i * 0.68, r = 11.4 - i * 0.24, [u, v] = at(a, r); this.fins.push({ x: u, z: v, a, h: 2.8 + i * 0.75, r: 1.9 }); for (const e of [-1.05, 1.05]) this.addCollider(u + Math.cos(a) * e, v - Math.sin(a) * e, 0.85, 3 + i * 0.7); }
+    this.addCollider(x, z, 1, 9);
+    for (let i = 0; i < 5; i++) this.crate(...at(angle + i * 1.257, 3.4), 3);
+    for (let i = 0; i < 5; i++) this.crate(...at(angle + 0.5 + i * 1.257, 7), 2);
+    // Loose supplies: a scatter around it, and more lying about the woods.
+    for (let i = 0; i < 18; i++) this.drop(...at(this.r() * 6.283, 14 + this.r() * 8));
     for (let i = 0; i < 46; i++) { const q = this.spot(3, 32, 1); this.drop(q.x, q.z); }
-    for (const [u, v] of [[-5, 4], [5, 4.4], [-8, -4], [8, -4.4], [0, 7]]) this.crate(...at(u, v), 2);
   }
+  // Where the hatches open: three arms winding out from the Breakwater, eight to an arm.
+  hatch(n) { const h = this.hub, a = h.turn + 0.3 + Math.floor(n / 8) * 2.0944 + (n % 8) * 0.232, r = 26 + (n % 8) * 0.8; return { x: h.x + Math.sin(a) * r, z: h.z + Math.cos(a) * r }; }
   populateHall() {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
     P('sail', 'Hovercraft', 'Board for the island', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);

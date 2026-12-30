@@ -255,18 +255,16 @@ export function icons(ids) { // photographs each item model once, at start-up
 }
 const WEAPON_LIKE = new Set(['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts', 'arrows']);
 
-// The wrecked supply barge: two broken halves with cargo spilled between them.
-export function wreck() {
-  const r = new THREE.Group(), D = '#3b2a22', B = '#5a4030';
-  for (const s of [1, -1]) {
-    const h = new THREE.Group(); h.position.set(s * 6.8, 0.5, 0); h.rotation.set(s * 0.1, 0, s * 0.16); r.add(h);
-    part(h, 'box', [6.4, 0.3, 3.6], D, 0, 0, 0); for (const z of [1.8, -1.8]) { const w = part(h, 'box', [6.4, 1.7, 0.2], B, 0, 0.8, z); w.rotation.x = z * 0.14; }
-    for (let i = 0; i < 4; i++) for (const z of [1.95, -1.95]) part(h, 'box', [0.22, 2.3 + (i % 2) * 0.5, 0.24], D, i * 1.7 - 2.6, 1.1, z).rotation.x = z * 0.13;
-    part(h, 'box', [0.25, 1.9, 3.7], B, s * 3.2, 0.9, 0); for (let i = 0; i < 3; i++) part(h, 'box', [1.3 + i * 0.3, 0.14, 0.3], B, -s * 3.6, 0.3 + i * 0.6, i - 1).rotation.z = i * 0.2 - 0.2;
-    part(h, 'cyl', [0.1, 0.14, s > 0 ? 7.5 : 3, 6], D, 0, s > 0 ? 3.7 : 1.5, 0).rotation.z = -s * 0.25;
-  }
-  part(r, 'box', [2.6, 2.2, 0.05], '#ff6f52', 9.1, 5.6, 0).rotation.z = -0.1;
-  for (const [x, z] of [[-3, 1], [3.2, -1], [0, 3.6]]) { part(r, 'cyl', [0.05, 0.05, 1.5, 5], D, x, 0.75, z); part(r, 'ico', [0.16, 1], '#ff8a4a', x, 1.55, z, { emissive: '#ff6a2a', emissiveIntensity: 2.6 }); }
+// The Breakwater: slabs of pale panel and black glass that lean over like a wave about to fall, edged in light, around a split shard.
+export function breakwater(hub, fins) {
+  const r = new THREE.Group(), P = '#c9d2d4', K = '#0c1316', G = { roughness: 0.12, metalness: 0.6 }, SAT = { roughness: 0.4, metalness: 0.1 }, L = { emissive: '#bff3ee', emissiveIntensity: 2.4 };
+  fins.forEach((f, i) => {
+    const g = new THREE.Group(), h = f.h; g.position.set(f.x - hub.x, 0, f.z - hub.z); g.rotation.y = f.a; r.add(g);
+    part(g, 'box', [4.4, 0.5, 2.6], K, 0, 0.1, 0, G); const lean = new THREE.Group(); lean.rotation.x = -0.14 - i * 0.012; g.add(lean);
+    part(lean, 'box', [3.7, h + 0.6, 0.7], P, 0, h / 2 - 0.3, 0.2, SAT); part(lean, 'box', [3.1, h - 0.3, 0.3], K, 0, h / 2, -0.28, G); for (const s of [-1, 1]) part(lean, 'box', [0.08, h, 0.1], '#eafcfa', s * 1.68, h / 2, -0.2, L);
+    const crest = new THREE.Group(); crest.position.set(0, h, 0.1); crest.rotation.x = -0.72; lean.add(crest); part(crest, 'box', [3.7, 1.5 + i * 0.22, 0.6], P, 0, 0.6 + i * 0.1, 0, SAT); part(crest, 'box', [3.7, 0.09, 0.64], '#eafcfa', 0, 1.36 + i * 0.21, 0, L);
+  });
+  for (const s of [-1, 1]) { const q = part(r, 'box', [0.62, 9, 1.1], K, s * 0.5, 4.2, 0, G); q.rotation.z = -s * 0.045; } part(r, 'box', [0.16, 8.4, 0.7], '#eafcfa', 0, 4.1, 0, L); part(r, 'box', [4.4, 0.24, 4.4], K, 0, 0.06, 0, G).rotation.y = 0.5;
   return r;
 }
 // A clockwork gull that carries the broadcast's eye.

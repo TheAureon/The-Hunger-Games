@@ -4,7 +4,7 @@ import { WEAPONS } from './data.js';
 import * as THREE from 'three';
 import { CELL, N, HALF } from './world.js';
 import { DAY } from './data.js';
-import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, wreck, gull, crate, kite, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
+import { Person, crawler, stalker, bogback, dummy, fish, rack, post, station, watchlamp, tent, thing, breakwater, gull, crate, kite, hovercraft, fire, snare, arrow, weapon, poseBow, part, mat, COATS } from './models.js';
 
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
@@ -75,7 +75,7 @@ export class View {
     const mg = new THREE.BufferGeometry(); this.motePos = Float32Array.from({ length: 360 }, () => Math.random() * 40); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(360), 3));
     this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: this.paint.glow[1], size: 0.09, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); this.motes.frustumCulled = false; this.motes.userData.own = true; s.add(this.motes);
     this.slash = new THREE.Mesh(new THREE.RingGeometry(0.9, 2, 20, 1, 0, 2.4), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
-    if (sim.world.barge) { const b = sim.world.barge, w = wreck(); w.position.set(b.x, b.y, b.z); w.rotation.y = b.yaw; s.add(w); }
+    if (sim.world.hub) { const b = sim.world.hub, m = breakwater(b, sim.world.fins), l = new THREE.PointLight('#cdeeed', 60, 26, 1.5); m.position.set(b.x, b.y, b.z); l.position.set(b.x, b.y + 7, b.z); s.add(m, l); }
     this.gulls = sim.world.yard ? [] : [0, 1].map(() => { const g = gull(); s.add(g); return g; });
     this.lampost = null; this.bars = new Map(); if (this.hall) this.buildHall(); else if (sim.world.yard) this.buildBasin();
   }
@@ -93,8 +93,9 @@ export class View {
     }
     const t = this.pour.clone(); t.repeat.set(u, v); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, color, roughness, metalness: 0.08, side: THREE.DoubleSide });
   }
-  // One square hatch in the sand for every claimant, its rim still lit.
+  // One square hatch in the ground for every claimant, its rim still lit, and a line of light joining each arm of eight.
   hatches() {
+    const W = this.sim.world; for (let n = 0; n < 24; n++) if (n % 8 < 7) { const a = W.hatch(n), b = W.hatch(n + 1), d = Math.hypot(b.x - a.x, b.z - a.z), m = part(this.scene, 'box', [0.1, 0.05, 1], '#eafcfa', (a.x + b.x) / 2, W.hub.y + 0.03, (a.z + b.z) / 2, { emissive: '#bff3ee', emissiveIntensity: 1.3 }); m.scale.z = d - 2.1; m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); }
     for (const a of this.sim.actors) { const l = a.landing, w = this.sim.world, g = new THREE.Group(), d = 0.9, sx = Math.atan2(w.height(l.x, l.z + d) - w.height(l.x, l.z - d), 2 * d), sz = -Math.atan2(w.height(l.x + d, l.z) - w.height(l.x - d, l.z), 2 * d); g.position.set(l.x, w.height(l.x, l.z), l.z); g.rotation.set(-sx, 0, -sz); this.scene.add(g); part(g, 'box', [1.9, 0.3, 1.9], '#1b2226', 0, -0.09, 0, { roughness: 0.2, metalness: 0.5 }); for (const k of [-1, 1]) { part(g, 'box', [1.9, 0.05, 0.07], '#eafcfa', 0, 0.06, k * 0.9, { emissive: '#d8f4f2', emissiveIntensity: 1.7 }); part(g, 'box', [0.07, 0.05, 1.9], '#eafcfa', k * 0.9, 0.06, 0, { emissive: '#d8f4f2', emissiveIntensity: 1.7 }); } }
   }
   // A cast block whose panel seams keeps the same scale on every face, whatever the size.

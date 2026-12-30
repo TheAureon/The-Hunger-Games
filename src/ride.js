@@ -6,9 +6,9 @@ export const RIDE = 17, GATE = 13, HORN = GATE - 1.9, LOOKS_LEFT = 3;
 const FACE = -Math.PI / 2, SEAT = 0.92; // you sit on the port bench, looking across
 const TALK = {
   steadfast: ['When the ramp drops, bend your knees. The first step is the deep one.', 'My daughter tied this scarf. I mean to bring it home.', 'If you see me out there, I will not lie to you.'],
-  wary: ['Do not look at me. Please.', 'I counted the seats on the way in. There are none for the journey back.', 'I am not staying on that beach. Not for a second.'],
-  proud: ['Look around. I only need to remember one of these faces, and it is mine.', 'You are sitting in front of the winner. Enjoy the view.', 'Run for the wreck. I would like the company.'],
-  opportunist: ['Two of us could empty that wreck before the rest find their feet.', 'Everyone here has a price. Mine is very reasonable.', 'You look useful. That is a compliment.'],
+  wary: ['Do not look at me. Please.', 'I counted the seats on the way in. There are none for the journey back.', 'I am not staying out in the open. Not for a second.'],
+  proud: ['Look around. I only need to remember one of these faces, and it is mine.', 'You are sitting in front of the winner. Enjoy the view.', 'Run for the Breakwater. I would like the company.'],
+  opportunist: ['Two of us could empty the Breakwater before the rest find their feet.', 'Everyone here has a price. Mine is very reasonable.', 'You look useful. That is a compliment.'],
 };
 const NOD = { steadfast: 'Good. That makes two of us with some sense.', wary: 'You mean that? All right. All right.', proud: 'Save it.', opportunist: 'Now that is how friends begin.' };
 const STARE = { steadfast: 'So be it. I will find you.', wary: 'I will stay out of your way. I swear.', proud: 'Finally. Somebody worth the trouble.', opportunist: 'Oh, you will regret that.' };

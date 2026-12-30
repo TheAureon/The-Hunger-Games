@@ -1,5 +1,5 @@
 // The Sounding Room, on the sea bed under the island: a window on the dark water, one supply to take, and the Sea Lock, a square
-// armoured chamber that floods outside its slits and drives you up through the beach.
+// armoured chamber that floods outside its slits and drives you up to the island.
 import * as THREE from 'three';
 import { thing, part } from './models.js';
 
