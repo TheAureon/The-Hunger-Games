@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--sea:#15181a;--deep:#0d0f11;--bone:#e2e3de;--coral:#b5382c;--gold:#c9c4ae;--foam:#a9bdc2}
+:root{color-scheme:dark;--sea:#15181a;--deep:#0d0f11;--bone:#e6efef;--coral:#b5382c;--gold:#c9c4ae;--foam:#a9bdc2}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--sea);color:var(--bone);font:500 16px/1.4 Saira,"Segoe UI",sans-serif;user-select:none}
@@ -59,8 +59,6 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #panel.pack{width:min(760px,94vw);bottom:128px;display:grid;grid-template-columns:1.15fr 1fr;gap:20px;max-height:calc(100% - 150px);overflow-y:auto}
 #panel .item{display:grid;grid-template-columns:1fr auto auto;gap:4px;align-items:center;min-height:38px;border-bottom:1px solid #ffffff18}#panel .item.sel{background:#a9bdc222}#panel .item button{display:block;width:auto;min-height:32px;padding:3px 10px}#panel .item button:first-child{padding-left:4px;text-align:left}#panel p{margin:6px 0;font-size:14px;opacity:.85}
 #panel button:focus-visible{outline-offset:-2px}
-#bars{position:fixed;inset:0;z-index:4;pointer-events:none;border:solid #000;border-width:11vh 0;text-align:center}#bars p{position:absolute;margin:0;left:0;right:0}#caption{bottom:22px;font:800 clamp(24px,4vw,44px)/1.1 "Saira Condensed",sans-serif;text-shadow:0 2px 8px #000}#bars #skip{bottom:-7vh;font-size:14px;right:20px;left:auto}
-.intro #hud{display:none}
 #rank{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}#rank b{font:800 24px/1 "Saira Condensed",sans-serif}#xp{height:8px;background:#ffffff22}#xp i{display:block;height:100%;background:var(--foam);transform-origin:left}#xpn{font-size:14px}
 .wide{width:min(760px,100%)}#perklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#perklist button{text-align:left;font-weight:500;padding:10px 12px;line-height:1.3;min-height:84px}#perklist b{display:flex;justify-content:space-between;gap:8px;font-size:17px;margin-bottom:2px}#perklist small{font-size:14px}#perklist button.own{background:#a9bdc226}#perklist button.worn{background:var(--foam);color:var(--deep)}#perklist button.locked{opacity:.6}
 #gain{color:var(--foam);font-weight:700}#gain:empty{display:none}
@@ -108,13 +106,13 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #aboard{top:26px;font:800 clamp(20px,2.6vw,30px)/1.2 "Saira Condensed",sans-serif}#facing{top:58%;font-size:15px;line-height:1.45}#facing b{display:block;font:800 25px/1.1 "Saira Condensed",sans-serif}#facing em{font-style:normal;color:var(--foam);font-weight:700}#spoken{bottom:74px;max-width:640px;font-size:19px;line-height:1.4;font-weight:500}#spoken b{color:#c9c4ae;margin-right:6px}#ridekeys{bottom:24px;font-size:14px}#ridekeys span{margin:0 9px;white-space:nowrap}
 #glare{position:absolute;inset:0;background:#dcebee;opacity:0}
 
-/* Cast concrete: square edges, flat grey slabs, bone for what you can act on, red for danger only. */
-h1,h2,#left,#banner,#aboard,#caption,.go,#verdict{text-transform:uppercase;letter-spacing:.02em}
-button{background:#3a3f42}button:hover{background:#51575a}
-.sheet{background:repeating-linear-gradient(#0000 0 63px,#0006 63px 64px),#1d2022f2}
-#dock button,#watchbar button{background:#25292be6}#dock button:hover,#watchbar button:hover{background:#43494ce6}#dock .go:hover{background:#fff}
-#belt span{clip-path:none;background:#1d2022c8;border-bottom:3px solid #6d7375}#belt .on{background:var(--bone);border-color:#fff}
-#needs div,#fx span{background:#1d2022d0}#panel{background:#1d2022f2}#goals div{background:#2d3133}#goals .won{background:var(--foam)}
+/* Dark glass: square edges, one pale light for what you can act on, red for danger only. */
+h1,h2,#left,#banner,#aboard,.go,#verdict{text-transform:uppercase;letter-spacing:.02em}
+button{background:#2b383e}button:hover{background:#41525a}
+.sheet{background:linear-gradient(100deg,#0f171bf5,#18242aee)}
+#dock button,#watchbar button{background:#111b20e6}#dock button:hover,#watchbar button:hover{background:#30414ae6}#dock .go:hover{background:#fff}
+#belt span{clip-path:none;background:#121c21c8;border-bottom:3px solid #6d7375}#belt .on{background:var(--bone);border-color:#fff}
+#needs div,#fx span{background:#121c21d0}#panel{background:#121c21f2}#goals div{background:#223036}#goals .won{background:var(--foam)}
 input[type=range]{appearance:none;height:6px;background:#51575a}input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:26px;background:var(--bone)}input[type=range]::-moz-range-thumb{width:12px;height:26px;border:0;border-radius:0;background:var(--bone)}
 input[type=checkbox]{appearance:none;border:2px solid var(--bone);display:grid;place-items:center;flex:none}input[type=checkbox]:checked::after{content:"";width:12px;height:12px;background:var(--bone)}
 
@@ -133,7 +131,7 @@ button:focus-visible{outline-offset:-4px}.go:focus-visible,[aria-pressed=true]:f
 kbd{padding:4px 9px;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
 #needs div,#xp,#goals i{transform:skewX(-32deg)}
 #belt{gap:0}#belt span{width:78px;margin:0 -2px;border:0;clip-path:polygon(13px 0,100% 0,calc(100% - 13px) 100%,0 100%)}#belt img{inset:8px 12px 6px}#belt em{left:17px}#belt b{right:9px}
-#fx{gap:2px}#fx span{padding:3px 15px 3px 17px;border-bottom:0;background:linear-gradient(105deg,var(--c) 11px,#1d2022d8 11.5px);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+#fx{gap:2px}#fx span{padding:3px 15px 3px 17px;border-bottom:0;background:linear-gradient(105deg,var(--c) 11px,#121c21d8 11.5px);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
 #live b{padding:1px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
 #map{border:0;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
 #cross:not(.draw) i{transform:rotate(45deg)}#cross.draw i{transform:rotate(45deg)}
@@ -141,3 +139,4 @@ kbd{padding:4px 9px;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)
 input[type=range]::-webkit-slider-thumb{width:18px;clip-path:polygon(40% 0,100% 0,60% 100%,0 100%)}input[type=checkbox]:checked::after{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 @media(max-width:800px){#dock button{padding:8px 16px}#menu{padding-right:80px}}
 @media(max-width:520px){#belt span{width:56px}#menu{clip-path:none;padding-right:20px}}
+h1,h2{padding-bottom:12px;background:linear-gradient(90deg,var(--bone) 72px,#0000 72px) 0 100%/100% 3px no-repeat}

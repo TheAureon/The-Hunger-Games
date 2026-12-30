@@ -26,11 +26,11 @@ An original single-player survival-arena game for the browser. Twenty-four claim
 
 After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
 
-Between matches you walk around the Sluice House, a brutalist concrete flood-pumping hall: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
+Between matches you walk around the Sluice House, a vast flood-pumping hall of pale panels, black glass and light: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
 
 Each match opens aboard the hovercraft Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
 
-Every claimant fights for a home harbour, whose prize is a sea wall. All twenty-four land on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
+Every claimant fights for a home harbour, whose prize is a sea wall. After the crossing comes the Sounding Room (`src/sounding.js`), on the sea bed under the island: take one supply, then step into the Sea Lock, which lifts you to the beach. All twenty-four come up on one beach below a wrecked supply barge, and two hosts (`src/cast.js`) talk over the match.
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
 

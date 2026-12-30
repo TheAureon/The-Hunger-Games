@@ -146,9 +146,9 @@ export function kite() {
   for (const [x, z] of [[-1, 0], [1, 0], [0, 1.4], [0, -1.4]]) { const m = part(r, 'cyl', [0.015, 0.015, 3.9, 3], ROPE, x / 2, 2.5, z / 2); m.rotation.z = -x * 0.25; m.rotation.x = z * 0.18; }
   r.add(crate(3, 'gift')); return r;
 }
-// The Long Patience: a tired coastal hovercraft. Rubber skirt, bare grey hull, two ducted fans astern, ramp at the bow (-Z).
+// The Long Patience: the Wardens' hovercraft. Black skirt, pale panelled hull, two ducted fans astern, ramp at the bow (-Z).
 export function hovercraft() {
-  const r = new THREE.Group(), O = '#4d565a', W = '#a4a8a5', K = '#1c2022', S = '#59646a'; r.userData.fans = [];
+  const r = new THREE.Group(), O = '#1f272b', W = '#cdd4d6', K = '#1c2022', S = '#59646a'; r.userData.fans = [];
   const skirt = new THREE.Group(); r.add(skirt); r.userData.skirt = skirt;
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) part(skirt, 'ico', [1.05, 1], i % 2 ? K : '#262b2d', s * 4, 0.75, -7.6 + i * 1.9).scale.set(0.95, 0.85, 1.15);
   for (const z of [-8.2, 8.2]) for (let i = -2; i <= 2; i++) part(skirt, 'ico', [1.05, 1], i % 2 ? K : '#262b2d', i * 1.7, 0.75, z).scale.set(1.05, 0.85, 0.95);
@@ -200,11 +200,11 @@ export function fish() {
   const r = new THREE.Group(), m = { emissive: '#ffb04a', emissiveIntensity: 1.8 }; part(r, 'cyl', [0.03, 0.03, 1.2, 4], WOOD, 0, 0.4, 0); part(r, 'ico', [0.45, 1], '#ffd08a', 0, 1.2, 0, m).scale.set(0.45, 0.75, 1.2); const t = part(r, 'cone', [0.35, 0.5, 4], '#f0654a', 0, 1.2, 0.72, { emissive: '#f0654a', emissiveIntensity: 1.2 }); t.rotation.x = -1.57; t.scale.x = 0.3; return r;
 }
 export function rack(id) {
-  const r = new THREE.Group(), C = '#858a8b'; part(r, 'box', [1.3, 0.22, 0.9], '#6c7275', 0, 0.11, 0); part(r, 'box', [1.05, 1.2, 0.4], C, 0, 0.6, -0.16);
+  const r = new THREE.Group(), C = '#d0d7d9'; part(r, 'box', [1.3, 0.22, 0.9], '#1b2226', 0, 0.11, 0); part(r, 'box', [1.05, 1.2, 0.4], C, 0, 0.6, -0.16);
   const w = weapon(id); w.position.set(0, 0.95, 0.16); w.rotation.set(Math.PI / 2 - 0.1, 0, 0); w.position.y = id === 'bow' ? 1.3 : 0.75; if (id === 'bow') w.rotation.set(0, Math.PI / 2, 0); r.add(w); return r;
 }
 export function post(id) {
-  const r = new THREE.Group(); part(r, 'box', [0.34, 2.5, 0.34], '#858a8b', 0, 1.25, 0); part(r, 'box', [0.9, 0.22, 0.9], '#6c7275', 0, 0.11, 0);
+  const r = new THREE.Group(); part(r, 'box', [0.34, 2.5, 0.34], '#d0d7d9', 0, 1.25, 0); part(r, 'box', [0.9, 0.22, 0.9], '#1b2226', 0, 0.11, 0);
   if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#d9a441', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], id === 'creep' ? '#4f5f4a' : '#8f3328', 0.42, 2, 0); }
   return r;
 }
@@ -220,9 +220,9 @@ export function tent() {
 }
 // Furniture of the hall, one piece per post.
 export function station(id) {
-  const r = new THREE.Group(), glow = (c, x, y, z, s = 0.12) => part(r, 'ico', [s, 1], c, x, y, z, { emissive: c, emissiveIntensity: 2 }), D = '#2b3337', M = '#7d8486';
-  if (id === 'sail') { for (let i = 0; i < 6; i++) part(r, 'box', [0.5, 0.06, 0.5], i % 2 ? '#1c2022' : '#e0b23c', i * 0.5 - 1.25, 0.04, -1); for (const x of [-1.6, 1.6]) { part(r, 'box', [0.5, 1.5, 0.9], '#8b9092', x, 0.75, 0); glow('#e6f0ee', x, 1.62, 0, 0.14); } }
-  if (id === 'chart') { part(r, 'box', [2.3, 0.24, 2], '#8b9092', 0, 0.94, 0); part(r, 'box', [1.1, 0.9, 1], '#6c7275', 0, 0.42, 0); part(r, 'cyl', [0.85, 0.85, 0.04, 9], '#1d6672', 0, 1.08, 0); part(r, 'cone', [0.45, 0.32, 7], '#3f6b3d', 0.1, 1.24, 0); part(r, 'cone', [0.18, 0.16, 5], '#dfe8e8', -0.5, 1.16, 0.3); glow('#ffc878', 0.8, 1.25, -0.6); }
+  const r = new THREE.Group(), glow = (c, x, y, z, s = 0.12) => part(r, 'ico', [s, 1], c, x, y, z, { emissive: c, emissiveIntensity: 2 }), D = '#1b2226', M = '#c3cacc';
+  if (id === 'sail') { for (let i = 0; i < 6; i++) part(r, 'box', [0.5, 0.06, 0.5], i % 2 ? '#1c2022' : '#e0b23c', i * 0.5 - 1.25, 0.04, -1); for (const x of [-1.6, 1.6]) { part(r, 'box', [0.5, 1.5, 0.9], '#d0d7d9', x, 0.75, 0); glow('#e6f0ee', x, 1.62, 0, 0.14); } }
+  if (id === 'chart') { part(r, 'box', [2.3, 0.24, 2], '#d0d7d9', 0, 0.94, 0); part(r, 'box', [1.1, 0.9, 1], '#1b2226', 0, 0.42, 0); part(r, 'cyl', [0.85, 0.85, 0.04, 9], '#1d6672', 0, 1.08, 0); part(r, 'cone', [0.45, 0.32, 7], '#3f6b3d', 0.1, 1.24, 0); part(r, 'cone', [0.18, 0.16, 5], '#dfe8e8', -0.5, 1.16, 0.3); glow('#ffc878', 0.8, 1.25, -0.6); }
   if (id === 'perks') { part(r, 'box', [2.4, 2.2, 0.14], D, 0, 1.4, 0); for (let i = 0; i < 12; i++) part(r, 'torus', [0.13, 0.045, 5, 8], i % 5 === 1 ? '#5fe6d0' : ROPE, (i % 4) * 0.55 - 0.82, 0.75 + Math.floor(i / 4) * 0.65, 0.12, i % 5 === 1 ? { emissive: '#22d6bd', emissiveIntensity: 1 } : undefined); }
   if (id === 'board') { part(r, 'box', [2.1, 1.5, 0.1], M, 0, 1.7, 0); for (const x of [-0.9, 0.9]) part(r, 'box', [0.12, 2.5, 0.12], D, x, 1.2, -0.05); for (let i = 0; i < 6; i++) part(r, 'box', [0.45, 0.5, 0.03], ['#eef1ea', '#d9cda8'][i % 2], (i % 3) * 0.62 - 0.62, 1.4 + Math.floor(i / 3) * 0.62, 0.08).rotation.z = (i * 7 % 5 - 2) * 0.05; }
   if (id === 'mirror') { r.add(crate(3, 'crate')); part(r, 'box', [1, 1.9, 0.08], '#d9a441', 0, 1.5, -0.6, { metalness: 0.6, roughness: 0.35 }); part(r, 'box', [0.82, 1.7, 0.06], '#9fc4c8', 0, 1.5, -0.56, { metalness: 0.9, roughness: 0.15 }); }
