@@ -1,6 +1,7 @@
 // The crossing: everyone in the match sits face to face in the cabin of the hovercraft Long Patience until the bow ramp drops.
 import * as THREE from 'three';
-import { Person, part, crate } from './models.js';
+import { Person, part as solid, crate } from './models.js';
+const part = (g, kind, args, color, x, y, z, o) => solid(g, kind, args, color, x, y, z, { roughness: 0.55, ...o }); // clean, machined surfaces
 
 export const RIDE = 17, GATE = 13, HORN = GATE - 1.9, LOOKS_LEFT = 3;
 const FACE = -Math.PI / 2, SEAT = 0.92; // you sit on the port bench, looking across

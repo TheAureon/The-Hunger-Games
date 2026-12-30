@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--sea:#15181a;--deep:#0d0f11;--bone:#e6efef;--coral:#b5382c;--gold:#c9c4ae;--foam:#a9bdc2}
+:root{color-scheme:dark;--sea:#15181a;--deep:#0d0f11;--bone:#e6efef;--coral:#9c2f26;--gold:#c9c4ae;--foam:#a9bdc2}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--sea);color:var(--bone);font:500 16px/1.4 Saira,"Segoe UI",sans-serif;user-select:none}
@@ -140,3 +140,4 @@ input[type=range]::-webkit-slider-thumb{width:18px;clip-path:polygon(40% 0,100% 
 @media(max-width:800px){#dock button{padding:8px 16px}#menu{padding-right:80px}}
 @media(max-width:520px){#belt span{width:56px}#menu{clip-path:none;padding-right:20px}}
 h1,h2{padding-bottom:12px;background:linear-gradient(90deg,var(--bone) 72px,#0000 72px) 0 100%/100% 3px no-repeat}
+#map{filter:saturate(.35) brightness(.8)}

@@ -1,11 +1,11 @@
-// Low-poly people, weapons and props, built from primitives.
+// People, weapons and props, built from primitives.
 import { WEAPONS } from './data.js';
 import * as THREE from 'three';
 
 const mats = new Map();
 export const mat = (c, o = {}) => {
   const k = c + JSON.stringify(o);
-  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9, ...o }));
+  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: c === '#d0d7d9' ? 0.5 : 0.9, ...o }));
   return mats.get(k);
 };
 const geo = new Map();
@@ -18,21 +18,21 @@ export function part(parent, kind, args, color, x = 0, y = 0, z = 0, opts) {
 }
 
 const like = w => WEAPONS[w]?.like || w; // some weapons share another's swing
-const WOOD = '#7a4f35', IRON = '#b9c6c8', ROPE = '#d8c08c';
+const WOOD = '#4b382b', IRON = '#858c8c', ROPE = '#8a7a5c';
 // Weapons point along -Z from the hand.
 export function weapon(id) {
   const w = new THREE.Group();
   if (id === 'knife') { part(w, 'box', [0.045, 0.06, 0.16], WOOD); part(w, 'cone', [0.045, 0.32, 4], IRON, 0, 0, -0.23).rotation.x = -Math.PI / 2; }
-  if (id === 'hatchet') { part(w, 'box', [0.045, 0.05, 0.72], WOOD, 0, 0, -0.2); part(w, 'box', [0.035, 0.26, 0.15], IRON, 0, 0.1, -0.5); part(w, 'box', [0.02, 0.32, 0.05], '#e4ecea', 0, 0.12, -0.59); }
-  if (id === 'spear') { part(w, 'cyl', [0.025, 0.025, 2.1, 5], ROPE, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cone', [0.065, 0.36, 4], IRON, 0, 0, -1.55).rotation.x = -Math.PI / 2; part(w, 'cyl', [0.045, 0.045, 0.12, 6], '#d8533c', 0, 0, -1.32).rotation.x = Math.PI / 2; }
-  if (id === 'cutlass') { part(w, 'box', [0.04, 0.05, 0.16], '#3a2a2a'); part(w, 'box', [0.16, 0.13, 0.03], '#d9a441', 0, 0, -0.1); part(w, 'box', [0.025, 0.1, 0.55], IRON, 0, 0, -0.38); const t = part(w, 'box', [0.025, 0.09, 0.3], '#e4ecea', 0, 0.05, -0.76); t.rotation.x = 0.35; }
+  if (id === 'hatchet') { part(w, 'box', [0.045, 0.05, 0.72], WOOD, 0, 0, -0.2); part(w, 'box', [0.035, 0.26, 0.15], IRON, 0, 0.1, -0.5); part(w, 'box', [0.02, 0.32, 0.05], '#a8afae', 0, 0.12, -0.59); }
+  if (id === 'spear') { part(w, 'cyl', [0.025, 0.025, 2.1, 5], ROPE, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cone', [0.065, 0.36, 4], IRON, 0, 0, -1.55).rotation.x = -Math.PI / 2; part(w, 'cyl', [0.045, 0.045, 0.12, 6], '#7a2a22', 0, 0, -1.32).rotation.x = Math.PI / 2; }
+  if (id === 'cutlass') { part(w, 'box', [0.04, 0.05, 0.16], '#3a2a2a'); part(w, 'box', [0.16, 0.13, 0.03], '#7d6a40', 0, 0, -0.1); part(w, 'box', [0.025, 0.1, 0.55], IRON, 0, 0, -0.38); const t = part(w, 'box', [0.025, 0.09, 0.3], '#a8afae', 0, 0.05, -0.76); t.rotation.x = 0.35; }
   if (id === 'twins') { part(w, 'box', [0.045, 0.05, 0.3], '#3a2a2a'); const h = part(w, 'torus', [0.17, 0.028, 4, 8, 3.9], IRON, 0, 0.1, -0.34); h.rotation.set(0, Math.PI / 2, 0); }
   if (id === 'maul') { part(w, 'cyl', [0.03, 0.035, 1.15, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'cyl', [0.13, 0.13, 0.42, 6], '#6d7f86', 0, 0, -0.9); for (const y of [0.24, -0.24]) part(w, 'cone', [0.1, 0.2, 5], '#6d7f86', 0, y, -0.9).rotation.x = y > 0 ? 0 : Math.PI; }
-  if (id === 'glaive') { part(w, 'cyl', [0.028, 0.028, 1.9, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.03, 0.2, 0.75], IRON, 0, 0.03, -1.6); part(w, 'box', [0.02, 0.08, 0.7], '#e4ecea', 0, 0.16, -1.62); part(w, 'cyl', [0.05, 0.05, 0.14, 6], '#3ad6c0', 0, 0, -1.2).rotation.x = Math.PI / 2; }
-  if (id === 'trident') { part(w, 'cyl', [0.027, 0.027, 1.9, 5], '#3f5a58', 0, 0, -0.3).rotation.x = Math.PI / 2; part(w, 'box', [0.3, 0.035, 0.05], IRON, 0, 0, -1.26); for (const x of [-0.14, 0, 0.14]) part(w, 'cone', [0.032, x ? 0.36 : 0.48, 4], IRON, x, 0, x ? -1.45 : -1.5).rotation.x = -Math.PI / 2; for (const x of [-0.05, 0.05]) part(w, 'ico', [0.045, 0], '#d9a441', x, 0, -1.18); }
+  if (id === 'glaive') { part(w, 'cyl', [0.028, 0.028, 1.9, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.03, 0.2, 0.75], IRON, 0, 0.03, -1.6); part(w, 'box', [0.02, 0.08, 0.7], '#a8afae', 0, 0.16, -1.62); part(w, 'cyl', [0.05, 0.05, 0.14, 6], '#4c6a66', 0, 0, -1.2).rotation.x = Math.PI / 2; }
+  if (id === 'trident') { part(w, 'cyl', [0.027, 0.027, 1.9, 5], '#3f5a58', 0, 0, -0.3).rotation.x = Math.PI / 2; part(w, 'box', [0.3, 0.035, 0.05], IRON, 0, 0, -1.26); for (const x of [-0.14, 0, 0.14]) part(w, 'cone', [0.032, x ? 0.36 : 0.48, 4], IRON, x, 0, x ? -1.45 : -1.5).rotation.x = -Math.PI / 2; for (const x of [-0.05, 0.05]) part(w, 'ico', [0.045, 0], '#7d6a40', x, 0, -1.18); }
   if (id === 'mace') { part(w, 'cyl', [0.027, 0.032, 0.7, 5], WOOD, 0, 0, -0.18).rotation.x = Math.PI / 2; part(w, 'cyl', [0.09, 0.15, 0.24, 8], '#b08a3e', 0, 0, -0.62, { metalness: 0.6, roughness: 0.4 }).rotation.x = Math.PI / 2; part(w, 'torus', [0.15, 0.025, 4, 9], '#8a6a2c', 0, 0, -0.5); part(w, 'ico', [0.07, 0], IRON, 0, 0, -0.78); }
-  if (id === 'axe') { part(w, 'cyl', [0.03, 0.036, 1.25, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.045, 0.34, 0.2], '#6d7f86', 0, 0.16, -0.86); part(w, 'box', [0.025, 0.12, 0.5], '#e4ecea', 0, 0.36, -0.88); part(w, 'box', [0.06, 0.14, 0.16], '#ff6f52', 0, -0.07, -0.86); }
-  if (id === 'darts') { for (const x of [-0.05, 0, 0.05]) { part(w, 'cone', [0.022, 0.34, 4], '#b06bd8', x, 0, -0.18).rotation.x = -Math.PI / 2; part(w, 'ico', [0.035, 0], '#3a2a2a', x, 0, 0.02); } }
+  if (id === 'axe') { part(w, 'cyl', [0.03, 0.036, 1.25, 5], WOOD, 0, 0, -0.35).rotation.x = Math.PI / 2; part(w, 'box', [0.045, 0.34, 0.2], '#6d7f86', 0, 0.16, -0.86); part(w, 'box', [0.025, 0.12, 0.5], '#a8afae', 0, 0.36, -0.88); part(w, 'box', [0.06, 0.14, 0.16], '#7a2a22', 0, -0.07, -0.86); }
+  if (id === 'darts') { for (const x of [-0.05, 0, 0.05]) { part(w, 'cone', [0.022, 0.34, 4], '#56425f', x, 0, -0.18).rotation.x = -Math.PI / 2; part(w, 'ico', [0.035, 0], '#3a2a2a', x, 0, 0.02); } }
   if (id === 'bow') {
     for (const s of [1, -1]) { const a = part(w, 'cyl', [0.018, 0.03, 0.62, 5], WOOD, 0, s * 0.28, 0.05); a.rotation.x = s * 0.32; }
     const str = part(w, 'cyl', [0.006, 0.006, 1.14, 3], '#f3ead6', 0, 0, 0.15); w.userData.string = str;
@@ -44,33 +44,37 @@ export function arrow() {
   const a = new THREE.Group();
   part(a, 'cyl', [0.012, 0.012, 0.75, 4], ROPE).rotation.x = Math.PI / 2;
   part(a, 'cone', [0.03, 0.1, 4], IRON, 0, 0, -0.42).rotation.x = -Math.PI / 2;
-  part(a, 'box', [0.07, 0.005, 0.12], '#d8533c', 0, 0, 0.32);
+  part(a, 'box', [0.07, 0.005, 0.12], '#7a2a22', 0, 0, 0.32);
   return a;
 }
 
 const SKIN = ['#8d5a3c', '#c98f66', '#e2b48c', '#5e3b29', '#b57a52'], HAIR = ['#2b2020', '#6b3a22', '#c9a25a', '#d9d2c4', '#8a2f22'];
-export const COATS = ['#e2553d', '#2f7f86', '#d9a441', '#7c5aa6', '#4d8f5b', '#c96f9b', '#3f5fa8', '#e8dcc0', '#8b3b3b', '#5fb0a5', '#b8622b', '#51466e', '#a3b04a', '#d47f5e', '#2e4a5b', '#c0b0d8'];
+export const COATS = ['#e2553d', '#2f7f86', '#7d6a40', '#7c5aa6', '#4d8f5b', '#c96f9b', '#3f5fa8', '#e8dcc0', '#8b3b3b', '#5fb0a5', '#b8622b', '#51466e', '#a3b04a', '#d47f5e', '#2e4a5b', '#c0b0d8'];
 
 export class Person {
   constructor(i, look = null) {
-    const skin = SKIN[(i * 3) % 5], bright = look?.scarf || COATS[i % 16], coat = look?.coat ||  '#' + new THREE.Color(COATS[i % 16]).lerp(new THREE.Color('#141d22'), 0.78).getHexString(), hair = HAIR[(i * 2 + 1) % 5], trouser = i % 2 ? '#2a2725' : '#1f2a2f';
-    const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group());
-    r.add(b); b.position.y = 0.86;
-    part(b, 'cyl', [0.21, 0.27, 0.62, 7], coat, 0, 0.31, 0).scale.z = 0.72;
-    part(b, 'cyl', [0.27, 0.34, 0.26, 7], coat, 0, -0.06, 0).scale.z = 0.75;
-    part(b, 'cyl', [0.275, 0.275, 0.07, 7], '#3a2a2a', 0, 0.07, 0).scale.z = 0.78;
-    this.vest = part(b, 'cyl', [0.24, 0.27, 0.42, 7], '#8fa3a3', 0, 0.38, 0, { metalness: 0.5, roughness: 0.45 }); this.vest.scale.z = 0.8; this.vest.visible = false;
-    const h = (this.head = new THREE.Group()); h.position.y = 0.8; b.add(h);
-    part(h, 'cyl', [0.07, 0.08, 0.12, 6], skin, 0, -0.13, 0);
-    part(h, 'ico', [0.165, 1], skin, 0, 0.03, 0).scale.set(0.9, 1.1, 0.95);
-    if (i % 3 === 2) part(h, 'cone', [0.23, 0.38, 7], coat, 0, 0.13, 0.06).rotation.x = 0.3;
-    else { part(h, 'ico', [0.18, 1], hair, 0, 0.09, 0.035).scale.set(0.98, 0.85, 1); if (i % 3 === 0) part(h, 'ico', [0.085, 0], hair, 0, 0.12, 0.2); }
-    part(h, 'box', [0.03, 0.035, 0.02], '#1d1818', 0.055, 0.03, -0.15); part(h, 'box', [0.03, 0.035, 0.02], '#1d1818', -0.055, 0.03, -0.15);
-    part(b, 'torus', [0.17, 0.055, 5, 8], bright, 0, 0.64, 0).rotation.x = Math.PI / 2; part(b, 'box', [0.13, 0.42, 0.03], bright, -0.12, 0.42, 0.19);
-    this.lamp = part(b, 'ico', [0.075, 0], '#ffe2a0', 0.27, 0, 0.05, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
-    const limb = (x, y, len, w, c1, c2) => { const p = new THREE.Group(); p.position.set(x, y, 0); part(p, 'cyl', [w, w * 0.8, len, 6], c1, 0, -len / 2, 0); part(p, 'box', [w * 1.7, w * 1.5, w * 2.1], c2, 0, -len, -w * 0.3); b.add(p); return p; };
-    this.armR = limb(0.29, 0.56, 0.54, 0.065, coat, skin); this.armL = limb(-0.29, 0.56, 0.54, 0.065, coat, skin);
-    this.legR = limb(0.11, -0.05, 0.76, 0.095, trouser, '#2b2020'); this.legL = limb(-0.11, -0.05, 0.76, 0.095, trouser, '#2b2020');
+    const drab = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#15191a'), k).offsetHSL(0, -0.22, 0).getHexString();
+    const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.45), coat = drab(look?.coat || COATS[i % 16], look ? 0.3 : 0.62), dark = drab(look?.coat || COATS[i % 16], 0.92), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = i % 2 ? '#24221f' : '#1c2427', strap = '#1d1a17', boot = '#161312';
+    const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group()), set = (m, x, y, z) => (m.scale.set(x, y, z), m);
+    r.add(b); b.position.y = 0.9;
+    // A weatherproof jacket: chest wider than the waist, a skirt over the hips, storm flap, straps and pouches.
+    set(part(b, 'cyl', [0.215, 0.165, 0.36, 12], coat, 0, 0.4, 0), 1, 1, 0.62); set(part(b, 'cyl', [0.165, 0.185, 0.16, 12], coat, 0, 0.15, 0), 1, 1, 0.68); set(part(b, 'cyl', [0.185, 0.225, 0.24, 12], coat, 0, -0.04, 0), 1, 1, 0.7);
+    set(part(b, 'ico', [0.215, 2], coat, 0, 0.56, 0), 1, 0.36, 0.6); part(b, 'box', [0.07, 0.5, 0.02], dark, 0, 0.33, -0.128);
+    set(part(b, 'cyl', [0.186, 0.186, 0.05, 12], strap, 0, 0.08, 0), 1, 1, 0.72); for (const x of [-0.13, 0.12]) part(b, 'box', [0.09, 0.1, 0.06], strap, x, 0.03, -0.12);
+    const sash = part(b, 'box', [0.05, 0.62, 0.012], strap, 0.02, 0.36, -0.14); sash.rotation.z = 0.62; part(b, 'box', [0.26, 0.34, 0.13], '#2a2b26', 0, 0.38, 0.19); part(b, 'cyl', [0.055, 0.055, 0.3, 8], '#34342d', 0, 0.59, 0.19).rotation.z = 1.57;
+    this.vest = part(b, 'cyl', [0.228, 0.185, 0.4, 12], '#4d5657', 0, 0.38, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.scale.z = 0.7; this.vest.visible = false;
+    this.gore = [[-0.07, 0.42, -0.137, 0.09], [0.09, 0.25, -0.13, 0.07], [0.05, 0.5, -0.12, 0.05]].map(([x, y, z, q]) => { const m = set(part(b, 'ico', [q, 1], '#3d0f0c', x, y, z, { roughness: 0.35 }), 1, 1.3, 0.16); m.visible = false; return m; });
+    const h = (this.head = new THREE.Group()); h.position.y = 0.79; b.add(h);
+    part(h, 'cyl', [0.052, 0.066, 0.16, 9], skin, 0, -0.13, 0.012); set(part(h, 'ico', [0.105, 3], skin, 0, 0.035, 0.005), 0.84, 1.12, 1); set(part(h, 'ico', [0.075, 2], skin, 0, -0.045, -0.026), 0.88, 0.86, 0.95);
+    set(part(h, 'ico', [0.02, 1], skin, 0, 0.008, -0.103), 0.75, 1.5, 1); part(h, 'box', [0.034, 0.005, 0.008], '#4a2620', 0, -0.052, -0.093); part(h, 'box', [0.098, 0.014, 0.02], hair, 0, 0.056, -0.089);
+    for (const k of [-1, 1]) { set(part(h, 'ico', [0.019, 1], '#2b1b16', k * 0.035, 0.036, -0.087), 1.1, 0.75, 0.6); set(part(h, 'ico', [0.0085, 1], '#a9a69c', k * 0.035, 0.035, -0.096), 1.15, 0.7, 0.6); part(h, 'ico', [0.005, 0], '#0c0a09', k * 0.035, 0.035, -0.1025); set(part(h, 'ico', [0.02, 1], skin, k * 0.088, 0.015, 0.01), 0.45, 1.2, 0.9); }
+    if (i % 3 === 2) { set(part(h, 'ico', [0.135, 2], coat, 0, 0.055, 0.045), 0.95, 1.12, 1.02); const u = part(h, 'torus', [0.108, 0.02, 6, 14], coat, 0, 0.03, -0.05); u.scale.y = 1.2; }
+    else { set(part(h, 'ico', [0.112, 2], hair, 0, 0.068, 0.02), 0.89, 0.98, 1.03); set(part(h, 'ico', [0.1, 2], hair, 0, 0.005, 0.045), 0.9, 1.05, 0.85); for (const [x, y, z, q] of [[-0.035, 0.112, -0.05, 0.062], [0.03, 0.118, -0.045, 0.066], [0, 0.13, 0.02, 0.085]]) set(part(h, 'ico', [q, 1], hair, x, y, z), 1.05, 0.62, 1.1); if (i % 3 === 0) set(part(h, 'ico', [0.034, 1], hair, 0, -0.03, 0.125), 0.9, 1.7, 0.9); }
+    set(part(b, 'torus', [0.088, 0.036, 7, 14], bright, 0, 0.625, 0.005), 1, 1, 1.5).rotation.x = Math.PI / 2; part(b, 'box', [0.075, 0.24, 0.018], bright, -0.07, 0.5, -0.132).rotation.z = -0.1;
+    this.lamp = part(b, 'ico', [0.05, 1], '#ffe2a0', 0.22, 0, 0.02, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
+    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'ico', [0.068, 2], coat); part(p, 'cyl', [0.058, 0.046, 0.3, 9], coat, 0, -0.14, 0); part(p, 'cyl', [0.047, 0.036, 0.25, 9], coat, 0, -0.39, 0); part(p, 'cyl', [0.042, 0.04, 0.05, 9], strap, 0, -0.49, 0); set(part(p, 'ico', [0.045, 1], skin, 0, -0.55, -0.005), 0.75, 1.15, 1); b.add(p); return p; };
+    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cyl', [0.088, 0.062, 0.42, 10], trouser, 0, -0.2, 0); k.position.y = -0.41; p.add(k); part(k, 'ico', [0.063, 1], trouser); part(k, 'cyl', [0.06, 0.045, 0.3, 10], trouser, 0, -0.14, 0); part(k, 'cyl', [0.057, 0.052, 0.17, 10], boot, 0, -0.29, 0); part(k, 'box', [0.085, 0.07, 0.23], boot, 0, -0.395, -0.045); p.knee = k; b.add(p); return p; };
+    this.armR = arm(0.235); this.armL = arm(-0.235); this.legR = leg(0.095); this.legL = leg(-0.095);
     this.held = null; this.id = ''; this.phase = i; this.fall = 0;
   }
   hold(id) {
@@ -80,7 +84,7 @@ export class Person {
     if (this.held) { this.held.position.set(0, -0.56, 0); (id === 'bow' ? this.armL : this.armR).add(this.held); }
   }
   update(a, dt, time) {
-    this.hold(a.weapon); this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern;
+    this.hold(a.weapon); this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern; this.gore.forEach((m, k) => { m.visible = a.hp < 72 - k * 22 && !this.vest.visible; });
     this.phase += dt * a.speed * 1.75;
     const s = Math.sin(this.phase), amp = Math.min(0.85, a.speed * 0.14), e = Math.min(1, dt * 14);
     const to = (o, k, v) => { o.rotation[k] += (v - o.rotation[k]) * e; };
@@ -89,7 +93,8 @@ export class Person {
       this.root.rotation.x = 1.5 * this.fall * this.fall; this.root.position.y += 0.15 * this.fall;
       to(this.armR, 'z', 0.9); to(this.armL, 'z', -0.7); return;
     }
-    to(this.legR, 'x', s * amp); to(this.legL, 'x', -s * amp);
+    const c = Math.cos(this.phase), squat = a.crouch ? 0.85 : 0; to(this.legR, 'x', s * amp + squat); to(this.legL, 'x', -s * amp + squat);
+    to(this.legR.knee, 'x', -Math.max(0.04, c * amp * 1.25) - squat * 1.6); to(this.legL.knee, 'x', -Math.max(0.04, -c * amp * 1.25) - squat * 1.6);
     let r = -s * amp * 0.7 + 0.12, l = s * amp * 0.7 + 0.12, rz = 0.08, lz = -0.08, lean = a.speed > 5 ? -0.2 : 0, tw = 0;
     if (a.crouch) lean = a.resting ? -0.25 : -0.5;
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
@@ -107,7 +112,7 @@ export class Person {
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
     to(this.body, 'x', lean); to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8);
-    this.body.position.y += ((a.crouch ? 0.68 : 0.86) + Math.abs(s) * amp * 0.06 - this.body.position.y) * e;
+    this.body.position.y += ((a.crouch ? 0.64 : 0.9) + Math.abs(s) * amp * 0.06 - this.body.position.y) * e;
     if (this.held) {
       if (like(this.id) === 'spear' || like(this.id) === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
       if (bow) { this.held.rotation.x = -this.armL.rotation.x; poseBow(this.held, a); }
@@ -121,19 +126,19 @@ export function poseBow(w, a) {
 
 export function crawler() {
   const r = new THREE.Group(), b = new THREE.Group(); r.add(b); r.userData.legs = []; b.position.y = 0.45;
-  part(b, 'ico', [0.75, 1], '#b8443c', 0, 0.1, 0).scale.set(1.15, 0.5, 0.85);
-  part(b, 'ico', [0.42, 0], '#e8b08a', 0, 0.28, 0.12).scale.set(1.2, 0.5, 1);
+  part(b, 'ico', [0.75, 1], '#4e2f2b', 0, 0.1, 0).scale.set(1.15, 0.5, 0.85);
+  part(b, 'ico', [0.42, 0], '#6a5145', 0, 0.28, 0.12).scale.set(1.2, 0.5, 1);
   for (const s of [1, -1]) {
-    part(b, 'cyl', [0.03, 0.04, 0.26, 5], '#b8443c', s * 0.2, 0.42, -0.5); part(b, 'ico', [0.075, 0], '#1d1818', s * 0.2, 0.58, -0.5);
-    const c = new THREE.Group(); c.position.set(s * 0.72, 0.05, -0.5); b.add(c); part(c, 'ico', [0.28, 0], '#d8533c', 0, 0, -0.25).scale.set(0.75, 0.7, 1.35); part(c, 'cone', [0.11, 0.42, 4], '#f3d8bd', s * -0.06, 0.05, -0.68).rotation.x = -1.57; r.userData[s > 0 ? 'clawR' : 'clawL'] = c;
-    for (let i = 0; i < 3; i++) { const l = new THREE.Group(); l.position.set(s * 0.65, 0.05, i * 0.32 - 0.2); b.add(l); const m = part(l, 'cone', [0.075, 0.85, 4], '#93352f', s * 0.3, -0.18, 0); m.rotation.z = s * -2.2; r.userData.legs.push(l); }
+    part(b, 'cyl', [0.03, 0.04, 0.26, 5], '#4e2f2b', s * 0.2, 0.42, -0.5); part(b, 'ico', [0.075, 0], '#1d1818', s * 0.2, 0.58, -0.5);
+    const c = new THREE.Group(); c.position.set(s * 0.72, 0.05, -0.5); b.add(c); part(c, 'ico', [0.28, 0], '#7a2a22', 0, 0, -0.25).scale.set(0.75, 0.7, 1.35); part(c, 'cone', [0.11, 0.42, 4], '#8b7c6b', s * -0.06, 0.05, -0.68).rotation.x = -1.57; r.userData[s > 0 ? 'clawR' : 'clawL'] = c;
+    for (let i = 0; i < 3; i++) { const l = new THREE.Group(); l.position.set(s * 0.65, 0.05, i * 0.32 - 0.2); b.add(l); const m = part(l, 'cone', [0.075, 0.85, 4], '#37211f', s * 0.3, -0.18, 0); m.rotation.z = s * -2.2; r.userData.legs.push(l); }
   }
   return r;
 }
 export function crate(tier, kind) {
   const r = new THREE.Group(), lid = new THREE.Group(); r.userData.lid = lid;
-  if (kind === 'pack') { part(r, 'ico', [0.36, 0], '#8b5e3c', 0, 0.24, 0).scale.set(1, 0.8, 0.8); part(r, 'box', [0.5, 0.06, 0.6], ROPE, 0, 0.3, 0); part(lid, 'ico', [0.13, 0], '#d8533c', 0, 0.56, 0); r.add(lid); return r; }
-  const c = kind === 'gift' ? '#e2553d' : tier === 3 ? '#2f7f86' : tier === 2 ? '#8b5e3c' : '#a07a52', trim = tier === 3 ? '#d9a441' : '#5a3d2b';
+  if (kind === 'pack') { part(r, 'ico', [0.36, 0], '#8b5e3c', 0, 0.24, 0).scale.set(1, 0.8, 0.8); part(r, 'box', [0.5, 0.06, 0.6], ROPE, 0, 0.3, 0); part(lid, 'ico', [0.13, 0], '#7a2a22', 0, 0.56, 0); r.add(lid); return r; }
+  const c = kind === 'gift' ? '#e2553d' : tier === 3 ? '#2f7f86' : tier === 2 ? '#8b5e3c' : '#a07a52', trim = tier === 3 ? '#7d6a40' : '#5a3d2b';
   part(r, 'box', [1.05, 0.55, 0.7], c, 0, 0.28, 0);
   for (const x of [-0.4, 0.4]) part(r, 'box', [0.1, 0.58, 0.74], trim, x, 0.28, 0);
   lid.position.set(0, 0.56, 0.35); r.add(lid); part(lid, 'box', [1.1, 0.13, 0.76], c, 0, 0.06, -0.35); for (const x of [-0.4, 0.4]) part(lid, 'box', [0.11, 0.16, 0.79], trim, x, 0.06, -0.35);
@@ -181,20 +186,20 @@ export function stalker() { // long-legged wading hunter with a lit throat
   const n = part(b, 'cyl', [0.09, 0.15, 0.7, 6], '#27343a', 0, 0.25, -0.62); n.rotation.x = -0.9; const h = new THREE.Group(); h.position.set(0, 0.46, -0.92); b.add(h); r.userData.head = h;
   part(h, 'ico', [0.15, 0], '#33444a', 0, 0, 0); part(h, 'cone', [0.075, 0.6, 4], '#c9bfa8', 0, -0.04, -0.36).rotation.x = -1.57;
   for (const s of [1, -1]) part(h, 'ico', [0.035, 0], '#ffd75a', s * 0.11, 0.05, -0.08, { emissive: '#ffb52a', emissiveIntensity: 3 });
-  part(b, 'ico', [0.09, 0], '#3ad6c0', 0, 0.12, -0.55, { emissive: '#3ad6c0', emissiveIntensity: 2 });
+  part(b, 'ico', [0.09, 0], '#4c6a66', 0, 0.12, -0.55, { emissive: '#4c6a66', emissiveIntensity: 2 });
   for (const [x, z] of [[0.2, -0.3], [-0.2, -0.3], [0.2, 0.45], [-0.2, 0.45]]) { const l = new THREE.Group(); l.position.set(x, 0, z); b.add(l); part(l, 'cyl', [0.06, 0.035, 0.55, 5], '#1b252a', 0, -0.25, 0.08).rotation.x = -0.3; part(l, 'cyl', [0.035, 0.03, 0.55, 5], '#1b252a', 0, -0.68, 0.06).rotation.x = 0.3; r.userData.legs.push(l); }
   return r;
 }
 export function bogback() { // squat, moss-shelled ambusher
   const r = new THREE.Group(), b = new THREE.Group(); r.add(b); r.userData.legs = []; b.position.y = 0.55;
   part(b, 'ico', [0.95, 1], '#3b4a33', 0, 0.12, 0.15).scale.set(1.05, 0.72, 1.15); part(b, 'ico', [0.6, 1], '#55613f', 0, -0.05, -0.75).scale.set(1.2, 0.6, 0.9);
-  for (let i = 0; i < 7; i++) part(b, 'ico', [0.15 + (i % 3) * 0.05, 0], i % 2 ? '#b06bd8' : '#7a4fa0', Math.cos(i * 2.4) * 0.55, 0.62 + (i % 2) * 0.1, Math.sin(i * 2.4) * 0.55 + 0.15, { emissive: '#8a3fc0', emissiveIntensity: 0.9 });
+  for (let i = 0; i < 7; i++) part(b, 'ico', [0.15 + (i % 3) * 0.05, 0], i % 2 ? '#56425f' : '#7a4fa0', Math.cos(i * 2.4) * 0.55, 0.62 + (i % 2) * 0.1, Math.sin(i * 2.4) * 0.55 + 0.15, { emissive: '#8a3fc0', emissiveIntensity: 0.9 });
   for (const s of [1, -1]) part(b, 'ico', [0.1, 0], '#ffd75a', s * 0.36, 0.26, -0.95, { emissive: '#ffb52a', emissiveIntensity: 1.5 });
   for (const [x, z] of [[0.8, -0.4], [-0.8, -0.4], [0.8, 0.7], [-0.8, 0.7]]) { const l = new THREE.Group(); l.position.set(x, -0.1, z); b.add(l); part(l, 'cyl', [0.2, 0.26, 0.5, 6], '#2c3827', 0, -0.2, 0); r.userData.legs.push(l); }
   return r;
 }
 export function dummy() {
-  const r = new THREE.Group(); part(r, 'cyl', [0.05, 0.05, 1.9, 5], WOOD, 0, 0.95, 0); part(r, 'cyl', [0.24, 0.3, 0.8, 7], '#cdb37a', 0, 1, 0); part(r, 'box', [1.2, 0.12, 0.12], WOOD, 0, 1.25, 0); part(r, 'ico', [0.2, 1], '#cdb37a', 0, 1.65, 0); part(r, 'torus', [0.29, 0.03, 4, 9], '#3ad6c0', 0, 1, 0).rotation.x = 1.57; return r;
+  const r = new THREE.Group(); part(r, 'cyl', [0.05, 0.05, 1.9, 5], WOOD, 0, 0.95, 0); part(r, 'cyl', [0.24, 0.3, 0.8, 7], '#8c7b58', 0, 1, 0); part(r, 'box', [1.2, 0.12, 0.12], WOOD, 0, 1.25, 0); part(r, 'ico', [0.2, 1], '#8c7b58', 0, 1.65, 0); part(r, 'torus', [0.29, 0.03, 4, 9], '#4c6a66', 0, 1, 0).rotation.x = 1.57; return r;
 }
 export function fish() {
   const r = new THREE.Group(), m = { emissive: '#ffb04a', emissiveIntensity: 1.8 }; part(r, 'cyl', [0.03, 0.03, 1.2, 4], WOOD, 0, 0.4, 0); part(r, 'ico', [0.45, 1], '#ffd08a', 0, 1.2, 0, m).scale.set(0.45, 0.75, 1.2); const t = part(r, 'cone', [0.35, 0.5, 4], '#f0654a', 0, 1.2, 0.72, { emissive: '#f0654a', emissiveIntensity: 1.2 }); t.rotation.x = -1.57; t.scale.x = 0.3; return r;
@@ -205,7 +210,7 @@ export function rack(id) {
 }
 export function post(id) {
   const r = new THREE.Group(); part(r, 'box', [0.34, 2.5, 0.34], '#d0d7d9', 0, 1.25, 0); part(r, 'box', [0.9, 0.22, 0.9], '#1b2226', 0, 0.11, 0);
-  if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#d9a441', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], id === 'creep' ? '#4f5f4a' : '#8f3328', 0.42, 2, 0); }
+  if (id === 'trial') { part(r, 'box', [0.9, 0.1, 0.1], '#26333a', 0.35, 2.35, 0); part(r, 'cyl', [0.12, 0.3, 0.45, 8], '#7d6a40', 0.65, 2, 0, { metalness: 0.7, roughness: 0.35 }); } else { part(r, 'box', [0.8, 0.55, 0.06], id === 'creep' ? '#4f5f4a' : '#8f3328', 0.42, 2, 0); }
   return r;
 }
 
@@ -225,7 +230,7 @@ export function station(id) {
   if (id === 'chart') { part(r, 'box', [2.3, 0.24, 2], '#d0d7d9', 0, 0.94, 0); part(r, 'box', [1.1, 0.9, 1], '#1b2226', 0, 0.42, 0); part(r, 'cyl', [0.85, 0.85, 0.04, 9], '#1d6672', 0, 1.08, 0); part(r, 'cone', [0.45, 0.32, 7], '#3f6b3d', 0.1, 1.24, 0); part(r, 'cone', [0.18, 0.16, 5], '#dfe8e8', -0.5, 1.16, 0.3); glow('#ffc878', 0.8, 1.25, -0.6); }
   if (id === 'perks') { part(r, 'box', [2.4, 2.2, 0.14], D, 0, 1.4, 0); for (let i = 0; i < 12; i++) part(r, 'torus', [0.13, 0.045, 5, 8], i % 5 === 1 ? '#5fe6d0' : ROPE, (i % 4) * 0.55 - 0.82, 0.75 + Math.floor(i / 4) * 0.65, 0.12, i % 5 === 1 ? { emissive: '#22d6bd', emissiveIntensity: 1 } : undefined); }
   if (id === 'board') { part(r, 'box', [2.1, 1.5, 0.1], M, 0, 1.7, 0); for (const x of [-0.9, 0.9]) part(r, 'box', [0.12, 2.5, 0.12], D, x, 1.2, -0.05); for (let i = 0; i < 6; i++) part(r, 'box', [0.45, 0.5, 0.03], ['#eef1ea', '#d9cda8'][i % 2], (i % 3) * 0.62 - 0.62, 1.4 + Math.floor(i / 3) * 0.62, 0.08).rotation.z = (i * 7 % 5 - 2) * 0.05; }
-  if (id === 'mirror') { r.add(crate(3, 'crate')); part(r, 'box', [1, 1.9, 0.08], '#d9a441', 0, 1.5, -0.6, { metalness: 0.6, roughness: 0.35 }); part(r, 'box', [0.82, 1.7, 0.06], '#9fc4c8', 0, 1.5, -0.56, { metalness: 0.9, roughness: 0.15 }); }
+  if (id === 'mirror') { r.add(crate(3, 'crate')); part(r, 'box', [1, 1.9, 0.08], '#7d6a40', 0, 1.5, -0.6, { metalness: 0.6, roughness: 0.35 }); part(r, 'box', [0.82, 1.7, 0.06], '#9fc4c8', 0, 1.5, -0.56, { metalness: 0.9, roughness: 0.15 }); }
   if (id === 'islet') { for (const x of [-1.3, 1.3]) for (const z of [-1.1, 1.1]) part(r, 'box', [0.2, 3, 0.2], D, x, 1.5, z); part(r, 'box', [2.8, 0.14, 2.4], D, 0, 3.05, 0); part(r, 'box', [2.7, 0.08, 2.3], M, 0, 0.05, 0); for (const y of [0.6, 1.1]) for (const x of [-1.3, 1.3]) part(r, 'box', [0.05, 0.05, 2.2], D, x, y, 0); part(r, 'cyl', [0.04, 0.04, 6, 5], D, 0, 6, 0); glow('#ffb45a', 0, 2.8, 0, 0.14); }
   return r;
 }
@@ -235,9 +240,9 @@ export function thing(id) {
   const r = new THREE.Group();
   if (id === 'fists') { part(r, 'box', [0.4, 0.42, 0.46], '#c98f66', 0, 0, 0); for (let i = 0; i < 4; i++) part(r, 'box', [0.09, 0.2, 0.12], '#dba57c', i * 0.1 - 0.15, 0.08, -0.26); part(r, 'cyl', [0.16, 0.19, 0.35, 7], '#4a2a28', 0, 0, 0.38).rotation.x = 1.57; }
   if (id === 'food') { part(r, 'ico', [0.4, 1], '#c98a52', 0, 0, 0).scale.set(0.4, 0.55, 1.15); part(r, 'cone', [0.26, 0.35, 4], '#a86a3a', 0, 0, 0.6).rotation.x = -1.57; part(r, 'ico', [0.05, 0], '#1d1818', 0.14, 0.07, -0.3); }
-  if (id === 'skin') { part(r, 'ico', [0.4, 1], '#3f8fae', 0, -0.05, 0).scale.set(0.8, 1, 0.55); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#d8c08c', 0, 0.42, 0); part(r, 'torus', [0.36, 0.03, 4, 10], ROPE, 0, 0.1, 0); }
-  if (id === 'flask') { part(r, 'ico', [0.4, 1], '#6f6a5c', 0, -0.05, 0).scale.set(0.8, 0.7, 0.3); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#d8c08c', 0, 0.28, 0); }
-  if (id === 'bandage') { part(r, 'cyl', [0.32, 0.32, 0.3, 12], '#eef1ea', 0, 0, 0).rotation.x = 1.2; part(r, 'cyl', [0.12, 0.12, 0.32, 8], '#c9c2b0', 0, 0, 0).rotation.x = 1.2; part(r, 'box', [0.32, 0.05, 0.4], '#ff6f52', 0.28, -0.2, 0.1); }
+  if (id === 'skin') { part(r, 'ico', [0.4, 1], '#3f8fae', 0, -0.05, 0).scale.set(0.8, 1, 0.55); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#8a7a5c', 0, 0.42, 0); part(r, 'torus', [0.36, 0.03, 4, 10], ROPE, 0, 0.1, 0); }
+  if (id === 'flask') { part(r, 'ico', [0.4, 1], '#6f6a5c', 0, -0.05, 0).scale.set(0.8, 0.7, 0.3); part(r, 'cyl', [0.09, 0.12, 0.25, 6], '#8a7a5c', 0, 0.28, 0); }
+  if (id === 'bandage') { part(r, 'cyl', [0.32, 0.32, 0.3, 12], '#eef1ea', 0, 0, 0).rotation.x = 1.2; part(r, 'cyl', [0.12, 0.12, 0.32, 8], '#c9c2b0', 0, 0, 0).rotation.x = 1.2; part(r, 'box', [0.32, 0.05, 0.4], '#7a2a22', 0.28, -0.2, 0.1); }
   if (id === 'tonic') { part(r, 'ico', [0.3, 1], '#5fe6d0', 0, -0.12, 0, { emissive: '#1f8f80', emissiveIntensity: 0.6 }); part(r, 'cyl', [0.09, 0.12, 0.35, 6], '#9fe8dc', 0, 0.25, 0); part(r, 'cyl', [0.1, 0.1, 0.12, 6], WOOD, 0, 0.46, 0); }
   if (id === 'snare') r.add(snare());
   if (id === 'arrows') for (const x of [-0.08, 0, 0.08]) { const a = arrow(); a.position.x = x; a.rotation.y = x * 2; r.add(a); }

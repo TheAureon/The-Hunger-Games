@@ -51,3 +51,5 @@ npm test        # plays whole matches without graphics
 - `src/yard.js`, `src/profile.js`: the Dry Basin training hall, and levels and perks.
 - `src/render.js`, `src/models.js`, `src/audio.js`: drawing and sound.
 - `src/main.js`, `src/index.html`, `src/style.css`: input, interface and game loop.
+
+The weathered surfaces and the cold colour grade are in `src/grit.js`.

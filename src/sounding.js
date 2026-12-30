@@ -1,7 +1,8 @@
 // The Sounding Room, on the sea bed under the island: a window on the dark water, one supply to take, and the Sea Lock, a square
 // armoured chamber that floods outside its slits and drives you up to the island.
 import * as THREE from 'three';
-import { thing, part } from './models.js';
+import { thing, part as solid } from './models.js';
+const part = (g, kind, args, color, x, y, z, o) => solid(g, kind, args, color, x, y, z, { roughness: 0.55, ...o }); // clean, machined surfaces
 
 export const LIMIT = 14, RISE = 6.4; // seconds before the lock takes you anyway, and how long the trip up lasts
 export const SUPPLIES = [['bandage', 'a bandage'], ['food', 'some food'], ['skin', 'a full waterskin']];
