@@ -26,7 +26,7 @@ An original single-player survival-arena game for the browser. Twenty-four claim
 
 After you die, watch the survivors and spend favour to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
 
-Between matches you walk around the Sluice House, a concrete flood-pumping station: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
+Between matches you walk around the Sluice House, a brutalist concrete flood-pumping hall: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
 
 Each match opens aboard the hovercraft Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
 

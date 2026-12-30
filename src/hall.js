@@ -21,6 +21,6 @@ export class Hall extends Sim {
       if (!a.plan) { const o = this.actors.find(b => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 4); if (o) a.yaw += Math.atan2(Math.sin(yawTo(a, o) - a.yaw), Math.cos(yawTo(a, o) - a.yaw)) * dt * 3; }
     }
     super.step(dt, input);
-    const d = Math.hypot(this.player.x, this.player.z); if (d > 23.5) { this.player.x *= 23.5 / d; this.player.z *= 23.5 / d; }
+    const p = this.player; p.x = Math.max(-21.4, Math.min(21.4, p.x)); p.z = Math.max(-21, Math.min(20.4, p.z));
   }
 }

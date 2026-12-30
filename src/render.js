@@ -52,7 +52,7 @@ export class View {
 
   load(sim) {
     if (this.scene) this.scene.traverse(o => { if (o.userData.own) { o.geometry?.dispose(); } if (o.isInstancedMesh) o.dispose(); });
-    this.sim = sim; this.glints = null; this.paint = PAINT[sim.world.arenaId]; this.hall = sim.world.yard === 'hall'; this.trails = []; this.slashT = 0;
+    this.tags = []; this.sim = sim; this.glints = null; this.paint = PAINT[sim.world.arenaId]; this.hall = sim.world.yard === 'hall'; this.trails = []; this.slashT = 0;
     const s = (this.scene = new THREE.Scene()); s.fog = new THREE.Fog('#cdeae2', 60, 330); s.add(this.camera);
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true;
     const sh = this.sun.shadow; sh.mapSize.set(2048, 2048); sh.camera.left = sh.camera.bottom = -45; sh.camera.right = sh.camera.top = 45; sh.camera.far = 220; sh.bias = -0.0006; sh.normalBias = 0.05;
@@ -76,7 +76,7 @@ export class View {
     this.slash = new THREE.Mesh(new THREE.RingGeometry(0.9, 2, 20, 1, 0, 2.4), new THREE.MeshBasicMaterial({ color: '#f4fffb', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.slash.rotation.order = 'YXZ'; s.add(this.slash);
     if (sim.world.barge) { const b = sim.world.barge, w = wreck(); w.position.set(b.x, b.y, b.z); w.rotation.y = b.yaw; s.add(w); }
     this.gulls = sim.world.yard ? [] : [0, 1].map(() => { const g = gull(); s.add(g); return g; });
-    this.wheel = this.lampost = null; this.bars = new Map(); if (this.hall) this.buildHall(); else if (sim.world.yard) this.buildBasin();
+    this.lampost = null; this.bars = new Map(); if (this.hall) this.buildHall(); else if (sim.world.yard) this.buildBasin();
   }
   label(text, sub = '') {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = 8; x.fillStyle = '#e2e3de'; x.font = '700 52px "Saira Condensed","Arial Narrow",sans-serif'; x.fillText(text, 256, 58); x.font = '500 30px Saira,sans-serif'; x.fillStyle = '#b4c4c8'; x.fillText(sub, 256, 104);
@@ -94,51 +94,64 @@ export class View {
     }
     const t = this.pour.clone(); t.repeat.set(u, v); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, color, roughness: 0.95, side: THREE.DoubleSide });
   }
-  // The Sluice House: a round flood-pumping station. Leaning buttresses carry a roof ring, open to the sky over the old basin.
-  buildHall() {
-    const H = new THREE.Group(); H.position.y = 4; this.scene.add(H); const S = '#2b3337', O = '#d9702f', add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.userData.own = true; H.add(o); return o; };
-    const P = (r, y) => new THREE.Vector2(r, y), wall = this.concrete(9, 2), roof = this.concrete(14, 3, '#7b8184'), rib = this.concrete(0.5, 2, '#969b9c');
-    const fl = add(new THREE.CylinderGeometry(28.6, 28.6, 0.5, 48), this.concrete(11, 11, '#8d9496'), 0, -0.225, 0); fl.castShadow = false;
-    // Walls, left open at the sluice gate (-z) and the lift to the Dry Basin (+z). Angles run from +z.
-    for (const [from, len] of [[0.2, Math.PI - 0.48], [Math.PI + 0.28, Math.PI - 0.48]]) add(new THREE.LatheGeometry([P(27.6, -0.2), P(27.6, 1), P(28, 1.1), P(28, 9.2)], 26, from, len), wall);
-    add(new THREE.LatheGeometry([P(28.8, 9), P(28.8, 10.6), P(7.4, 12.2), P(7.4, 10.4), P(8.2, 10.2), P(28.8, 9)], 48), roof);
-    for (const [z, w] of [[-27.6, 16.5], [27.4, 12]]) { const l = add(new THREE.BoxGeometry(w, 3.4, 1.3), wall, 0, 7.6, z); l.castShadow = true; }
-    for (const [x, z] of this.sim.world.buttress) { const a = Math.atan2(x, z), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; H.add(g); for (const [w, h, d, y, k, t] of [[1.5, 10.4, 1.9, 4.9, 0.6, 0.16], [1.1, 0.9, 15, 9.5, -7.4, 0.058]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rib); m.position.set(0, y, k); m.rotation.x = t; m.castShadow = m.receiveShadow = true; m.userData.own = true; g.add(m); } }
-    // Flood marks: how high the water stood, and when.
-    for (const [a, y, t] of [[1.05, 1.7, 'Year 9'], [1.62, 2.6, 'Year 16'], [2.2, 3.7, 'Year 23'], [4.08, 1.7, 'Year 9'], [4.66, 2.6, 'Year 16'], [5.24, 3.7, 'Year 23']]) { const m = add(new THREE.LatheGeometry([P(27.93, y), P(27.93, y + 0.09)], 8, a - 0.2, 0.4), new THREE.MeshBasicMaterial({ color: O, side: THREE.DoubleSide })); m.castShadow = false; const l = this.label(t); l.position.set(Math.sin(a) * 27.3, y + 0.42, Math.cos(a) * 27.3); l.scale.multiplyScalar(1.5); H.add(l); }
-    // The basin, with a pump head standing in it.
-    add(new THREE.CylinderGeometry(3, 3.2, 0.7, 24), rib, 0, 0.35, -3); const w = add(new THREE.CylinderGeometry(2.6, 2.6, 0.05, 24), new THREE.MeshStandardMaterial({ color: '#20505a', roughness: 0.12, metalness: 0.3 }), 0, 0.72, -3); w.castShadow = false;
-    part(H, 'cyl', [0.42, 0.55, 2.6, 10], S, 0, 1.5, -3, { metalness: 0.5, roughness: 0.5 }); part(H, 'cyl', [0.62, 0.62, 0.22, 10], O, 0, 2.2, -3); this.wheel = part(H, 'torus', [0.7, 0.07, 6, 18], O, 0, 3.05, -3); this.wheel.rotation.x = Math.PI / 2; for (let i = 0; i < 3; i++) part(this.wheel, 'box', [1.4, 0.07, 0.07], O, 0, 0, 0).rotation.z = i * 1.047;
-    // Pipes round the wall, strip lights under the ribs, and the raised sluice gate over the dock.
-    for (const [y, r, c] of [[5.6, 0.22, '#59646a'], [6.2, 0.12, O]]) for (const f of [0.3, Math.PI + 0.38]) { const m = add(new THREE.TorusGeometry(27.4, r, 6, 40, Math.PI - 0.68), mat(c), 0, y, 0); m.rotation.x = Math.PI / 2; m.rotation.z = Math.PI / 2 - f - (Math.PI - 0.68); }
-    const tube = new THREE.MeshBasicMaterial({ color: '#eef8f6' }); for (const [x, z] of this.sim.world.buttress) { const k = 0.66, m = add(new THREE.BoxGeometry(0.22, 0.1, 5.4), tube, x * k, 9.02, z * k); m.castShadow = false; m.rotation.y = Math.atan2(x, z); }
-    for (const [x, z] of [[-13, -8], [13, -8], [-14, 8], [14, 8]]) { const l = new THREE.PointLight('#dff0ee', 95, 26, 1.5); l.position.set(x, 8.2, z); H.add(l); }
-    const dock = new THREE.PointLight('#ffb27a', 60, 18, 1.5); dock.position.set(0, 5, -23); H.add(dock);
-    part(H, 'box', [13.6, 2.2, 0.35], S, 0, 6.6, -26.7, { metalness: 0.5, roughness: 0.5 }); for (let i = 0; i < 17; i++) part(H, 'box', [0.8, 0.35, 0.04], i % 2 ? '#1c2022' : '#e0b23c', i * 0.8 - 6.4, 5.7, -26.5); for (const s of [-1, 1]) part(H, 'box', [0.5, 9, 0.7], S, s * 7.1, 4.5, -26.8);
-    for (let i = 0; i < 16; i++) part(H, 'box', [0.8, 0.02, 0.4], i % 2 ? '#1c2022' : '#e0b23c', i * 0.8 - 6, 0.01, -25.6).castShadow = false;
-    for (let i = 0; i < 9; i++) { const x = [-7, 7, -17, 17, -16, 16, 6, -7, 9][i], z = [16, 16, -3, -3, 11, 12, -18, -19, 17][i], c = crate(1 + (i % 3), 'crate'); c.position.set(x, 0.05, z); c.rotation.y = i; H.add(c); }
-    // Daylight falling through the ring.
-    this.shaft = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.4, 11, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#cfe4e8', transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); this.shaft.position.y = 5.6; H.add(this.shaft);
-    this.sim.actors.forEach((a, i) => { if (i) { const l = this.label(a.name, a.home); l.position.y = 2.45; l.scale.multiplyScalar(0.72); this.people[i].root.add(l); } });
+  // A block of cast concrete whose formwork pattern keeps the same scale on every face, whatever the size.
+  slab(H, m, w, h, d, x, y, z, ry = 0) {
+    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, F = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]], ox = Math.abs(x * 7 + z * 3) % 6, oy = Math.abs(y - h / 2) % 6;
+    for (let f = 0; f < 6; f++) for (let v = f * 4; v < f * 4 + 4; v++) uv.setXY(v, (uv.getX(v) * F[f][0] + ox) / 6, (uv.getY(v) * F[f][1] + oy) / 6);
+    const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; o.userData.own = true; H.add(o); return o;
   }
-  // The Dry Basin: an eight-sided concrete tank, roofed in slabs with daylight slots between them.
+  // A figure or word painted straight onto the concrete.
+  paintOn(H, text, h, x, y, z, ry, color = '#1b1f21') {
+    const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 512; c.height = 256; q.font = '800 250px "Saira Condensed","Arial Narrow",sans-serif'; q.textAlign = 'center'; q.fillStyle = color; q.fillText(text, 256, 218, 500);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Mesh(new THREE.PlaneGeometry(h * 2, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: 0.88, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); o.position.set(x, y, z); o.rotation.y = ry; o.receiveShadow = true; o.userData.own = true; H.add(o); return o;
+  }
+  // The Sluice House: a square flood-pumping hall cast in one piece. Four piers hold a deep ceiling grid, open to the sky over the basin.
+  buildHall() {
+    const w = this.sim.world, H = new THREE.Group(); H.position.y = 4; this.scene.add(H); const a = this.concrete(1, 1, '#8b9092'), dk = this.concrete(1, 1, '#6c7275'), lt = this.concrete(1, 1, '#a3a7a6'), S = (...q) => this.slab(H, ...q), void_ = new THREE.MeshBasicMaterial({ color: '#07090a' }), tube = new THREE.MeshBasicMaterial({ color: '#e6f0ee' });
+    S(a, 53, 0.5, 53, 0, -0.25, 0).castShadow = false;
+    // Side walls: a deep row of niches below, and a blind mass leaning out over them.
+    for (const s of [-1, 1]) {
+      S(dk, 1.5, 7, 52, s * 25.7, 3.5, 0); S(a, 6, 10.5, 52, s * 23.2, 12.2, 0); S(lt, 6.6, 0.9, 52, s * 22.9, 6.6, 0);
+      for (let i = -4; i <= 4; i++) { S(a, 3.4, 6.2, 1.5, s * 24, 3.1, i * 5.6); if (i < 4) S(tube, 0.1, 4.6, 0.22, s * 24.92, 3, i * 5.6 + 2.8).castShadow = false; }
+      for (let i = -8; i <= 8; i++) { S(a, 1.5, 7.6, 0.75, s * 19.6, 11.4, i * 2.8); if (i < 8 && i % 2) S(void_, 0.1, 5.2, 1.15, s * 20.18, 11.4, i * 2.8 + 1.4).castShadow = false; }
+    }
+    // The sluice: a gap in a wall three metres thick, under a lintel the size of a house.
+    for (const s of [-1, 1]) { S(a, 18.6, 17, 3, s * 16.8, 8.5, -25.2); S(lt, 1.6, 12, 7, s * 8.8, 6, -23.4, s * 0.3); }
+    S(lt, 19, 8.4, 5.4, 0, 12.9, -23.8); part(H, 'box', [14.4, 1.5, 0.5], '#23292c', 0, 8.1, -25, { metalness: 0.5, roughness: 0.5 }); S(dk, 17, 1.6, 9, 0, -0.85, -30.4);
+    // The lift shaft at the far end, a tower standing inside the hall.
+    S(a, 53, 17, 1.6, 0, 8.5, 25.8); for (const s of [-1, 1]) S(lt, 4.2, 17, 5.4, s * 5.4, 8.5, 23.6); S(lt, 7, 11.5, 4.6, 0, 11.25, 24); S(void_, 6.6, 5.6, 0.1, 0, 2.8, 24.95).castShadow = false; this.paintOn(H, '5', 4.2, 0, 9.4, 21.66, Math.PI);
+    // Piers, each with a block for a capital.
+    for (const [x, z] of w.piers) { S(a, 3.4, 17, 3.4, x, 8.5, z); S(lt, 5.6, 1.7, 5.6, x, 13.9, z); S(dk, 4, 0.7, 4, x, 0.35, z); }
+    // The ceiling: beams over two metres deep, crossing. Roof slabs leave the middle open, so the grid falls across the floor in shadow.
+    for (let i = -4; i <= 4; i++) { S(a, 52, 2.4, 1, 0, 16, i * 5.6); S(a, 1, 2.36, 52, i * 5.6, 16.02, 0); }
+    for (const s of [-1, 1]) { S(dk, 53, 1.4, 15.2, 0, 17.9, s * 18.8); S(dk, 15.2, 1.4, 22.4, s * 18.8, 17.9, 0); }
+    // The basin, and the gauge: a split monolith marked with how high the water stood, and when.
+    S(a, 10, 0.32, 10, 0, 0.16, -3); for (const s of [-1, 1]) { S(lt, 8.4, 0.95, 0.9, 0, 0.47, -3 + s * 3.75); S(lt, 0.9, 0.95, 6.6, s * 3.75, 0.47, -3); } const pool = S(new THREE.MeshStandardMaterial({ color: '#16292e', roughness: 0.1, metalness: 0.4 }), 6.8, 0.1, 6.8, 0, 0.6, -3); pool.castShadow = false;
+    for (const s of [-1, 1]) S(lt, 1.15, 13, 1.5, s * 0.8, 6.5, -3); for (let i = 0; i < 11; i++) S(dk, 0.45, 0.35, 0.9, 0, 1.6 + i * 1.05, -3);
+    for (const [y, t] of [[2.3, '9'], [4.1, '16'], [6.2, '23']]) for (const f of [1, -1]) { S(new THREE.MeshBasicMaterial({ color: '#dcded8' }), 2.8, 0.1, 0.04, 0, y, -3 + f * 0.78).castShadow = false; this.paintOn(H, t, 0.9, f * 0.82, y + 0.52, -3 + f * 0.77, f > 0 ? 0 : Math.PI); }
+    // Every station stands against its own numbered block.
+    w.posts.forEach(p => { const n = { chart: '1', perks: '2', board: '3', mirror: '4' }[p.id]; if (!n) return; const r = Math.atan2(-p.x, -p.z), sx = Math.sin(r), sz = Math.cos(r); S(lt, 3.8, 8, 1.3, p.x - sx * 1.75, 4, p.z - sz * 1.75, r); S(dk, 5, 0.3, 4.6, p.x - sx * 0.3, 0.02, p.z - sz * 0.3, r); this.paintOn(H, n, 2.6, p.x - sx * 1.08, 6.4, p.z - sz * 1.08, r); });
+    for (const [x, z] of [[-13, -8], [13, -8], [-13, 9], [13, 9]]) { const l = new THREE.PointLight('#dbe9ea', 150, 34, 1.5); l.position.set(x, 9.5, z); H.add(l); }
+    this.shaft = new THREE.Mesh(new THREE.BoxGeometry(22, 16, 22), new THREE.MeshBasicMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.022, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); this.shaft.position.y = 8; this.shaft.userData.own = true; H.add(this.shaft);
+    this.sim.actors.forEach((o, i) => { if (i) { const l = this.label(o.name, o.home); l.position.y = 2.45; l.scale.multiplyScalar(0.72); this.people[i].root.add(l); this.tags.push(l); } });
+  }
+  // The Dry Basin: an eight-sided tank under the hall, roofed in the same deep grid with slots of daylight between the slabs.
   buildBasin() {
-    const w = this.sim.world, H = new THREE.Group(); H.position.y = 4; this.scene.add(H); const O = '#d9702f', S = '#2b3337', wall = this.concrete(16, 2), slab = this.concrete(9, 1.4, '#7b8184'), rib = this.concrete(0.6, 2, '#969b9c');
-    const add = (g, m, x = 0, y = 0, z = 0, cast = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; o.userData.own = true; H.add(o); return o; }, oct = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 8, 1, true);
-    const floor = add(new THREE.CylinderGeometry(31.5, 31.5, 0.4, 8), this.concrete(12, 12, '#8d9496'), 0, -0.19, 0, false);
-    add(oct(31.2, 30.4, 9), wall, 0, 4.4, 0); const step = add(new THREE.CylinderGeometry(30.6, 30.6, 0.9, 8, 1, true), rib, 0, 0.4, 0, false); step.scale.set(0.975, 1, 0.975);
-    for (const y of [2.6, 4.1]) add(oct(30.62 + y * 0.05, 30.6 + y * 0.05, 0.1), mat(y > 3 ? '#33453f' : O), 0, y, 0, false); // tidemark and safety line
-    for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(64, 0.7, 9.6), slab, 0, 9.3, i * 12.6);
-    for (const [x, z, a] of w.pillars) { const g = add(new THREE.BoxGeometry(1.7, 9.2, 2.2), rib, x, 4.5, z); g.rotation.y = a; const c = add(new THREE.BoxGeometry(2.7, 0.7, 3.2), rib, x, 8.6, z); c.rotation.y = a; const l = add(new THREE.BoxGeometry(0.12, 2.6, 0.14), new THREE.MeshBasicMaterial({ color: '#eef8f6' }), x - Math.sin(a) * 1.18, 4.6, z - Math.cos(a) * 1.18, false); l.rotation.y = a; }
-    for (const [x, z] of [[-12, -10], [12, -12], [-12, 12], [11, 11]]) { const l = new THREE.PointLight('#dff0ee', 80, 26, 1.5); l.position.set(x, 7.4, z); H.add(l); }
-    // A round sparring mat under the dummies, with a chalk ring.
-    add(new THREE.CylinderGeometry(9.4, 9.5, 0.12, 40), mat('#8d4a36'), 0, 0.03, 1, false); const ring = add(new THREE.RingGeometry(8.5, 8.7, 48), new THREE.MeshBasicMaterial({ color: '#e8dcc0', side: THREE.DoubleSide }), 0, 0.1, 1, false); ring.rotation.x = -Math.PI / 2;
-    // Rails for the moving targets, and inlet pipes high on the wall behind them.
-    for (const b of this.sim.beasts) if (b.rail) for (const k of [-0.3, 0.3]) add(new THREE.BoxGeometry(12, 0.08, 0.08), mat(S), b.rail.x, 0.05, b.z + k, false);
-    for (const a of [2.75, 3.14, 3.53]) { const x = Math.sin(a) * 28.2, z = Math.cos(a) * 28.2, p = add(new THREE.CylinderGeometry(1.25, 1.25, 2.4, 14, 1, true), mat('#59646a', { side: THREE.DoubleSide }), x, 5.9, z); p.rotation.set(Math.PI / 2, 0, -a, 'YXZ'); p.rotation.set(Math.PI / 2, a, 0, 'YXZ'); const d = add(new THREE.CircleGeometry(1.2, 14), new THREE.MeshBasicMaterial({ color: '#07090a' }), x * 0.985, 5.9, z * 0.985, false); d.rotation.y = a + Math.PI; }
-    // The filter bed: a kerb, dark soil, growth in three patches, and a marker at the far end.
-    const B = w.bed, cx = (B.x0 + B.x1) / 2, bw = B.x1 - B.x0; add(new THREE.BoxGeometry(bw + 1, 0.12, 20.6), mat('#2b2a22'), cx, 0.02, 1.4, false); for (const x of [B.x0 - 0.6, B.x1 + 0.6]) add(new THREE.BoxGeometry(0.35, 0.34, 21), rib, x, 0.17, 1.4);
-    this.lampost = watchlamp(LAMP.reach, LAMP.half); this.lampost.position.set(this.sim.watcher.x, 0, this.sim.watcher.z); H.add(this.lampost); const G = this.sim.goal; this.goalMark = part(H, 'ico', [0.24, 0], '#5fe6d0', G.x, 1, G.z, { emissive: '#22d6bd', emissiveIntensity: 2.4 }); part(H, 'cyl', [0.05, 0.05, 0.8, 5], S, G.x, 0.4, G.z);
+    const w = this.sim.world, H = new THREE.Group(); H.position.y = 4; this.scene.add(H); const a = this.concrete(1, 1, '#8b9092'), dk = this.concrete(1, 1, '#6c7275'), lt = this.concrete(1, 1, '#a3a7a6'), wall = this.concrete(32, 2.4), S = (...q) => this.slab(H, ...q), D = '#2b3337', bone = new THREE.MeshBasicMaterial({ color: '#c9ccc6' });
+    const add = (g, m, x = 0, y = 0, z = 0, cast = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; o.userData.own = true; H.add(o); return o; };
+    S(a, 64, 0.5, 64, 0, -0.25, 0).castShadow = false;
+    // Walls that lean outward, a heavy ledge above head height, and a buttress between every pair of pillars.
+    add(new THREE.CylinderGeometry(33, 30.4, 14, 8, 1, true), wall, 0, 6.9, 0);
+    for (let i = 0; i < 8; i++) { const r = ((i + 0.5) / 8) * Math.PI * 2, x = Math.sin(r), z = Math.cos(r); S(lt, 25, 1.5, 2.6, x * 28.2, 7.3, z * 28.2, r); S(dk, 25, 0.9, 1.2, x * 28, 0.45, z * 28, r); for (const k of [-7, 0, 7]) S(a, 1.3, 6.8, 2, x * 28 + z * k, 3.4, z * 28 - x * k, r); }
+    for (let i = -4; i <= 4; i++) { S(a, 64, 2, 1.1, 0, 12, i * 6.3); S(a, 1.1, 1.96, 64, i * 6.3, 12.02, 0); } for (let i = -2; i <= 2; i++) S(dk, 64, 1, 9.6, 0, 13.5, i * 12.6);
+    for (const [x, z, r] of w.pillars) { S(a, 2.6, 13, 2.6, x, 6.5, z, r); S(lt, 4.6, 1.5, 4.6, x, 10.3, z, r); S(new THREE.MeshBasicMaterial({ color: '#e6f0ee' }), 0.2, 4.4, 0.1, x - Math.sin(r) * 1.32, 3.4, z - Math.cos(r) * 1.32, r).castShadow = false; }
+    for (const [x, z] of [[-12, -10], [12, -12], [-12, 12], [11, 11]]) { const l = new THREE.PointLight('#dbe9ea', 125, 30, 1.5); l.position.set(x, 8.6, z); H.add(l); }
+    // The sparring floor: one square slab with a painted edge.
+    S(dk, 18, 0.18, 15, 0, 0, 1).castShadow = false; for (const s of [-1, 1]) { S(bone, 17, 0.02, 0.16, 0, 0.1, 1 + s * 7).castShadow = false; S(bone, 0.16, 0.02, 14.1, s * 8.42, 0.1, 1).castShadow = false; }
+    for (const b of this.sim.beasts) if (b.rail) for (const k of [-0.3, 0.3]) add(new THREE.BoxGeometry(12, 0.08, 0.08), mat(D), b.rail.x, 0.05, b.z + k, false);
+    // The filter bed: thick kerbs, dark soil, growth in three patches, and a marker at the far end.
+    const B = w.bed, cx = (B.x0 + B.x1) / 2, bw = B.x1 - B.x0; add(new THREE.BoxGeometry(bw + 0.4, 0.12, 20.6), mat('#2b2a22'), cx, 0.02, 1.4, false); for (const x of [B.x0 - 0.5, B.x1 + 0.5]) S(lt, 0.8, 0.6, 21, x, 0.3, 1.4);
+    this.lampost = watchlamp(LAMP.reach, LAMP.half); this.lampost.position.set(this.sim.watcher.x, 0, this.sim.watcher.z); H.add(this.lampost); const G = this.sim.goal; this.goalMark = part(H, 'ico', [0.24, 0], '#5fe6d0', G.x, 1, G.z, { emissive: '#22d6bd', emissiveIntensity: 2.4 }); part(H, 'box', [0.4, 0.7, 0.4], '#8b9092', G.x, 0.35, G.z);
     for (const [t, sub, x, z] of [['Trial bell', 'Break the lit fish', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
   }
   buildSky() {
@@ -182,7 +195,7 @@ export class View {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.2,.06,abs(e-.05))*.85);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.12,.08),smoothstep(.16,.05,abs(wp.y-mark))*step(.35,fract((wp.x+wp.z)*.22-tm*.3))*(.6+.4*sin(tm*4.)));`);
     };
-    const land = new THREE.Mesh(g, m); land.receiveShadow = true; land.userData.own = true; land.visible = this.sim.world.yard !== true; this.scene.add(land);
+    const land = new THREE.Mesh(g, m); land.receiveShadow = true; land.userData.own = true; land.visible = !this.sim.world.yard; this.scene.add(land);
   }
   inst(geo, color, list, set, shadow = true) {
     if (!list.length) return null;
@@ -245,7 +258,7 @@ export class View {
     put('#8f9692', r => { V.set(r.x, w.height(r.x, r.z) + r.h / 2 - 0.2, r.z); this.sc.set(r.r, r.h + 0.4, r.r); });
     put('#7c8482', r => { V.set(r.x, w.height(r.x, r.z) + 0.1, r.z); this.sc.set(r.r * 1.45, 0.5, r.r * 1.45); });
     put('#7c8482', r => { V.set(r.x, w.height(r.x, r.z) + r.h + 0.05, r.z); r.h > 3 ? this.sc.set(r.r * 1.35, 0.35, r.r * 1.35) : this.sc.set(0, 0, 0); });
-    this.flags = []; for (const p of w.posts) { const m = this.hall ? station(p.id) : post(p.id); if (this.hall) { m.rotation.y = Math.atan2(-p.x, -p.z); if (p.z > 15) m.rotation.y = 0; const l = this.label(p.label, p.act); l.position.set(p.x, p.y + 4.4, p.z); l.scale.multiplyScalar(2); s.add(l); } m.position.set(p.x, p.y, p.z); s.add(m); }
+    this.flags = []; for (const p of w.posts) { const m = this.hall ? station(p.id) : post(p.id); if (this.hall) { m.rotation.y = Math.atan2(-p.x, -p.z); if (p.z > 15) m.rotation.y = 0; const l = this.label(p.label, p.act); l.position.set(p.x, p.y + 3.5, p.z); l.scale.multiplyScalar(1.7); this.tags.push(l); s.add(l); } m.position.set(p.x, p.y, p.z); s.add(m); }
     if (w.yard) return;
     if (w.towers.length) this.buildTowers();
     const T = new THREE.Group(), y = w.height(0, 0); T.position.y = y; s.add(T);
@@ -306,14 +319,14 @@ export class View {
   }
 
   frameUpdate(dt, mode, focus) {
-    if (mode === 'ride' && this.ride) { this.ride.update(dt, this); this.t += dt; this.gl.render(this.ride.scene, this.camera); this.adapt(dt); return; }
+    if (mode === 'ride' && this.ride) { this.ride.update(dt, this); this.t += dt; this.adapt(dt); this.gl.render(this.ride.scene, this.camera); return; }
     const s = this.sim, t = (this.t += dt), cam = this.camera, p = focus || s.player; this.frame = (this.frame || 0) + 1;
     // Sky and light
-    let nf = 0; const mt = mode === 'menu' ? 300 : s.world.yard ? 300 : s.sun(); let k = 0; while (k < SKY.length - 2 && mt > SKY[k + 1][0]) k++;
+    let nf = 0; const mt = s.world.yard ? 300 : s.sun(); let k = 0; while (k < SKY.length - 2 && mt > SKY[k + 1][0]) k++;
     const A = SKY[k], B = SKY[k + 1], u = Math.min(1, Math.max(0, (mt - A[0]) / (B[0] - A[0]))), storm = (this.storm = (this.storm || 0) + ((s.squall > 0 ? 1 : 0) - (this.storm || 0)) * Math.min(1, dt)), grey = C('#6f8790').multiplyScalar(1 - 0.88 * THREE.MathUtils.smoothstep(mt, 460, 575));
     this.skyU.top.value.copy(A[1]).lerp(B[1], u).lerp(grey, storm * 0.6); this.skyU.low.value.copy(A[2]).lerp(B[2], u).lerp(grey, storm * 0.6); this.skyU.night.value = THREE.MathUtils.smoothstep(mt, 540, 640) * (1 - storm);
     if (this.paint.sky) { const n = 1 - 0.8 * THREE.MathUtils.smoothstep(mt, 480, 580), c = C(this.paint.sky[0]).multiplyScalar(n); this.skyU.low.value.lerp(c, this.paint.sky[1]); this.skyU.top.value.lerp(c, this.paint.sky[1] * 0.6); }
-    this.scene.fog.color.copy(this.skyU.low.value).lerp(this.skyU.top.value, 0.25); nf = THREE.MathUtils.smoothstep(mt, 480, 580); this.scene.fog.near = mode === 'menu' ? 20 : 9; this.scene.fog.far = mode === 'menu' ? 190 : mode === 'intro' || this.hall ? 150 * (this.hall ? 1 : 2) : (135 + (1 - s.world.arena.cover) * 70 - nf * 60) * (1 - storm * 0.35); this.glow.emissiveIntensity = 0.45 + nf * 1.6; if (this.beam) this.beam.material.opacity = 0.1 + nf * 0.12;
+    this.scene.fog.color.copy(this.skyU.low.value).lerp(this.skyU.top.value, 0.25); nf = THREE.MathUtils.smoothstep(mt, 480, 580); this.scene.fog.near = 9; this.scene.fog.far = mode === 'intro' || this.hall ? 150 * (this.hall ? 1 : 2) : (135 + (1 - s.world.arena.cover) * 70 - nf * 60) * (1 - storm * 0.35); this.glow.emissiveIntensity = 0.45 + nf * 1.6; if (this.beam) this.beam.material.opacity = 0.1 + nf * 0.12;
     this.sun.color.copy(A[3]).lerp(B[3], u); this.sun.intensity = (A[4] + (B[4] - A[4]) * u) * (1 - storm * 0.55); this.hemi.intensity = A[5] + (B[5] - A[5]) * u + this.flash * 4 + (this.nightEyes ? nf * 0.55 : 0); this.flash = Math.max(0, this.flash - dt * 4);
     // Under the canopy: little daylight, close fog, and black nights.
     if (mode !== 'menu' && !s.world.yard) {
@@ -369,14 +382,14 @@ export class View {
     this.gulls.forEach((g, i) => { g.visible = mode !== 'menu'; const w = t * (0.35 - i * 0.1) + i * 2.6, R = 7 + i * 5; g.position.set(p.x + Math.cos(w) * R, p.y + 4.2 + i * 1.6 + Math.sin(t * 1.3 + i) * 0.5, p.z + Math.sin(w) * R); g.rotation.set(0.12, Math.atan2(g.position.x - p.x, g.position.z - p.z), 0); g.userData.wings.forEach((q, j) => (q.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.45)); });
     if (this.craft?.visible) { for (const f of this.craft.userData.fans) f.rotation.z += dt * (this.hall ? 0.8 : 26); this.craft.userData.skirt.scale.y = 1 + Math.sin(t * 9) * (this.hall ? 0 : 0.025); if (mode === 'play' && !s.world.yard) this.leave(dt); }
     if (this.lampost && s.watcher) { const u = this.lampost.userData, on = !!s.creep, hot = s.watcher.lit > 0; u.h.rotation.y = s.watcher.yaw; u.e.material.emissive.set(hot ? '#ff3a1a' : '#ffe2a0'); u.f.material.color.set(hot ? '#ff4a2a' : '#ffe2a0'); u.f.material.opacity = hot ? 0.3 : on ? 0.26 : 0.08; this.goalMark.rotation.y = t * 1.5; this.goalMark.material.emissiveIntensity = on ? 2.6 + Math.sin(t * 6) : 0.8; }
-    if (s.world.yard && mode !== 'menu') { if (this.wheel) this.wheel.rotation.z += dt * 0.35; this.sun.intensity *= 1.5; this.hemi.intensity *= 0.55; }
+    if (s.world.yard) { this.sun.intensity *= 2.1; this.hemi.intensity *= 0.42; for (const l of this.tags) l.visible = mode !== 'menu'; }
     for (const [o, e] of this.live) if (e.seen !== this.frame) { this.scene.remove(e.m); this.live.delete(o); }
     this.bits = this.bits.filter(b => { b.t -= dt; b.vy -= 12 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.visible = b.m.position.distanceTo(this.camera.position) > 1.6; if (b.t < 0) this.scene.remove(b.m); return b.t > 0; });
 
     // Camera
     const zoom = mode === 'play' && s.player.drawing ? 54 : mode === 'play' && s.player.attack?.charge > 0.2 && !s.player.attack.hit ? 62 : p.speed > 6 && mode === 'play' ? 73 : 68; if (Math.abs(cam.fov - zoom) > 0.1) { cam.fov += (zoom - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
     cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    if (mode === 'menu') { const a = t * 0.025 + 0.9; cam.position.set(Math.cos(a) * 205, 40, Math.sin(a) * 205); cam.lookAt(0, 12, 0); if (innerWidth > 760) cam.rotateY(0.28); }
+    if (mode === 'menu') { const a = Math.sin(t * 0.06); cam.position.set(9 + a * 2.5, 5.7, 17.5); cam.lookAt(-1, 11.4, -6); if (innerWidth > 760) cam.rotateY(0.3); }
     else if (mode === 'intro') this.introCam(cam);
     else if (mode === 'play' && this.first) cam.position.set(p.x, p.y + (p.crouch ? 1.12 : 1.64) + Math.sin(t * p.speed * 2.2) * 0.025 * Math.min(1, p.speed / 4), p.z);
     else {
@@ -391,7 +404,7 @@ export class View {
 
     // First-person hands
     this.vm.visible = mode === 'play' && this.first && s.player.alive && !s.player.swimming; if (this.vm.visible) this.pose(s.player, t);
-    const cx = mode === 'menu' ? 0 : p.x, cz = mode === 'menu' ? 0 : p.z, gy = mode === 'menu' ? 20 : p.y;
+    const cx = mode === 'menu' ? 0 : p.x, cz = mode === 'menu' ? 0 : p.z, gy = mode === 'menu' ? 4 : p.y;
     this.sun.target.position.set(cx, gy, cz); this.sun.position.set(cx, gy, cz).addScaledVector(sd, 110); this.sky.position.copy(cam.position);
 
     // Sea
@@ -399,7 +412,7 @@ export class View {
     this.landU.sea.value = s.sea; this.landU.tm.value = t; const nt = s.nextTide(); this.landU.mark.value = mode !== 'menu' && nt && (this.markAlways || s.time > nt[0] - 30) && nt[2] < 36 && !s.world.yard ? nt[2] : -9;
     this.flags.forEach((f, i) => (f.rotation.y = Math.sin(t * 1.7 + i) * 0.22));
     this.rain.visible = storm > 0.1; if (this.rain.visible) { const a = this.rain.geometry.attributes.position; this.drops.forEach((d, i) => { d[1] -= dt * this.paint.fall[1]; if (this.paint.fall[1] < 9) d[0] += Math.sin(t + i) * dt * 2; if (d[1] < -4) d[1] += 20; a.setXYZ(i * 2, d[0], d[1], d[2]); a.setXYZ(i * 2 + 1, d[0] + 0.08, d[1] + this.paint.fall[2], d[2]); }); a.needsUpdate = true; this.rain.position.copy(cam.position); }
-    this.gl.render(this.scene, cam); this.adapt(dt);
+    this.adapt(dt); this.gl.render(this.scene, cam); // resizing wipes the picture, so it has to come first
   }
   // Where the hovercraft stops: just off the middle of the crescent, bow to the island.
   berth() {
@@ -434,8 +447,8 @@ export class View {
   introCam(cam) {
     const k = this.intro, a = this.sim.player, D = this.dock, c = this.craft.position, tx = D.nz, tz = -D.nx, w = this.sim.world, put = (r, s, h) => { const x = D.nx * r + tx * s, z = D.nz * r + tz * s; cam.position.set(x, Math.max(w.height(x, z), this.sim.sea) + h, z); };
     if (k < 0.24) { const r = Math.hypot(c.x, c.z); put(r + 24, 15 - k * 20, 6.5); cam.lookAt(D.nx * (r - 25), 9, D.nz * (r - 25)); }
-    else if (k < 0.62) { put(D.R - 21, -9 + (k - 0.24) * 9, 1.8); cam.lookAt(c.x, c.y + 3, c.z); }
-    else { const u = Math.min(1, (k - 0.62) / 0.35), y = a.landing.yaw, e = u * u * (3 - 2 * u), fx = -Math.sin(y), fz = -Math.cos(y), b = 7.5 - e * 3.8; cam.position.set(a.x - fx * b - fz * 0.6, Math.max(a.y + 2.9 - e * 1.05, w.height(a.x - fx * b, a.z - fz * b) + 0.6), a.z - fz * b + fx * 0.6); cam.rotation.set(-0.12 + e * 0.04, y, 0, 'YXZ'); }
+    else if (k < 0.73) { put(D.R - 21, -9 + (k - 0.24) * 9, 1.8); cam.lookAt(c.x, c.y + 3, c.z); }
+    else { const u = Math.min(1, (k - 0.73) / 0.25), y = a.landing.yaw, e = u * u * (3 - 2 * u), fx = -Math.sin(y), fz = -Math.cos(y), b = 7.5 - e * 3.8; cam.position.set(a.x - fx * b - fz * 0.6, Math.max(a.y + 2.9 - e * 1.05, w.height(a.x - fx * b, a.z - fz * b) + 0.6), a.z - fz * b + fx * 0.6); cam.rotation.set(-0.12 + e * 0.04, y, 0, 'YXZ'); }
   }
   pose(a, t) {
     if (this.handId !== a.weapon) { this.hand?.removeFromParent(); this.hand2?.removeFromParent(); this.hand2 = a.weapon === 'twins' ? weapon('twins') : null; if (this.hand2) this.vmL.add(this.hand2); this.handId = a.weapon; this.hand = a.weapon === 'fists' ? null : weapon(a.weapon); if (this.hand) (a.weapon === 'bow' ? this.vmL : this.vmR).add(this.hand); }

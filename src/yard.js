@@ -11,7 +11,7 @@ export class Yard extends Sim {
     const p = this.player; p.x = 0; p.z = 14; p.y = 4; p.yaw = 0; p.landing = { x: 0, z: 30, yaw: 0 };
     this.trial = null; this.creep = null; this.watcher = { x: 17.5, z: -14.5, y: 4, yaw: Math.PI, lit: 0 }; this.goal = { x: 17.5, z: -6.6, y: 4 };
     [[-6, 0], [0, 1], [6, 0]].forEach(([x, z]) => this.prop('dummy', x, z, 90));
-    [[-9, -20], [5, -22]].forEach(([x, z], i) => { const d = this.prop('dummy', x, z, 60); d.rail = { x, w: 5, s: 0.7 + i * 0.4 }; });
+    [[-9, -20], [1.5, -22]].forEach(([x, z], i) => { const d = this.prop('dummy', x, z, 60); d.rail = { x, w: 5, s: 0.7 + i * 0.4 }; });
   }
   prop(kind, x, z, hp) { const b = { beast: true, kind, name: kind === 'dummy' ? 'Straw claimant' : 'Lit fish', id: kind + Math.random(), x, z, y: 4, yaw: 0, hp, max: hp, alive: true, speed: 0, born: this.time }; this.beasts.push(b); return b; }
   interact(a) {
@@ -47,7 +47,7 @@ export class Yard extends Sim {
       if (b.kind === 'dummy' && !b.alive && this.time - b.diedAt > 2.5) { b.alive = true; b.hp = b.max; }
       if (b.kind === 'fish' && b.alive && this.time - b.born > TRIAL.life) { b.alive = false; b.diedAt = -99; }
     }
-    const P = this.player, far = Math.hypot(P.x, P.z); if (far > 26.8) { P.x *= 26.8 / far; P.z *= 26.8 / far; }
+    const P = this.player, far = Math.hypot(P.x, P.z); if (far > 25.8) { P.x *= 25.8 / far; P.z *= 25.8 / far; }
     this.watch(dt); const t = this.trial; if (!t) return;
     if (this.time > t.next && this.beasts.filter(b => b.kind === 'fish' && b.alive).length < 3) {
       t.next = this.time + 0.8; const a = this.r() * 6.28, d = 6 + this.r() * 17, f = this.prop('fish', Math.cos(a) * d, Math.sin(a) * d, 1); f.y = 4.2;

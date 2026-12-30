@@ -39,7 +39,7 @@ export class World {
       const top = smooth(20, 11, d);          // flat summit court
       y = y * (1 - top) + 35.6 * top;
       if (yard) y = d < 29 ? 4 : 14; // the tank wall, so the camera stays inside
-      if (yard === 'hall') y = d < 28 ? 4 : 4 - (d - 28) * 4;
+      if (yard === 'hall') y = Math.max(Math.abs(x), Math.abs(z)) < 25 ? 4 : 14;
       this.h[j * (N + 1) + i] = y;
     }
     this.colliders = [];
@@ -178,8 +178,8 @@ export class World {
     const P = (id, label, act, x, z) => { this.posts.push({ id, label, act, x, z, y: 4 }); this.addCollider(x, z, 0.8, 4); };
     P('sail', 'Hovercraft', 'Board for the island', 0, -18.5); P('chart', 'Chart table', 'Choose your island and calling', -9, -9); P('perks', 'Knot wall', 'Study perks', 9, -9);
     P('board', 'Challenge board', 'Read the challenges', -13, 4); P('mirror', 'Sea chest', 'Change your clothes', 13, 4); P('islet', 'Dry Basin lift', 'Go down to train', 0, 19);
-    this.addCollider(0, -3, 3.1, 4);
-    this.buttress = []; for (let i = 0; i < 12; i++) { const a = 0.45 + (i % 6) * 0.449 + (i > 5 ? Math.PI : 0), x = Math.sin(a) * 23.4, z = Math.cos(a) * 23.4; this.buttress.push([x, z]); this.addCollider(x, z, 1.2, 9); }
+    this.addCollider(0, -3, 4.9, 4); this.piers = [[-15, -15.5], [15, -15.5], [-15, 14], [15, 14]]; for (const [x, z] of this.piers) this.addCollider(x, z, 2.3, 17);
+    for (const p of this.posts) if (p.id !== 'sail' && p.id !== 'islet') { const d = Math.hypot(p.x, p.z), k = 1 + 1.9 / d; for (const e of [-1.2, 1.2]) this.addCollider(p.x * k + (p.z / d) * e, p.z * k - (p.x / d) * e, 0.85, 8); }
   }
   populateYard() {
     const ids = ['knife', 'hatchet', 'spear', 'cutlass', 'twins', 'maul', 'glaive', 'trident', 'mace', 'axe', 'bow', 'darts'];
@@ -187,7 +187,7 @@ export class World {
 this.posts.push({ id: 'trial', act: 'Ring the bell to start the trial', x: 7, z: 9, y: 4 }, { id: 'spar', act: 'Call a sparring partner', x: -7, z: 9, y: 4 }, { id: 'creep', act: 'Start the stealth run', x: 15.5, z: 13.5, y: 4 });
     for (const p of this.posts) this.addCollider(p.x, p.z, 0.5, 3);
     // Eight pillars, and the old filter bed that has gone to seed: growth in three patches with bare strips between.
-    this.pillars = []; for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2, x = Math.sin(a) * 25.4, z = Math.cos(a) * 25.4; this.pillars.push([x, z, a]); this.addCollider(x, z, 1.2, 9); }
+    this.pillars = []; for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2, x = Math.sin(a) * 25.4, z = Math.cos(a) * 25.4; this.pillars.push([x, z, a]); this.addCollider(x, z, 1.7, 9); }
     this.bed = { x0: 13.5, x1: 21.5, rows: [[4.5, 11], [-2, 2.2], [-8, -4.4]] };
   }
   drop(x, z) {

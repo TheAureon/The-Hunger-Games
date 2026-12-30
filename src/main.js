@@ -87,7 +87,7 @@ const pause = () => { if (mode === 'play') { setMode('pause'); document.exitPoin
 const resume = () => { setMode('play'); lock(); setTimeout(() => { if (mode === 'play' && everLocked && !document.pointerLockElement) toast('Click the island to look around again.'); }, 500); };
 $('begin').onclick = $('again').onclick = () => begin(); $('enter').onclick = () => begin('hall'); $('resume').onclick = resume;
 $('home').onclick = () => begin('hall'); $('watch').onclick = () => { setMode('watch'); };
-$('quit').onclick = () => { if (sim.world.yard !== 'hall') return begin('hall'); newSim(); setMode('menu'); record(); drawRank(); };
+$('quit').onclick = () => { if (sim.world.yard !== 'hall') return begin('hall'); newSim('hall'); setMode('menu'); record(); drawRank(); };
 $('sens').value = sens; $('sens').oninput = e => store.set('sens', (sens = +e.target.value)); $('mute').checked = quiet; $('mute').onchange = e => { store.set('mute', (quiet = e.target.checked)); mute(quiet); };
 
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) everLocked = true; else if (mode === 'play' && everLocked && panel !== 'pack') pause(); });
@@ -291,6 +291,6 @@ function frame(now) {
   if (mode !== 'pause' || !view.t) view.frameUpdate(dt, mode === 'end' && sim.player.alive ? 'watch' : mode === 'end' ? 'watch' : mode === 'sheet' ? (sheetFrom === 'menu' ? 'menu' : 'play') : mode === 'play' && !sim.player.alive ? 'watch' : mode, focus);
   if (!['menu', 'intro', 'ride', 'sheet'].includes(mode) && (hudT -= dt) <= 0) { hudT = 0.06; hud(); }
 }
-newSim(); setMode('menu'); record(); drawRank(); requestAnimationFrame(frame);
+newSim('hall'); setMode('menu'); record(); drawRank(); requestAnimationFrame(frame);
 // Test hook: lets the automated check drive a match.
 window.conquest = { get sim() { return sim; }, get mode() { return mode; }, get ride() { return view.ride; }, view, advance, land };
