@@ -14,7 +14,7 @@ import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('conquest.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('conquest.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide'], ['Z', 'Lie down and rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow. Strike at a sprint or in a jump to hit harder'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from waterskin'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide'], ['Z', 'Lie down and rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow. Strike at a sprint or in a jump to hit harder'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E', 'Gather, open, drink'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from water bottle'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
 document.querySelectorAll('.keys').forEach(d => (d.innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')));
 
 let view;
@@ -74,7 +74,7 @@ function begin(yard = false) {
 function arrive() { view.ride = null; view.sound = new Sounding(sim, home); view.yaw = 0; view.pitch = 0; setMode('sound'); sfx.gate(); soundHud(); }
 // The Sounding Room: walk about, take one thing, step into the lock.
 function soundHud() {
-  const r = view.sound; $('aboard').textContent = r.up >= 0 ? (r.up < 2.9 ? 'The lock is sealed' : 'Going up') : r.t < 4 ? 'The Sounding Room, under the island' : r.t < LIMIT ? 'Step into the Sea Lock' : 'Out of time';
+  const r = view.sound; $('aboard').textContent = r.up >= 0 ? (r.up < 2.9 ? 'The lock is sealed' : 'Going up') : r.t < 4 ? 'The start room, under the arena' : r.t < LIMIT ? 'Step into the Sea Lock' : 'Out of time';
   setHTML('facing', r.near ? `<kbd>E</kbd> Take ${r.near.name}<br>You can only take one` : ''); setHTML('spoken', r.say ? `<b>${r.say.name}</b>${r.say.text}` : '');
   setHTML('ridekeys', r.up < 0 ? '<span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Walk</span><span><kbd>Space</kbd> Skip</span>' : '<span><kbd>Space</kbd> Skip</span>'); $('glare').style.opacity = r.glare || 0;
 }
@@ -121,14 +121,14 @@ addEventListener('keydown', e => {
   const p = sim.player, c = e.code; if (c === 'KeyP' || c === 'Escape') { if (panel && c === 'Escape') return closePanel(); return pause(); }
   if (c === 'KeyV') { store.set('first', (view.first = !view.first)); return; } if (!p.alive || count > 0) return;
   const d = sim.world.yard === 'hall' ? 0 : /^Digit(\d)$/.exec(c)?.[1]; if (d) { if (panel === 'gifts') choose(+d - 1); else if (panel === 'pack' && picked && d <= 6) { sim.assign(p, picked, d - 1); drawPanel(); } else slot(d - 1); return; }
-  const use = { KeyQ: ['bandage', 'No bandages. Craft one from fibre and herbs.'], KeyF: ['food', 'No food. Look for fruit bushes and crates.'], KeyR: ['skin', 'No waterskins. Find a spring.'], }[c];
+  const use = { KeyQ: ['bandage', 'No bandages. Craft one from fibre and herbs.'], KeyF: ['food', 'No food. Look for fruit bushes and crates.'], KeyR: ['skin', 'No water bottles. Find a spring.'], }[c];
   if (use) { if (!(p.inv[use[0]] > 0)) toast(use[1]); else sim.use(p, use[0]); }
   if (sim.world.yard === 'hall') { if (c === 'Space') jump = true; if (DOCK[c]) { e.preventDefault(); goTo(DOCK[c]); } return; }
   if (c === 'KeyX') roll = true; if (c === 'Space') jump = true; if (c === 'KeyM') { showMap = !showMap; store.set('map', showMap); hud(); } if (c === 'KeyC') { crouch = !crouch; lie = false; } if (c === 'KeyZ') { lie = !lie; crouch = lie; if (lie) toast(sim.world.yard ? 'You can only rest on the island.' : 'Lying down to rest. Move to get up.'); } if (c === 'Tab') openPanel('pack'); if (c === 'KeyL') { p.lantern = !p.lantern; sfx.pick(); } if (c === 'KeyB') openPanel('gifts'); if (c === 'KeyT') pact();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 function arm(w) { const p = sim.player; if (!p.attack) { p.weapon = w; p.draw = 0; p.drawing = false; } }
-const WANT = { bandage: 'You are not hurt.', food: 'You are full.', skin: 'You are not thirsty.', tonic: 'You do not need a tonic.' };
+const WANT = { bandage: 'You are not hurt.', food: 'You are full.', skin: 'You are not thirsty.', tonic: 'You do not need medicine.' };
 function slot(i) {
   const p = sim.player, id = p.hot[i]; if (!id) return; if (WEAPONS[id]) { if (p.weapons.includes(id)) arm(p.weapon === id ? 'fists' : id); return; }
   if (!(p.inv[id] > 0)) toast(`No ${ITEMS[id].toLowerCase()} left.`); else if (p.useCd <= 0 && !sim.use(p, id)) toast(WANT[id] || 'You cannot use that now.');
@@ -191,7 +191,7 @@ function handle(e) {
     case 'full': if (mine) { sfx.bad(); toast('Your pack is full. Drop something first.'); } break;
     case 'secondWind': if (e.t === me) { sfx.win(); toast('Second wind! You are still standing.'); } break;
     case 'stalkers': sfx.howl(); banner('Wolves have been released.'); break;
-    case 'trialStart': sfx.bell(); toast(`Break ${TRIAL.need} lit fish in ${TRIAL.time} seconds.`); break; case 'fish': sfx.open(); break;
+    case 'trialStart': sfx.bell(); toast(`Break ${TRIAL.need} targets in ${TRIAL.time} seconds.`); break; case 'fish': sfx.open(); break;
     case 'wave': sfx.horn(); banner(e.n > 5 ? 'Final wave' : `Wave ${e.n}`); break;
     case 'wavesEnd': { const first = e.won && !prof.waves; if (e.won) { sfx.win(); prof.xp += first ? 100 : 20; prof.waves = true; saveProf(); } else sfx.bad(); toast(e.won ? `All six waves beaten. +${first ? 100 : 20} XP.` : `Beaten on wave ${e.n} of 6.`); break; }
     case 'creepStart': sfx.pick(); toast('Reach the far marker unseen. Crouch with C, and cross the gaps when the lamp turns away.'); break;
@@ -202,15 +202,15 @@ function handle(e) {
     case 'tideRise': sfx.horn(); toast(`The sea is climbing. ${sim.living().length} alive.`); break;
     case 'airdrop': sfx.engine?.(0.5); sfx.horn(); banner('Airdrop. Follow the red smoke.'); break; case 'restockSoon': sfx.horn(); banner('Fresh supplies reach the summit in 30 seconds.'); break; case 'restock': sfx.klaxon(); banner('The summit is stocked. Go.'); break;
     case 'squall': banner(sim.world.arena.strike.warn); break; case 'squallEnd': banner('The storm has passed.'); break;
-    case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need a tonic.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} waterskins.` : 'Waterskin filled.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
+    case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need medicine.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} water bottles.` : 'Water bottle filled.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
     case 'betrayal': sfx.bad(); toast(e.by === me ? `You betrayed ${e.victim.name}. Word will get round.` : `${e.by.name} has betrayed you!`); break;
-    case 'pactsOver': banner('Too few remain. Every alliance is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your snare caught ${e.t.name}.`); break;
-    case 'giftLanded': if (e.g.a?.isPlayer) { sfx.open(); toast('Your sponsor drop has landed.'); } else if (e.g.air) { sfx.open(); toast('The airdrop is down.'); } break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} takes the throne`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
+    case 'pactsOver': banner('Too few remain. Every alliance is over.'); break; case 'snared': if (e.t === me) toast('You stepped in a snare!'); else if (e.by === me) toast(`Your trap caught ${e.t.name}.`); break;
+    case 'giftLanded': if (e.g.a?.isPlayer) { sfx.open(); toast('Your sponsor drop has landed.'); } else if (e.g.air) { sfx.open(); toast('The airdrop is down.'); } break; case 'over': if (e.winner === me) finish(e); else if (mode === 'watch' || mode === 'end') { feed(`${e.winner.name} wins the match`); $('watch').hidden = true; if (mode === 'watch') { $('how').textContent = `${e.winner.name} took the throne.`; setMode('end'); } } break;
   }
 }
 function finish(e) {
   const p = sim.player, won = e.type === 'over'; endT = won ? 1.6 : 2.4; won ? sfx.win() : sfx.lose(); closePanel();
-  $('verdict').textContent = won ? 'The throne is yours' : `You finished ${ord(p.place)}`;
+  $('verdict').textContent = won ? 'Victory' : `You finished ${ord(p.place)}`;
   $('how').textContent = won ? `Twenty-three harbours are in mourning. ${home} gets its wall.` : e.by && !e.by.beast ? `You were brought down by the fighter from ${e.by.home}. ${home} waits for the flood.` : `You ${(cause[e.kind] || 'died').replace('was', 'were')}. ${home} waits for the flood.`;
   { const k = !won && e.by && !e.by.beast, w = k && WEAPONS[e.kind]; $('slayer').innerHTML = k ? `${w ? pic(e.kind) : ''}<div><b>${e.by.name}</b>${w ? `with ${/^(Fists|Twin|Poison)/.test(w.name) ? '' : 'the '}${w.name.toLowerCase()}` : 'left you to die of your wounds'}, ${Math.ceil(e.by.hp)} health left</div>` : ''; }
   $('tally').innerHTML = [['Survived', sim.pace > 1 ? `Day ${1 + Math.floor(sim.time / 560)}` : clock(sim.time)], ['Kills', p.kills], ['Crates', p.crates], ['Support', Math.round(p.favour)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('watch').hidden = won || sim.over;
@@ -225,7 +225,7 @@ const setHTML = (id, h) => { const e = $(id); if (e._h !== h) { e._h = h; e.inne
 // Status effects: name, colour, icon strokes on a 24-unit grid, and the short version of what to do about it.
 const EFFECTS = p => [
   p.bleed > 0 && ['Bleeding', '#c4382b', 'M12 3 6 13l2 6h8l2-6z', 'Bandage it with Q'], p.burn > 0 && ['Burning', '#c96a3c', 'M12 2 7 10l-2 6 4 5h7l3-6-4-6-1 4z', 'Dodge or get wet'], p.leg > 0 && ['Broken leg', '#e8e0c8', 'M9 2v8l4 3-3 3v6h8M15 2v7', 'You cannot sprint. Bandage it'],
-  p.infected && ['Infected', '#8fc04a', 'M12 7 7 10v5l5 3 5-3v-5zM12 7V2M7 10 3 7M17 10l4-3M7 15l-4 3M17 15l4 3', 'Take a tonic'], p.heat && ['Heatstroke', '#d09a48', 'M12 8 8 12l4 4 4-4zM12 2v3M12 19v3M2 12h3M19 12h3', 'Drink, or get wet'], p.poison > 0 && ['Poisoned', '#a07bb8', 'M9 2h6M10 2v6L5 19l2 3h10l2-3-5-11V2M8 15h8', 'Take a tonic'],
+  p.infected && ['Infected', '#8fc04a', 'M12 7 7 10v5l5 3 5-3v-5zM12 7V2M7 10 3 7M17 10l4-3M7 15l-4 3M17 15l4 3', 'Take medicine'], p.heat && ['Heatstroke', '#d09a48', 'M12 8 8 12l4 4 4-4zM12 2v3M12 19v3M2 12h3M19 12h3', 'Drink, or get wet'], p.poison > 0 && ['Poisoned', '#a07bb8', 'M9 2h6M10 2v6L5 19l2 3h10l2-3-5-11V2M8 15h8', 'Take medicine'],
   p.warmth < 8 ? ['Freezing', '#9fd8ff', 'M12 2v20M3 7l18 10M21 7 3 17', 'Light a fire now'] : p.warmth < 35 && ['Cold', '#6fb4e8', 'M12 4v16M5 8l14 8M19 8 5 16', 'Find fire or shelter'], p.wet > 40 && ['Soaked', '#4f9bd0', 'M8 3 4 10l2 4h4l2-4zM17 10l-3 6 2 4h3l2-4z', 'You lose heat faster'],
   p.fatigue > 55 && !p.resting && ['Exhausted', '#b8b8a8', 'M4 5h8l-8 8h8M14 12h6l-6 7h6', 'Rest with Z'], p.food < 15 && ['Starving', '#b0935a', 'M6 2v7l3 2v11M12 2v7l-3 2M9 2v6M17 2l-2 7v4h3v9', 'Eat with F'], p.water < 15 && ['Thirsty', '#6fa8bd', 'M9 2h6v4l3 4v12H6V10l3-4zM6 15h12', 'Drink with R'],
   p.sheltered && ['Sheltered', '#7fae8a', 'M2 20 12 4l10 16M9 20l3-6 3 6', 'Out of the weather'], p.healLeft > 0 && ['Healing', '#86a88b', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', ''], p.armour > 0 && ['Armour', '#9fb0b0', 'M5 3l4 2h6l4-2v9l-7 9-7-9z', ''],
@@ -238,7 +238,7 @@ function exposure(p) {
 }
 let spotT = 0, spotted = false;
 function hud() {
-  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'The Sluice House' : yard ? (sim.wave ? `Wave ${sim.wave.n} of 6` : tr ? `${tr.hits} of ${TRIAL.need}` : 'The Dry Basin') : `${left} alive`);
+  const p = sim.player, t = sim.nextTide(), left = sim.living().length, yard = sim.world.yard, tr = sim.trial; setHTML('left', yard === 'hall' ? 'Lobby' : yard ? (sim.wave ? `Wave ${sim.wave.n} of 6` : tr ? `${tr.hits} of ${TRIAL.need}` : 'Training') : `${left} alive`);
   const wait = t ? t[0] - sim.time : 0; $('tide').textContent = yard === 'hall' ? `Next: ${ARENAS[arena].name}, ${PACES[pace].name.toLowerCase()}, ${DIFFICULTY[level].name.toLowerCase()}` : yard ? (tr ? `${Math.ceil(tr.until - sim.time)} seconds` : prof.trial ? 'Trial passed' : 'Pass the trial for a perk point') : (!t ? 'The island is gone' : wait > 0 ? `Tide in ${clock(Math.ceil(wait))}` : 'Tide rising');  $('hud').classList.toggle('map', showMap); const hr = (6 + (sim.sun() * 14) / 575) % 24; setHTML('clock', yard ? '' : `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 6) * 10).padStart(2, '0')}, ${Math.round(sim.air(focus || p))} °C`); if (!yard && t && wait > 40 && !showMap && mode !== 'watch') $('tide').textContent = ''; $('tide').className = !yard && t && wait < 30 ? 'soon' : '';
   if (mode === 'watch') { setHTML('watchbar', focus ? `<h3>${focus.name}, ${Math.ceil(focus.hp)} health</h3><div><button type="button" data-c="-1">Previous</button>${DISASTERS.map((d, i) => `<button type="button" data-m="${i}" ${p.favour < d.cost ? 'disabled' : ''}>${d.name} (${d.cost})</button>`).join('')}<button type="button" data-c="1">Next</button></div><p>${Math.floor(p.favour)} support to spend, and you earn more by watching. <button type="button">Back to results</button></p>` : ''); drawMap(); return; }
   // The health you have just lost stays pale for a moment before it drains away.

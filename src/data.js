@@ -19,8 +19,8 @@ export const WEAPONS = {
 export const WEAPON_RANK = { fists: 0.5, knife: 0.85, hatchet: 1, spear: 1.1, bow: 1.15, darts: 0.95, twins: 1.2, cutlass: 1.35, maul: 1.3, glaive: 1.4, trident: 1.25, mace: 1.2, axe: 1.35 };
 
 export const ITEMS = {
-  food: 'Dried fish', skin: 'Waterskin', flask: 'Empty waterskin', bandage: 'Bandage', arrows: 'Arrow',
-  wood: 'Wood', stone: 'Stone', fibre: 'Fibre', herb: 'Herb', snare: 'Snare', tonic: 'Tonic', darts: 'Poison dart',
+  food: 'Food', skin: 'Water bottle', flask: 'Empty bottle', bandage: 'Bandage', arrows: 'Arrow',
+  wood: 'Wood', stone: 'Stone', fibre: 'Fibre', herb: 'Herb', snare: 'Trap', tonic: 'Medicine', darts: 'Poison dart',
 };
 // How many of each fit in one pack space, and how many spaces you carry.
 export const STACK = { food: 3, skin: 3, flask: 3, bandage: 3, tonic: 3, snare: 2, arrows: 15, darts: 10, wood: 8, stone: 8, fibre: 8, herb: 8 };
@@ -37,12 +37,12 @@ export const PERKS = {
   coldblood: ['Cold blood', 'You lose warmth half as fast.'],
   quickhands: ['Quick hands', 'Bandages heal more, and using supplies takes half the time.'],
   rhythm: ['Rhythm', 'Landing a melee hit gives back half its stamina.'],
-  softtread: ['Soft tread', 'Rivals and beasts notice you later.'],
+  softtread: ['Quiet steps', 'Rivals and beasts notice you later.'],
   hide: ['Thick hide', 'Beasts deal 35% less damage to you.'],
   redwork: ['Deep cuts', 'Wounds you open bleed twice as long.'],
   pockets: ['Deep pockets', 'Your pack has four more spaces.'],
   tidewise: ['Tide reader', 'You always see where the sea will stop next.'],
-  darling: ['Well backed', 'Start every match with 30 support.'],
+  darling: ['Sponsored', 'Start every match with 30 support.'],
   fletcher: ['Fletcher', 'Your arrows never break.'],
   secondwind: ['Second wind', 'Once a match, a killing blow leaves you at 20 health.'],
   nighteyes: ['Night eyes', 'The dark is brighter to you.'],
@@ -60,8 +60,8 @@ export const RECIPES = [
   { id: 'hatchet', name: 'Hatchet',      need: { wood: 1, stone: 2 }, weapon: 'hatchet' },
   { id: 'bow',     name: 'Bow',          need: { wood: 3, fibre: 3 }, weapon: 'bow' },
   { id: 'arrows',  name: 'Arrows ×5',    need: { wood: 1, stone: 1 }, give: { arrows: 5 } },
-  { id: 'snare',   name: 'Snare',        need: { wood: 1, fibre: 2 }, give: { snare: 1 } },
-  { id: 'tonic',   name: 'Tonic',        need: { herb: 3 }, give: { tonic: 1 } },
+  { id: 'snare',   name: 'Trap',        need: { wood: 1, fibre: 2 }, give: { snare: 1 } },
+  { id: 'tonic',   name: 'Medicine',        need: { herb: 3 }, give: { tonic: 1 } },
   { id: 'darts',   name: 'Poison darts ×4', need: { wood: 1, herb: 2 }, give: { darts: 4 } },
   { id: 'maul',    name: 'War hammer',  need: { wood: 3, stone: 4 }, weapon: 'maul' },
   { id: 'mace',    name: 'Mace',    need: { wood: 2, stone: 3 }, weapon: 'mace' },
@@ -70,25 +70,25 @@ export const RECIPES = [
 ];
 
 export const GIFTS = [
-  { id: 'meal',    name: 'Meal and waterskin', cost: 25, inv: { food: 2, skin: 2 } },
+  { id: 'meal',    name: 'Food and water', cost: 25, inv: { food: 2, skin: 2 } },
   { id: 'medic',   name: 'Three bandages',     cost: 40, inv: { bandage: 3 } },
   { id: 'archer',  name: 'Bow and 12 arrows',  cost: 60, inv: { arrows: 12 }, weapon: 'bow' },
-  { id: 'vest',    name: 'Scale vest',         cost: 70, armour: 80 },
+  { id: 'vest',    name: 'Body armour',         cost: 70, armour: 80 },
   { id: 'cutlass', name: 'Sword',            cost: 85, weapon: 'cutlass' },
 ];
 
 export const CALLINGS = {
-  diver:   { name: 'Diver',   perk: 'Swims twice as long and sprints for less stamina.' },
-  fowler:  { name: 'Fowler',  perk: 'Draws a bow faster and starts with a snare.' },
-  mason:   { name: 'Mason',   perk: 'Takes 15% less damage and blocks for less stamina.' },
-  gleaner: { name: 'Gleaner', perk: 'Gathers double and gets hungry more slowly.' },
+  diver:   { name: 'Runner',   perk: 'Swims twice as long and sprints for less stamina.' },
+  fowler:  { name: 'Archer',  perk: 'Draws a bow faster and starts with a trap.' },
+  mason:   { name: 'Defender',   perk: 'Takes 15% less damage and blocks for less stamina.' },
+  gleaner: { name: 'Scavenger', perk: 'Gathers double and gets hungry more slowly.' },
 };
 
 export const TRAITS = {
-  steadfast:   { name: 'Steadfast',   aggr: 0.35, truce: 0.8,  betray: 0 },
-  wary:        { name: 'Wary',        aggr: 0.15, truce: 0.5,  betray: 0.12 },
-  proud:       { name: 'Proud',       aggr: 0.75, truce: 0.2,  betray: 0.15 },
-  opportunist: { name: 'Opportunist', aggr: 0.5,  truce: 0.75, betray: 0.7 },
+  steadfast:   { name: 'Loyal',   aggr: 0.35, truce: 0.8,  betray: 0 },
+  wary:        { name: 'Cautious',        aggr: 0.15, truce: 0.5,  betray: 0.12 },
+  proud:       { name: 'Aggressive',       aggr: 0.75, truce: 0.2,  betray: 0.15 },
+  opportunist: { name: 'Treacherous', aggr: 0.5,  truce: 0.75, betray: 0.7 },
 };
 
 export const HOMES = ['Gallowmere', 'Tarn Harbour', 'Eelgate', 'Cold Anchorage', 'Merrow Steps'];
@@ -106,9 +106,9 @@ export const RIVALS = [
 
 // guard, heavy: how often rivals block or wind up a heavy blow. tell: speed of their wind-up. tempo: gap between their swings.
 export const DIFFICULTY = {
-  calm:   { name: 'Calm seas',  dmg: 0.6, aggr: -0.15, aim: 0.11, guard: 0.2, heavy: 0.15, tell: 0.6, tempo: 1.2 },
-  rough:  { name: 'Rough seas', dmg: 0.85, aggr: 0,    aim: 0.06, guard: 0.32, heavy: 0.25, tell: 0.72, tempo: 0.9 },
-  deadly: { name: 'Black tide', dmg: 1.1, aggr: 0.2,   aim: 0.03, guard: 0.45, heavy: 0.32, tell: 0.85, tempo: 0.65 },
+  calm:   { name: 'Easy',  dmg: 0.6, aggr: -0.15, aim: 0.11, guard: 0.2, heavy: 0.15, tell: 0.6, tempo: 1.2 },
+  rough:  { name: 'Normal', dmg: 0.85, aggr: 0,    aim: 0.06, guard: 0.32, heavy: 0.25, tell: 0.72, tempo: 0.9 },
+  deadly: { name: 'Hard', dmg: 1.1, aggr: 0.2,   aim: 0.03, guard: 0.45, heavy: 0.32, tell: 0.85, tempo: 0.65 },
 };
 
 // The sea climbs in steps: [time the rise starts, seconds it takes, new level]
@@ -141,21 +141,21 @@ export const PACES = { short: { name: 'One day', k: 1 }, mid: { name: 'Two days'
 
 // need: how many. stat: which running total counts towards it. best: counts a single match, not a total.
 export const CHALLENGES = {
-  firstfall: { name: 'First fall', text: 'Bring down a rival.', stat: 'kills', need: 1, xp: 30 },
-  reaper: { name: 'Heavy tide', text: 'Bring down 15 rivals in all.', stat: 'kills', need: 15, xp: 120 },
-  throne: { name: 'The throne', text: 'Win a match.', stat: 'wins', need: 1, xp: 150 },
+  firstfall: { name: 'First kill', text: 'Bring down a rival.', stat: 'kills', need: 1, xp: 30 },
+  reaper: { name: 'Fifteen down', text: 'Bring down 15 rivals in all.', stat: 'kills', need: 15, xp: 120 },
+  throne: { name: 'Victory', text: 'Win a match.', stat: 'wins', need: 1, xp: 150 },
   hunter: { name: 'Beast hunter', text: 'Kill 10 beasts.', stat: 'beasts', need: 10, xp: 80 },
   bowless: { name: 'Close quarters', text: 'Win without shooting or throwing.', stat: 'meleeWins', need: 1, xp: 150 },
   longshot: { name: 'Long shot', text: 'Hit a rival from over 28 metres, 5 times.', stat: 'longshots', need: 5, xp: 80 },
-  maker: { name: 'By hand', text: 'Craft 25 things.', stat: 'crafts', need: 25, xp: 60 },
-  oath: { name: 'Sworn', text: 'Form 5 alliances.', stat: 'pacts', need: 5, xp: 60 },
+  maker: { name: 'Crafter', text: 'Craft 25 things.', stat: 'crafts', need: 25, xp: 60 },
+  oath: { name: 'Allies', text: 'Form 5 alliances.', stat: 'pacts', need: 5, xp: 60 },
   dodger: { name: 'Untouched', text: 'Dodge 5 blows.', stat: 'dodges', need: 5, xp: 60 },
   winter: { name: 'Wintered', text: 'Reach the last five on the Frozen reef.', stat: 'reefFive', need: 1, xp: 100 },
   wayfarer: { name: 'Wayfarer', text: 'Reach the last ten on every island.', stat: 'islands', need: 8, xp: 200 },
   survivor: { name: 'Long haul', text: 'Reach the last three in a three-day match.', stat: 'longThree', need: 1, xp: 120 },
 };
 export const LOOKS = {
-  coat: { oilskin: ['Oilskin', '#4a2a28'], moss: ['Moss', '#2f4230', 'firstfall'], ink: ['Ink', '#1b2136', 'reaper'], bone: ['Bone', '#b9b3a0', 'winter'], rust: ['Rust', '#8a4526', 'maker'], royal: ['Throne', '#5a3a78', 'throne'] },
+  coat: { oilskin: ['Oilskin', '#4a2a28'], moss: ['Moss', '#2f4230', 'firstfall'], ink: ['Ink', '#1b2136', 'reaper'], bone: ['Bone', '#b9b3a0', 'winter'], rust: ['Rust', '#8a4526', 'maker'], royal: ['Victor', '#5a3a78', 'throne'] },
   scarf: { coral: ['Coral', '#e2553d'], foam: ['Foam', '#5fe6d0', 'hunter'], gold: ['Gold', '#e9b44c', 'bowless'], white: ['White', '#eef1ea', 'dodger'], violet: ['Violet', '#a77be0', 'oath'] },
   lamp: { amber: ['Amber', '#ffc878'], sea: ['Sea', '#6fe8ff', 'longshot'], ember: ['Ember', '#ff6a4a', 'survivor'], moon: ['Moon', '#dfe6ff', 'wayfarer'] },
 };

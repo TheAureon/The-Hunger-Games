@@ -214,8 +214,9 @@ export function bogback() { // a heavy brown bear with a humped back
 export function dummy() {
   const r = new THREE.Group(); part(r, 'cyl', [0.05, 0.05, 1.9, 5], WOOD, 0, 0.95, 0); part(r, 'cyl', [0.24, 0.3, 0.8, 7], '#8c7b58', 0, 1, 0); part(r, 'box', [1.2, 0.12, 0.12], WOOD, 0, 1.25, 0); part(r, 'ico', [0.2, 1], '#8c7b58', 0, 1.65, 0); part(r, 'torus', [0.29, 0.03, 4, 9], '#4c6a66', 0, 1, 0).rotation.x = 1.57; return r;
 }
-export function fish() {
-  const r = new THREE.Group(), m = { emissive: '#ffb04a', emissiveIntensity: 1.8 }; part(r, 'cyl', [0.03, 0.03, 1.2, 4], WOOD, 0, 0.4, 0); part(r, 'ico', [0.45, 1], '#ffd08a', 0, 1.2, 0, m).scale.set(0.45, 0.75, 1.2); const t = part(r, 'cone', [0.35, 0.5, 4], '#f0654a', 0, 1.2, 0.72, { emissive: '#f0654a', emissiveIntensity: 1.2 }); t.rotation.x = -1.57; t.scale.x = 0.3; return r;
+export function fish() { // a floating square target, turned on its corner
+  const r = new THREE.Group(); for (const [q, z, c, e] of [[0.8, 0, '#1b2226', 0], [0.62, 0.03, '#dfe6e6', 0.9], [0.38, 0.06, '#1b2226', 0], [0.2, 0.09, '#c4382b', 1.6]]) part(r, 'box', [q, q, 0.05 + z * 2], c, 0, 1.3, 0, e ? { emissive: c, emissiveIntensity: e } : undefined).rotation.z = 0.785;
+  return r;
 }
 export function rack(id) {
   const r = new THREE.Group(), C = '#d0d7d9'; part(r, 'box', [1.3, 0.22, 0.9], '#1b2226', 0, 0.11, 0); part(r, 'box', [1.05, 1.2, 0.4], C, 0, 0.6, -0.16);

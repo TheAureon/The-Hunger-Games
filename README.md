@@ -27,13 +27,13 @@ An original single-player survival-arena game for the browser. Twenty-four fight
 
 After you die, watch the survivors and spend support to help or hinder them. Matches earn XP; levels earn perk points. The Dry Basin, a drained water tank, has every weapon, a timed trial and a stealth run. Progress is saved in your browser.
 
-Between matches you walk around the Sluice House, a vast flood-pumping hall of pale panels, black glass and light: the chart table sets the island, length, difficulty and calling; the knot wall holds perks; the board holds challenges; the sea chest holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
+Between matches you walk around the Sluice House, a vast flood-pumping hall of pale panels, black glass and light: the chart table sets the island, length, difficulty and class; the perks wall holds perks; the board holds challenges; the clothes stand holds clothes; and the hovercraft and lift lead to a match or the Dry Basin.
 
 Each match opens aboard the hovercraft Long Patience (`src/ride.js`), where you sit across from the rivals you are about to face. A nod or a stare there changes how they treat you.
 
 Every fighter fights for a home harbour, whose prize is a sea wall. After the crossing comes the Sounding Room (`src/sounding.js`), on the sea bed under the island: take one supply, then step into the Sea Lock, which lifts you to the surface. All twenty-four come up around the Breakwater, a ring of leaning slabs with the best gear inside.
 
-In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need a tonic, and springs refill empty waterskins.
+In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need medicine, and springs refill empty water bottles.
 
 There are eight arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens, Lantern Town, The Splits, The Tangle, Black Fen) and three match lengths.
 

@@ -184,7 +184,7 @@ export class View {
     // The filter bed: thick kerbs, dark soil, growth in three patches, and a marker at the far end.
     const B = w.bed, cx = (B.x0 + B.x1) / 2, bw = B.x1 - B.x0; add(new THREE.BoxGeometry(bw + 0.4, 0.12, 20.6), mat('#2b2a22'), cx, 0.02, 1.4, false); for (const x of [B.x0 - 0.5, B.x1 + 0.5]) S(lt, 0.8, 0.6, 21, x, 0.3, 1.4);
     this.lampost = watchlamp(LAMP.reach, LAMP.half); this.lampost.position.set(this.sim.watcher.x, 0, this.sim.watcher.z); H.add(this.lampost); const G = this.sim.goal; this.goalMark = part(H, 'ico', [0.24, 0], '#5fe6d0', G.x, 1, G.z, { emissive: '#22d6bd', emissiveIntensity: 2.4 }); part(H, 'box', [0.4, 0.7, 0.4], '#2b3439', G.x, 0.35, G.z);
-    for (const [t, sub, x, z] of [['Trial bell', 'Break the lit fish', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5], ['Wave fight', 'Beat six waves', -15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
+    for (const [t, sub, x, z] of [['Target trial', 'Break the targets', 7, 9], ['Sparring', 'Call a partner', -7, 9], ['Stealth run', 'Slip past the lamp', 15.5, 13.5], ['Wave fight', 'Beat six waves', -15.5, 13.5]]) { const l = this.label(t, sub); l.position.set(x, 3.1, z); H.add(l); }
   }
   buildSky() {
     this.skyU = { top: { value: C('#3f9fc4') }, low: { value: C('#ffc9a0') }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: C('#fff') }, night: { value: 0 } };

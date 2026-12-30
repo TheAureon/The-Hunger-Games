@@ -13,7 +13,7 @@ export class Yard extends Sim {
     [[-6, 0], [0, 1], [6, 0]].forEach(([x, z]) => this.prop('dummy', x, z, 90));
     [[-9, -20], [1.5, -22]].forEach(([x, z], i) => { const d = this.prop('dummy', x, z, 60); d.rail = { x, w: 5, s: 0.7 + i * 0.4 }; });
   }
-  prop(kind, x, z, hp) { const b = { beast: true, kind, name: kind === 'dummy' ? 'Straw dummy' : 'Lit fish', id: kind + Math.random(), x, z, y: 4, yaw: 0, hp, max: hp, alive: true, speed: 0, born: this.time }; this.beasts.push(b); return b; }
+  prop(kind, x, z, hp) { const b = { beast: true, kind, name: kind === 'dummy' ? 'Training dummy' : 'Target', id: kind + Math.random(), x, z, y: 4, yaw: 0, hp, max: hp, alive: true, speed: 0, born: this.time }; this.beasts.push(b); return b; }
   interact(a) {
     const i = super.interact(a);
     if (i?.o.id === 'trial' && !this.trial) { this.trial = { hits: 0, until: this.time + TRIAL.time, next: 0 }; this.emit('trialStart'); }
