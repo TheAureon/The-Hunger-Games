@@ -407,7 +407,7 @@ export class View {
     this.sync(s.beasts.filter(b => b.kind === 'fish' && b.alive), 'fish', fish, (m, b) => { m.position.set(b.x, b.y, b.z); m.rotation.y = t * 1.5; });
     const nearP = o => Math.hypot(o.x - p.x, o.z - p.z) < 130;
     this.sync(s.world.crates.filter(nearP), 'crate', c => { const m = c.kind === 'drop' ? lying(c) : c.kind === 'rack' ? rack(c.weapon) : crate(c.tier, c.kind); m.position.set(c.x, c.y - 0.05, c.z); m.rotation.y = c.rot; return m; }, (m, c) => { if (c.kind === 'rack') return; if (c.kind === 'drop') { m.visible = !c.open; return; } const l = m.userData.lid; if (c.kind === 'pack') l.visible = !c.open; else l.rotation.x += ((c.open ? 1.9 : 0) - l.rotation.x) * Math.min(1, dt * 7); });
-    this.sync(s.arrows, 'arrow', arrow, (m, a) => { m.position.set(a.x, a.y, a.z); m.lookAt(a.x - a.vx, a.y - a.vy, a.z - a.vz); });
+    this.sync(s.arrows, 'arrow', a => (a.toss ? weapon(a.kind) : arrow()), (m, a) => { m.position.set(a.x, a.y, a.z); m.lookAt(a.x - a.vx, a.y - a.vy, a.z - a.vz); });
     this.sync(s.loose, 'arrow', arrow, (m, a) => { m.position.set(a.x, a.y, a.z); m.lookAt(a.x - a.vx, a.y - a.vy, a.z - a.vz); });
     this.sync(s.snares, 'snare', snare, (m, a) => m.position.set(a.x, a.y, a.z));
     this.sync(s.tents, 'tent', tent, (m, a) => { m.position.set(a.x, a.y, a.z); m.rotation.y = a.yaw; });

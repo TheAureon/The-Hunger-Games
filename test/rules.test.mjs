@@ -152,4 +152,14 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
     assert(tries > 20); return hits / tries; };
   assert(rate('bow', 16, t => (Math.floor(t / 1.1) % 2 ? 1 : -1)) < 0.35); assert(rate('cutlass', 5, () => 1) < 0.45);
 }
+{ // Thrown weapons: a spear to the head kills, one to the body does not, and it can be picked up again
+  const cast = rise => { const s = new Sim({ seed: 5 }), [p, t] = s.actors; s.actors.length = 2; s.beasts.length = 0; s.world.crates.length = 0; s.world.colliders.length = 0; s.world.grid.clear(); s.world.height = () => 20; s.time = 5; p.pact = t.pact = null;
+    Object.assign(p, { x: 40, z: 40, y: 20, weapons: ['fists', 'spear'], weapon: 'spear' }); Object.assign(t, { x: 40, z: 34, y: 20, armour: 0, calling: 'diver', plan: null, thinkT: 99 });
+    assert(s.toss(p, { x: 0, y: rise, z: -1 })); assert(!p.weapons.includes('spear')); for (let i = 0; i < 40; i++) s.step(1 / 60, idle); const c = s.world.crates.find(q => q.weapon === 'spear'); assert(c); p.x = c.x; p.z = c.z; p.attack = null; for (let i = 0; i < 2; i++) { p.useCd = 0; s.interact(p); } /* a pack may lie on top */ assert(p.weapons.includes('spear')); return t; };
+  assert.equal(cast(0.055).alive, false); const t = cast(-0.05); assert(t.alive && t.hp < 80);
+}
+{ // The hunting party: four sworn rivals, who fall out before the end
+  const s = new Sim({ seed: 8, autopilot: true }), n = () => s.living().filter(a => a.pact === 'hunt').length; assert.equal(n(), 4);
+  let over = false; for (let i = 0; i < 60 * 1500 && !s.over; i++) { s.step(1 / 60, null); s.events.length = 0; if (s.living().length <= 7) { assert.equal(n(), 0); over = true; } } assert(s.over && over);
+}
 console.log('ok');

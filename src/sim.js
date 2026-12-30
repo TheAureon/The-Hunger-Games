@@ -58,6 +58,8 @@ export class Sim {
     // A few rivals arrive already sworn to each other.
     const free = this.actors.slice(1).sort(() => this.r() - 0.5);
     for (let i = 0; i < 3; i++) { const a = free.pop(), b = free.pop(); a.pact = b.pact = 'r' + i; }
+    // The hunting party: the four boldest of the rest. They take the best gear, move together and turn on each other late.
+    for (const a of free.sort((a, b) => b.aggr - a.aggr).slice(0, 4)) { a.pact = 'hunt'; a.rush = true; a.hands = 0.7 + this.r() * 0.2; }
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
   living() { return this.actors.filter(a => a.alive); }
@@ -185,6 +187,18 @@ export class Sim {
     a.heavy = false; if (landed && crit) { a.riposte = -1; this.emit('crit', { a }); }
     if (landed && a.perks.has('rhythm')) a.stam = Math.min(100, a.stam + w.stam / 2);
   }
+  // Throws the weapon in hand. It leaves you without it until you fetch it.
+  toss(a, dir) {
+    const id = a.weapon, w = WEAPONS[id]; if (!w.toss || !dir || a.attack || a.swimming || a.stam < 8) return false;
+    a.weapons = a.weapons.filter(x => x !== id); if (a.hot) a.hot = a.hot.map(x => (x === id ? null : x));
+    a.weapon = a.weapons.filter(x => !WEAPONS[x].ammo).at(-1) || 'fists'; a.stam -= 8; a.combo = 0;
+    this.arrows.push({ x: a.x + dir.x * 0.6, y: a.y + 1.5, z: a.z + dir.z * 0.6, vx: dir.x * 32, vy: dir.y * 32, vz: dir.z * 32, by: a, kind: id, toss: true, dmg: w.toss, t: 0, from: { x: a.x, z: a.z } });
+    a.attack = { t: 0, dur: 0.5, hit: true }; this.emit('toss', { a, id }); return true;
+  }
+  land(p, x = p.x, z = p.z) { // a thrown weapon comes to rest, unless the sea has it
+    const y = this.world.height(x, z); if (y < this.sea) { this.emit('lost', { a: p.by, id: p.kind }); return; }
+    this.world.crates.push({ kind: 'drop', weapon: p.kind, x, z, y, inv: {}, open: false, tier: 1, rot: Math.atan2(-p.vx, -p.vz) });
+  }
   shoot(a, dir, charge) {
     const w = WEAPONS[a.weapon], ammo = w.ammo;
     if (!ammo || !(a.inv[ammo] > 0) || a.attack) return false;
@@ -205,7 +219,7 @@ export class Sim {
     if (by?.beast && t.perks?.has('hide')) n *= 0.65;
     let blocked = false;
     if (t.blocking && by && kind !== 'snare' && t.stam > 4 && Math.abs(angDiff(yawTo(t, by), t.yaw)) < 1.2) {
-      const melee = by.beast || (w && !w.ranged);
+      const melee = by.beast || (w && !w.ranged && !this.thrown);
       if (t.guardT < 0.22) { // raised just in time: no harm done, and the attacker is left open
         if (melee) { by.rooted = Math.max(by.rooted || 0, 1.1); by.recoil = 1.1; t.stam = Math.min(100, t.stam + 15); by.attack = null; if (by.beast) by.cd = Math.max(by.cd, 1.2); t.riposte = this.time + 1.4; }
         this.emit('parry', { t, by }); return;
@@ -246,6 +260,8 @@ export class Sim {
     this.world.crates.push({ kind: 'pack', x: t.x, z: t.z, y: Math.max(this.world.height(t.x, t.z), 0), inv, weapons: t.weapons.filter(w => w !== 'fists' && w !== 'darts'), armour: t.armour > 15 ? t.armour : 0, open: false, tier: 2, rot: t.yaw });
     this.emit('death', { t, by, kind, left: this.living().length });
     const left = this.living();
+    const party = left.filter(a => a.pact === 'hunt');
+    if (party.length && (left.length <= 7 || party.length < 2)) { for (const a of party) { a.pact = null; for (const b of party) if (a !== b && this.r() < 0.5) a.foes.set(b.id, this.time); } if (party.length > 1) this.emit('huntOver', { n: party.length }); }
     if (left.length <= 3 && !this.pactsOver) this.endPacts();
     if (left.length === 1) { this.over = true; left[0].place = 1; this.emit('over', { winner: left[0] }); }
   }
@@ -417,6 +433,7 @@ export class Sim {
     if (!this.world.yard) { this.stepSea(dt); this.stepSquall(dt); }
     if (this.stalkAt.length && this.time > this.stalkAt[0] && !this.world.yard) { this.stalkAt.shift(); const l = this.living(); this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : l[Math.floor(this.r() * l.length)]); }
     // When nobody has met anybody for a long while, a pack comes looking.
+    if (!this.world.yard && !this.hunted && this.clock > 45) { this.hunted = true; const n = this.living().filter(a => a.pact === 'hunt').length; if (n > 1) this.emit('huntOn', { n }); }
     if (!this.world.yard && this.clock > 150 && this.time - this.quiet > 125 * Math.sqrt(this.pace) && this.living().length > 3) { this.quiet = this.time; this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : this.living()[Math.floor(this.r() * this.living().length)]); }
     for (const a of this.actors) {
       if (!a.alive) continue;
@@ -472,6 +489,7 @@ export class Sim {
     a.blocking = i.block && !ranged && !a.attack && a.recoil <= 0 && a.stam > 5 && !a.swimming;
     const s = Math.sin(i.yaw), c = Math.cos(i.yaw);
     if (i.jump) this.jump(a);
+    if (i.toss) this.toss(a, i.aim);
     if (ranged) {
       if (i.fire && a.inv[WEAPONS[a.weapon].ammo] > 0 && !a.attack && !a.swimming) { a.drawing = true; a.draw = Math.min(1, a.draw + dt / (a.weapon === 'darts' ? 0.35 : a.calling === 'fowler' ? 0.65 : 0.95)); }
       else if (a.drawing) { if (a.draw > 0.15 && !i.fire) this.shoot(a, i.aim, a.draw); a.drawing = false; a.draw = 0; }
@@ -574,15 +592,16 @@ export class Sim {
           if (Math.hypot(p.x - t.x, p.z - t.z) < (t.beast ? 0.9 : 0.5) && dy > 0 && dy < (t.crouch ? 1.4 : 1.95)) {
             const far = dist(p.from, t) > 28;
             if (p.by.isPlayer && far) { this.addFavour(p.by, 6); if (!t.beast) this.emit('longshot'); }
-            this.damage(t, p.dmg * (!t.beast && dy > 1.5 ? 1.5 : 1), p.by, p.kind); p.done = true; break;
+            const head = !t.beast && dy > 1.5; if (head && p.toss && p.by.isPlayer) this.emit('headshot', { t, by: p.by });
+            this.thrown = p.toss; this.damage(t, p.dmg * (head ? (p.toss && p.by.isPlayer ? 2.2 : 1.5) : 1), p.by, p.kind); this.thrown = false; p.done = true; if (p.toss) this.land(p, t.x, t.z); break;
           }
         }
         if (p.done) break;
         const g = this.world.height(p.x, p.z);
         if (p.y < g || this.world.near(p.x, p.z).some(c => Math.hypot(c.x - p.x, c.z - p.z) < c.r * 0.8 && p.y < c.top)) {
-          p.done = true;
+          p.done = true; if (p.toss) this.land(p);
           if (p.kind === 'bow' && (this.r() < 0.7 || p.by.perks.has('fletcher'))) this.loose.push({ x: p.x, z: p.z, y: Math.max(g, p.y), vx: p.vx, vy: p.vy, vz: p.vz });
-        } else if (p.y < this.sea || p.t > 6) p.done = true;
+        } else if (p.y < this.sea || p.t > 6) { p.done = true; if (p.toss) this.land(p); }
       }
     }
     this.arrows = this.arrows.filter(p => !p.done);

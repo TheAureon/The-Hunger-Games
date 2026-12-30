@@ -1,15 +1,16 @@
 // Static game data for Conquest.
 
+// toss: damage when thrown. A thrown weapon has to be picked up again.
 export const WEAPONS = {
   fists:   { name: 'Fists',       dmg: 7,  reach: 1.7, arc: 0.8,  dur: 0.42, stam: 5 },
-  knife:   { name: 'Knife', dmg: 14, reach: 1.8, arc: 0.8, dur: 0.38, stam: 6, bleed: 0.3 },
-  hatchet: { name: 'Hatchet',     dmg: 21, reach: 2.0, arc: 0.85, dur: 0.62, stam: 10 },
-  spear:   { name: 'Spear',  dmg: 20, reach: 3.1, arc: 0.42, dur: 0.66, stam: 10 },
+  knife:   { name: 'Knife', toss: 24, dmg: 14, reach: 1.8, arc: 0.8, dur: 0.38, stam: 6, bleed: 0.3 },
+  hatchet: { name: 'Hatchet',     toss: 34, dmg: 21, reach: 2.0, arc: 0.85, dur: 0.62, stam: 10 },
+  spear:   { name: 'Spear',  toss: 46, dmg: 20, reach: 3.1, arc: 0.42, dur: 0.66, stam: 10 },
   cutlass: { name: 'Sword',     dmg: 25, reach: 2.3, arc: 1.0,  dur: 0.6,  stam: 12, bleed: 0.3 },
   twins:   { name: 'Twin blades',  dmg: 13, reach: 1.9, arc: 1.0,  dur: 0.3,  stam: 6, bleed: 0.25 },
   maul:    { name: 'War hammer', dmg: 38, reach: 2.4, arc: 0.8,  dur: 1.0,  stam: 20, stagger: 0.7, blunt: true },
   glaive:  { name: 'Glaive',  dmg: 26, reach: 3.2, arc: 1.3,  dur: 0.85, stam: 15, sweep: true },
-  trident: { name: 'Trident', dmg: 23, reach: 2.9, arc: 0.5,  dur: 0.72, stam: 12, bleed: 0.45, like: 'spear' },
+  trident: { name: 'Trident', toss: 44, dmg: 23, reach: 2.9, arc: 0.5,  dur: 0.72, stam: 12, bleed: 0.45, like: 'spear' },
   mace:    { name: 'Mace',   dmg: 24, reach: 2.0, arc: 0.85, dur: 0.7,  stam: 13, stagger: 0.3, blunt: true },
   axe:     { name: 'Battle axe', dmg: 34, reach: 2.5, arc: 1.1, dur: 0.95, stam: 19, bleed: 0.35, sweep: true, like: 'maul' },
   darts:   { name: 'Poison darts', dmg: 9, reach: 30,  arc: 0,    dur: 0.45, stam: 3, ranged: true, poison: 7, ammo: 'darts' },

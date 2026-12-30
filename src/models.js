@@ -75,6 +75,7 @@ export class Person {
     const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'ico', [0.068, 2], coat); part(p, 'cyl', [0.058, 0.046, 0.3, 9], coat, 0, -0.14, 0); part(p, 'cyl', [0.047, 0.036, 0.25, 9], coat, 0, -0.39, 0); part(p, 'cyl', [0.042, 0.04, 0.05, 9], strap, 0, -0.49, 0); set(part(p, 'ico', [0.045, 1], skin, 0, -0.55, -0.005), 0.75, 1.15, 1); b.add(p); return p; };
     const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cyl', [0.088, 0.062, 0.42, 10], trouser, 0, -0.2, 0); k.position.y = -0.41; p.add(k); part(k, 'ico', [0.063, 1], trouser); part(k, 'cyl', [0.06, 0.045, 0.3, 10], trouser, 0, -0.14, 0); part(k, 'cyl', [0.057, 0.052, 0.17, 10], boot, 0, -0.29, 0); part(k, 'box', [0.085, 0.07, 0.23], boot, 0, -0.395, -0.045); p.knee = k; b.add(p); return p; };
     this.armR = arm(0.235); this.armL = arm(-0.235); this.legR = leg(0.095); this.legL = leg(-0.095);
+    this.band = part(this.armL, 'cyl', [0.064, 0.062, 0.1, 10], '#a3281c', 0, -0.17, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
     this.held = null; this.id = ''; this.phase = i; this.fall = 0;
   }
   hold(id) {
@@ -84,7 +85,7 @@ export class Person {
     if (this.held) { this.held.position.set(0, -0.56, 0); (id === 'bow' ? this.armL : this.armR).add(this.held); }
   }
   update(a, dt, time) {
-    this.hold(a.weapon); this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern; this.gore.forEach((m, k) => { m.visible = a.hp < 72 - k * 22 && !this.vest.visible; });
+    this.hold(a.weapon); this.band.visible = a.pact === 'hunt'; this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern; this.gore.forEach((m, k) => { m.visible = a.hp < 72 - k * 22 && !this.vest.visible; });
     this.phase += dt * a.speed * 1.75;
     const s = Math.sin(this.phase), amp = Math.min(0.85, a.speed * 0.14), e = Math.min(1, dt * 14);
     const to = (o, k, v) => { o.rotation[k] += (v - o.rotation[k]) * e; };

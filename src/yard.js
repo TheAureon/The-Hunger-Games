@@ -70,6 +70,7 @@ export class Yard extends Sim {
       const p = from.get(a); if (!p) continue;
       for (const b of this.butts) {
         if (!(p.z > b.z && a.z <= b.z)) continue; const k = (p.z - b.z) / (p.z - a.z), x = p.x + (a.x - p.x) * k, y = p.y + (a.y - p.y) * k, ring = RANGE.rings.find(q => Math.abs(x - b.x) + Math.abs(y - b.y) < q[0]); if (!ring) continue;
+        if (a.toss) { a.done = true; this.land(a, x, b.z + 0.8); this.emit('board', { x, y, z: b.z, n: ring[1], bull: ring[1] === 10 }); break; }
         a.done = true; this.loose.push({ x, y, z: b.z + 0.2, vx: a.vx, vy: a.vy, vz: a.vz, on: b, off: x - b.x }); const n = ring[1] * b.m; if (this.range && a.scored) this.range.score += n; this.emit('board', { x, y, z: b.z, n, bull: ring[1] === 10 }); break;
       }
     }

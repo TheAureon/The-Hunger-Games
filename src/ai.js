@@ -67,6 +67,9 @@ export function think(sim, a) {
   // It takes a moment to notice somebody, longer from the corner of the eye or in the dark, and a blow wakes them up fast.
   if (foe && !(a.spot?.id === foe.id && sim.time - a.spot.last < 5)) a.spot = { id: foe.id, at: sim.time + sim.diff.react * hands(sim, a) * (a.hurtT < 1 ? 0.6 : (Math.abs(angDiff(yawTo(a, foe), a.yaw)) > 0.7 ? 2 : 1.2) * (sim.isNight() ? 1.4 : 1) * (0.7 + r() * 0.9)), last: sim.time };
   if (foe) { a.spot.last = sim.time; if (sim.time < a.spot.at && dist(a, foe) > 2.5) { a.glance = yawTo(a, foe); a.glanceT = 0.6; foe = null; } }
+  // The hunting party, once its members have armed themselves: whoever one of them is fighting, they all fight.
+  const party = a.pact === 'hunt' && sim.clock > 20, mates = party ? sim.actors.filter(o => o !== a && o.alive && o.pact === 'hunt' && dist(a, o) < 22) : [];
+  if (party && !(foe && dist(a, foe) < 5)) for (const m of mates) if (m.lastFoe?.alive && !sim.allied(a, m.lastFoe) && m.hurtT < 4 && dist(a, m.lastFoe) < 26) { foe = m.lastFoe; a.foes.set(foe.id, sim.time); break; }
   // Defend and follow sworn friends.
   const friend = a.pact ? sim.actors.find(o => o !== a && o.alive && o.pact === a.pact && (!a.isPlayer) && (o.isPlayer || o.id < a.id)) : null;
   if (friend && friend.lastFoe?.alive && friend.foes.has(friend.lastFoe.id) && !sim.allied(a, friend.lastFoe) && dist(a, friend.lastFoe) < 35) { foe = friend.lastFoe; a.foes.set(foe.id, sim.time); }
@@ -80,7 +83,7 @@ export function think(sim, a) {
   if (foe) {
     a.seen = { x: foe.x, z: foe.z, y: foe.y, id: foe.id, t: sim.time };
     const d = dist(a, foe), grudge = a.foes.has(foe.id);
-    const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0);
+    const nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0) + 0.2 * mates.length;
     const roam = grudge ? (d > 18 && a.hurtT > 6 ? 0 : 26) : 4 + a.aggr * 9 + late * 24;
     const scramble = a.rush && sim.clock < 60 && dist(a, sim.world.hub) < 24;
     const endgame = sim.phase >= 6 || (left <= 3 && sim.phase >= 4);
@@ -99,6 +102,8 @@ export function think(sim, a) {
   if (crab) { a.plan = { mode: 'fight', foe: crab }; return; }
   if (ground < safe) { a.plan = climb(); return; }
   if (friend?.isPlayer && dist(a, friend) > 7) { a.plan = { mode: 'go', to: friend, near: 4.5, run: dist(a, friend) > 13 }; return; }
+
+  if (party && friend && dist(a, friend) > 9) { a.plan = { mode: 'go', to: friend, near: 5, run: dist(a, friend) > 14 && a.stam > 20 }; return; }
 
   // The opening: the bold race for the Breakwater, the rest get clear of it.
   if (sim.clock < 28 && !a.rush && !a.isPlayer) {
@@ -122,12 +127,20 @@ export function think(sim, a) {
   if (!to) to = pick(w.crates, 20, c => c.kind === 'gift' && !c.open);
   if (a.water < 45) to = pick(w.springs, 110);
   if (!to && a.food < 45) to = pick(w.nodes, 80, n => n.type === 'fruit' && n.charges > 0);
-  if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : 55, c => !c.open);
+  if (!to) to = pick(w.crates, friend?.isPlayer ? 10 : party && friend ? 14 : 55, c => !c.open);
   if (!to && a.weapons.length === 1) to = pick(w.nodes, 40, n => n.charges > 0 && (a.inv.wood >= 2 ? n.type === 'rock' : n.type === 'cypress' || n.type === 'giant'));
   if (!to && !(a.inv.bandage > 0)) to = pick(w.nodes, 30, n => n.charges > 0 && n.type === (a.inv.herb > 0 ? 'fibre' : 'herb'));
   if (to) { a.plan = { mode: 'errand', to, until: sim.time + 14 + dist(a, to) / 3 }; return; }
+  // Whoever leads the hunting party follows signs of the nearest fighter, never knowing quite where they are.
+  if (party && !friend) {
+    // Nobody is dragged on while hurt: the leader holds still until the wounded have had time to recover.
+    if (!a.foes.size && [a, ...mates].some(m => m.hp < 55) && sim.time > (a.moveOn || 0)) { if (!a.halt) a.halt = sim.time + 20; if (sim.time < a.halt) { a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 1 }; return; } a.halt = 0; a.moveOn = sim.time + 45; }
+    if (a.plan?.mode === 'go' && a.plan.track && dist(a, a.plan.to) > 5 && a.plan.until > sim.time) return;
+    const q = sim.living().filter(t => t !== a && !sim.allied(a, t)).sort((x, y) => dist(a, x) - dist(a, y))[0];
+    if (q) { const an = r() * 6.28, d = 8 + r() * 16, to = { x: q.x + Math.cos(an) * d, z: q.z + Math.sin(an) * d }; if (w.height(to.x, to.z) > safe) { a.plan = { mode: 'go', track: true, to, near: 3, run: false, until: sim.time + 25 }; return; } }
+  }
   // After dark most of them find cover, lie still and wait for the light.
-  if (sim.isNight() && !friend?.isPlayer && ground > safe + 1 && left > 2 && a.weapons.length > 1 && w.cover(a.x, a.z) > 0.5 && a.aggr < 0.85 && r() < 0.3) { a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 25 + r() * 30 }; return; }
+  if (sim.isNight() && !friend?.isPlayer && ground > safe + 1 && left > 2 && a.weapons.length > 1 && !party && w.cover(a.x, a.z) > 0.5 && a.aggr < 0.85 && r() < 0.3) { a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 25 + r() * 30 }; return; }
   // The patient ones settle into the undergrowth and wait for somebody to walk past.
   if (a.plan?.mode === 'lurk' && a.plan.until > sim.time && ground > safe) { a.crouch = true; return; }
   if ((a.trait === 'wary' || a.trait === 'opportunist') && a.weapons.length > 1 && !friend && left > 4 && w.cover(a.x, a.z) > 0.55 && r() < 0.12 && sim.time > (a.lurkAgain || 0)) { a.lurkAgain = sim.time + 60; a.crouch = true; a.plan = { mode: 'lurk', until: sim.time + 12 + r() * 16 }; return; }
@@ -175,6 +188,11 @@ export function act(sim, a, dt) {
       if (rest) { toward(f, d < w.reach + 1.1 ? -0.8 : 0.15); if (d > w.reach + 0.6) [tx, tz] = [tx * 0.4 - tz * a.side * 0.5, tz * 0.4 + tx * a.side * 0.5]; }
       else if (d > reach) { toward(f); run = d > 5 && a.stam > 25; }
       else { toward(f, d < 1.2 ? -0.5 : 0); const cx = (f.x - a.x) / (d || 1), cz = (f.z - a.z) / (d || 1); if (sim.time % 3.1 > 1.2) { tx -= cz * a.side * 0.5; tz += cx * a.side * 0.5; } }
+      // With a second weapon to fall back on, some will throw the one in hand.
+      if (w.toss && d > 4.5 && d < 12 && !rest && off < 0.15 && a.stam > 30 && sim.r() < dt * 0.35 && a.weapons.some(x => x !== a.weapon && x !== 'fists' && !WEAPONS[x].ammo) && !sim.world.walled(a, f)) {
+        const t = d / 32, err = (sim.diff.aim + 0.03) * H, yaw = Math.atan2(-(e.x + e.vx * t * 0.7 - a.x), -(e.z + e.vz * t * 0.7 - a.z)) + bell(sim) * err, rise = Math.atan2(f.y + (f.beast ? 0.5 : 1.05) - (a.y + 1.5) + 4.5 * t * t, d) + bell(sim) * err * 0.5;
+        sim.toss(a, { x: -Math.sin(yaw) * Math.cos(rise), y: Math.sin(rise), z: -Math.cos(yaw) * Math.cos(rise) });
+      }
       if (a.hurtT < dt * 1.5) { const x = sim.r(); if (x < 0.22) a.pause = 0.4 + sim.r() * 0.6; else if (x < 0.4 && a.stam > 35) { if (f.isPlayer && f.flurry > 1) sim.dodge(a, a.x - f.x, a.z - f.z); } else if (x < 0.55) a.waitT = Math.min(a.waitT, 0.12); }
       if (f.recoil > 0.3 && a.waitT > 0.25 * H) a.waitT = Math.max(0.12, sim.diff.react * H * 0.8); // see the opening, then take it
       if (!rest && d < reach + 0.35 && a.waitT <= 0 && off < 0.5 && !guarding && sim.swing(a)) {
