@@ -148,15 +148,22 @@ export class Person {
     const lift = Math.cos(this.phase) * dir, fold = go * (0.03 + dash * 0.14); to(this.legR.knee, 'x', -squat * 1.6 - Math.max(0, lift) * fold); to(this.legL.knee, 'x', -squat * 1.6 - Math.max(0, -lift) * fold);
     // Arms swing opposite the legs and flare away from the body at each end; a hand with a weapon in it swings less.
     const load = a.weapon === 'fists' ? 1 : 0.62, arc = go * (0.74 + dash * 0.4), breath = Math.sin(time * 1.9 + this.phase * 0.1) * (1 - go), flare = go * Math.sin(this.phase - 0.32 * dir) ** 2 * (0.02 + dash * 0.03);
-    // They trail the legs by a beat, which keeps the upper body loose.
-    const sa = Math.tanh(Math.sin(this.phase - 0.32 * dir) * 0.9) / Math.tanh(0.9), beat = Math.cos(this.phase * 2);
-    let r = -sa * arc * load + 0.06 + dash * 0.12 + breath * 0.03, l = sa * arc + 0.06 + dash * 0.12 + breath * 0.03, rz = 0.025 + flare * load + breath * 0.02, lz = -0.025 - flare - breath * 0.02, lean = -0.05 * go - 0.27 * dash, tw = s * go * (0.1 + dash * 0.06), quick = 0, sway = s * go * 0.06; const air = a.ground === false && !a.swimming && a.speed !== undefined;
+    // They trail the legs by a hair; the body itself stays quiet.
+    const sa = Math.tanh(Math.sin(this.phase - 0.14 * dir) * 0.9) / Math.tanh(0.9), beat = Math.cos(this.phase * 2);
+    let r = -sa * arc * load + 0.06 + dash * 0.12 + breath * 0.03, l = sa * arc + 0.06 + dash * 0.12 + breath * 0.03, rz = 0.025 + flare * load + breath * 0.02, lz = -0.025 - flare - breath * 0.02, lean = -0.05 * go - 0.27 * dash, tw = s * go * (0.03 + dash * 0.03), quick = 0, sway = s * go * 0.012; const air = a.ground === false && !a.climb && !a.swimming && a.speed !== undefined;
     if (air) {
       // Up: one knee drives and the far arm punches through. Down: arms out for balance, feet reaching for the ground.
       const v = a.vy || 0, up = Math.max(0, Math.min(1, (v + 1.5) / 5)), dn = 1 - up, wob = Math.sin(time * 7) * 0.09 * dn, mix = (x, y) => x * up + y * dn;
       to(this.legR, 'x', mix(1.05, 0.38 + wob)); to(this.legL, 'x', mix(-0.4, -0.16 - wob)); to(this.legR.knee, 'x', mix(-1.15, -0.4)); to(this.legL.knee, 'x', mix(-0.25, -0.3));
       r = mix(-0.75, 0.3 + wob) * load; l = mix(1.75, 0.3 - wob); rz = mix(0.12, 0.55 + wob); lz = mix(-0.1, -0.55 + wob); lean = mix(-0.16, 0.06); tw = 0.18 * up; this.drop = 0.07 + Math.min(0.24, Math.max(0, -v) * 0.021); this.sink = 0;
     } else if (this.drop > 0) { this.sink = (this.sink || 0) + dt; if (this.sink > 0.06) this.drop = Math.max(0, this.drop - dt * 1.1); lean -= this.drop * 0.7; const q = this.drop * 2.4 * (1 - go * 0.6); to(this.legR, 'x', s * amp + squat + tilt + q); to(this.legL, 'x', -s * amp + squat + tilt + q); to(this.legR.knee, 'x', -squat * 1.6 - q * 1.9); to(this.legL.knee, 'x', -squat * 1.6 - q * 1.9); rz += this.drop; lz -= this.drop; }
+    if (this.held) this.held.visible = !a.climb; if (this.off) this.off.visible = !a.climb;
+    if (a.climb) {
+      // Three points on the rock: one hand reaches while the opposite knee comes up, then the body rises past them. Over the lip, both hands press down and a knee swings up.
+      const q = a.climb.gone * 2.9, w = Math.sin(q), hang = 0.5 + 0.5 * Math.cos(q * 2), o = a.climb.over, kR = 0.75 - w * 0.6, kL = 0.75 + w * 0.6; this.drop = 0; tw = w * 0.1; sway = 0;
+      if (o > 0) { const m = Math.sin(Math.min(1, o) * Math.PI); r = l = 1.5 - o * 1.4; rz = 0.3; lz = -0.3; lean = -0.55 * m; to(this.legR, 'x', 1.5 * m); to(this.legR.knee, 'x', -1.7 * m); to(this.legL, 'x', -0.2); to(this.legL.knee, 'x', -0.3); }
+      else { r = 2.15 + w * 0.55; l = 2.15 - w * 0.55; rz = -0.1; lz = 0.1; lean = -0.06 - hang * 0.07; to(this.legR, 'x', kR); to(this.legL, 'x', kL); to(this.legR.knee, 'x', -kR * 1.5); to(this.legL.knee, 'x', -kL * 1.5); }
+    }
     if (a.crouch) lean = a.resting ? -0.25 : -0.5;
     if (a.work) { const q = Math.sin(time * 11) * 0.16; lean = -0.72; r = 1.25 + q; l = 1.25 - q; rz = -0.12; lz = 0.12; }
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
@@ -183,10 +190,10 @@ export class Person {
       this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 28); if (quick) this.armR.rotation.z += (rz - this.armR.rotation.z) * Math.min(1, dt * 26);
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
-    to(this.body, 'x', lean); if (quick) this.body.rotation.y += (tw - this.body.rotation.y) * Math.min(1, dt * 26); else to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8 + (air ? 0 : go * beat * 0.025));
+    to(this.body, 'x', lean); if (quick) this.body.rotation.y += (tw - this.body.rotation.y) * Math.min(1, dt * 26); else to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8 );
     // Shoulders roll over the planted foot; the head stays nearly level.
     { const z = air || a.swimming || a.crouch || a.dodge > 0 || a.attack ? 0 : sway; this.body.rotation.z += (z - this.body.rotation.z) * e; this.head.rotation.z = -this.body.rotation.z * 0.55; }
-    this.body.position.y += ((a.crouch ? 0.64 : 0.9) - (this.drop || 0) * (air ? 0 : 1) + (air || a.swimming ? 0 : go * (beat * 0.016 * (1 - dash) - beat * 0.034 * dash)) - this.body.position.y) * e;
+    this.body.position.y += ((a.crouch ? 0.64 : 0.9) - (this.drop || 0) * (air ? 0 : 1) + (air || a.swimming ? 0 : go * (beat * 0.006 * (1 - dash) - beat * 0.018 * dash)) - this.body.position.y) * e;
     if (this.held) {
       if (like(this.id) === 'spear' || like(this.id) === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
       if (bow) { this.held.rotation.x = -this.armL.rotation.x; poseBow(this.held, a); }

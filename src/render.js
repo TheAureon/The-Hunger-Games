@@ -51,6 +51,12 @@ function snagGeo() {
   return tris(p);
 }
 // A split boulder: a sphere with its faces knocked in.
+// A rough-sided outcrop with ledges to grip and a flat top, one unit across and one high.
+function cragGeo() {
+  const n = 11, rings = [[-0.7, 1.22], [0, 1.1], [0.24, 1.06], [0.29, 0.98], [0.55, 1.03], [0.6, 0.95], [0.86, 1], [1, 0.93]], j = (a, b) => ((Math.sin(a * 12.9 + b * 78.2) * 43758.5) % 1 + 1) % 1, at = (i, k) => { const [y, r] = rings[k], t = ((i % n) + (j(i % n, 1) - 0.5) * 0.5) / n * 6.2832, q = r * (0.93 + j(i % n, k > 5 ? 9 : k) * 0.12); return [Math.cos(t) * q, k > 0 && k < 7 ? y + (j(i % n, 3) - 0.5) * 0.09 : y, Math.sin(t) * q]; }, p = [];
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 7; k++) p.push(...at(i, k), ...at(i, k + 1), ...at(i + 1, k), ...at(i + 1, k), ...at(i, k + 1), ...at(i + 1, k + 1)); p.push(0, 1, 0, ...at(i + 1, 7), ...at(i, 7)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.filter((_, k) => k % 3 < 2), 2)); g.computeVertexNormals(); return g;
+}
 function rockGeo() { const g = new THREE.IcosahedronGeometry(1, 3), q = g.attributes.position; for (let i = 0; i < q.count; i++) { V.fromBufferAttribute(q, i); let m = 1; for (const [x, y, z, d] of [[1, 0.3, 0.2, 0.72], [-0.6, 0.7, 0.4, 0.7], [0.1, 0.5, -0.86, 0.74], [-0.7, -0.1, -0.7, 0.78], [0.3, 0.9, 0.3, 0.76], [0.2, 0, 0.98, 0.7]]) { const k = V.x * x + V.y * y + V.z * z; if (k > d) m = Math.min(m, d / k); } q.setXYZ(i, V.x * m, V.y * m, V.z * m); } g.computeVertexNormals(); return g; }
 
 // Something dropped on the ground, with a faint glint so it can be found in the dark.
@@ -260,6 +266,7 @@ export class View {
     this.inst(cyl, Z.trunk, cy, n => at(n, 0.6, 0.17, 1.6, 0.17)); this.inst(cone, leaf(Z.sapling[0]), cy, n => at(n, 3.1, 1.05, 4.6)); this.inst(cone, leaf(Z.sapling[1]), cy, n => at(n, 4.7, 0.72, 3.4, 0.72));
     this.inst(snag, Z.trunk, co, n => at(n, -0.1, 1.15, 1.25, 1.15, 0.05)); // dead trees, stripped and broken off
     this.inst(rock, Z.rock, by('rock'), n => at(n, 0.3, 1.15, 0.9, 0.95, 0.3));
+    this.inst(cragGeo(), Z.rock, w.crags, n => { V.set(n.x, n.y, n.z); Q.setFromEuler(E.set(0, n.rot, 0)); this.sc.set(n.r, n.h, n.r); });
     const tuft = new THREE.ConeGeometry(0.5, 1, 4, 1, true), P = this.plantMesh;
     P.fibre = [this.inst(tuft, '#d8d29a', by('fibre'), n => at(n, 0.7, 0.7, 1.6)), this.inst(tuft, '#c9b45c', by('fibre'), n => at(n, 0.45, 1.3, 0.9))];
     P.herb = [this.inst(ico, '#5b8f4e', by('herb'), n => at(n, 0.2, 0.42, 0.28)), this.inst(ico, '#7d7488', by('herb'), n => at(n, 0.48, 0.2, 0.26))];
@@ -405,6 +412,7 @@ export class View {
       }
       // Feet follow the lie of the land without popping over every bump.
       if (a.alive && a.ground && !a.swimming && this.rise > 1.8) { P.ry = P.ry === undefined || Math.abs(P.ry - a.y) > 0.6 ? a.y : P.ry + (a.y - P.ry) * (1 - Math.exp(-dt * 22)); r.position.y = P.ry; } else P.ry = undefined;
+      if (a.climb) { face = Math.atan2(a.x - a.climb.c.x, a.z - a.climb.c.z); roll = 0; if (a === s.player) this.facing = face; }
       r.rotation.set(0, face, roll, 'YXZ');
       if (r.visible) P.update(a, dt, t);
       const b = this.badges[i]; b.visible = a.alive && a !== s.player && s.allied(a, s.player) && s.player.alive; if (b.visible) { b.position.set(a.x, a.y + 2.35 + Math.sin(t * 3) * 0.06, a.z); b.rotation.y = t * 2; }
@@ -463,10 +471,11 @@ export class View {
     else if (mode === 'play' && this.first) cam.position.set(p.x, p.y + (p.crouch ? 1.12 : 1.64) + Math.sin(t * p.speed * 2.2) * 0.025 * Math.min(1, p.speed / 4), p.z);
     else {
       if (mode !== 'play') { this.yaw += dt * 0.12; cam.rotation.set(-0.3, this.yaw, 0, 'YXZ'); }
-      this.fx ??= p.x; const f = V.set(0, 0, -1).applyQuaternion(cam.quaternion), side = mode === 'play' ? 0.62 : 0; if (!this.eye || Math.hypot(this.eye.x - p.x, this.eye.z - p.z) > 6 || Math.abs(this.eye.y - p.y) > 5) this.eye = { x: p.x, y: p.y + 1.72, z: p.z };
+      this.fx ??= p.x; const f = V.set(0, 0, -1).applyQuaternion(cam.quaternion), K = p.climb?.c, kd = K ? Math.hypot(p.x - K.x, p.z - K.z) || 1 : 1; this.off = (this.off || 0) + ((K ? 0.75 : 0) - (this.off || 0)) * Math.min(1, dt * 10); if (K) this.offN = [(p.x - K.x) / kd, (p.z - K.z) / kd]; const side = mode === 'play' ? 0.62 * (1 - this.off / 0.75) : 0; if (!this.eye || Math.hypot(this.eye.x - p.x, this.eye.z - p.z) > 6 || Math.abs(this.eye.y - p.y) > 5) this.eye = { x: p.x, y: p.y + 1.72, z: p.z };
       // The camera trails a little behind, so starts, stops and jumps can be felt.
       const E = this.eye, ek = 1 - Math.exp(-dt * 60); E.x += (p.x - E.x) * ek; E.z += (p.z - E.z) * ek; E.y += (p.y + (p.crouch ? 1.3 : 1.72) - E.y) * (1 - Math.exp(-dt * 9)); const cy = E.y;
-      const px = E.x + Math.cos(this.yaw) * side, pz = E.z - Math.sin(this.yaw) * side; let d = mode === 'play' ? (s.player.drawing ? 2.5 : 5.7) : 6.5;
+      // On a rock face the view swings out from the wall, so the climber never fills it.
+      const [ox, oz] = this.offN || [0, 0], px = E.x + Math.cos(this.yaw) * side + ox * this.off, pz = E.z - Math.sin(this.yaw) * side + oz * this.off; let d = mode === 'play' ? (s.player.drawing ? 2.5 : 5.7) : 6.5;
       for (let q = 0.4; q < d; q += 0.3) if (cy - f.y * q < s.world.height(px - f.x * q, pz - f.z * q) + 0.25 || s.world.near(px - f.x * q, pz - f.z * q).some(c => c.r > 0.65 && c.top > cy - f.y * q - 0.3 && Math.hypot(c.x - px + f.x * q, c.z - pz + f.z * q) < c.r + 0.2)) { d = Math.max(0.6, q - 0.3); break; }
       this.cd = Math.min(d, (this.cd ?? d) + dt * 5); if (d < this.cd) this.cd = d;
       cam.position.set(px - f.x * this.cd, Math.max(cy - f.y * this.cd, s.sea + 0.25, s.world.height(px - f.x * this.cd, pz - f.z * this.cd) + 0.25), pz - f.z * this.cd);

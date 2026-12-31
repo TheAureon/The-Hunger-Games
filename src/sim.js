@@ -114,6 +114,7 @@ export class Sim {
   // ---- movement -------------------------------------------------------------
   // dx,dz is a direction of length 0..1; run is sprint.
   move(a, dx, dz, run, dt) {
+    if (a.climb) return this.stepClimb(a, dx, dz, dt);
     const w = this.world, ground = w.height(a.x, a.z), depth = this.sea - ground;
     a.swimming = depth > 1.25;
     let sp = 0, wx = 0, wz = 0;
@@ -136,13 +137,37 @@ export class Sim {
     a.speed = sp;
     for (const c of w.near(a.x, a.z)) {
       const ox = a.x - c.x, oz = a.z - c.z, d = Math.hypot(ox, oz), m = c.r + 0.4;
-      if (d < m && a.y < c.top) { const k = d || 1; a.x = c.x + (ox / k) * m; a.z = c.z + (oz / k) * m; }
+      if (d < m && a.y < (c.climb ? c.top - 0.35 : c.top)) { const k = d || 1; a.x = c.x + (ox / k) * m; a.z = c.z + (oz / k) * m; }
     }
     const rr = Math.hypot(a.x, a.z); if (rr > 205) { a.x *= 205 / rr; a.z *= 205 / rr; }
-    const floor = Math.max(w.height(a.x, a.z), this.sea - 1.25);
+    const floor = Math.max(w.footing(a.x, a.z, a.y), this.sea - 1.25);
     a.vy -= 20 * dt; a.y += a.vy * dt;
     a.ground = a.y <= floor + 0.02 || (a.vy <= 0 && a.y < floor + 0.35);
     if (a.ground) { if (a.vy < -12.5 && !a.swimming) { this.breakLeg(a); this.wither(a, (-a.vy - 10) * 4, 'a fall'); } a.y = floor; a.vy = 0; }
+  }
+  // ---- climbing -------------------------------------------------------------
+  // The outcrop someone could get hold of: close by, in front of them, and higher than they can step.
+  hold(a) {
+    if (a.climb || a.attack || a.leg > 0 || a.stam < 10 || a.rooted > 0 || a.dodge > 0 || a.crouch && a.resting) return null;
+    return this.world.near(a.x, a.z).find(c => c.climb && c.top - a.y > 0.5 && Math.hypot(c.x - a.x, c.z - a.z) < c.r + 0.95 && Math.abs(angDiff(yawTo(a, c), a.yaw)) < 1.1) || null;
+  }
+  climb(a) {
+    const c = this.hold(a); if (!c) return false;
+    a.climb = { c, over: 0, gone: 0 }; a.blocking = false; a.drawing = false; a.draw = 0; a.work = null; a.crouch = false; a.mx = a.mz = a.vy = 0; a.push = null; a.ground = false; this.emit('climb', { a }); return true;
+  }
+  letGo(a, kick = 0) { const c = a.climb?.c; if (!c) return; const d = Math.hypot(a.x - c.x, a.z - c.z) || 1; a.climb = null; a.mx = ((a.x - c.x) / d) * kick; a.mz = ((a.z - c.z) / d) * kick; a.vy = kick ? 5 : 0; }
+  // Into the rock is up, away from it is down, and sideways works round it.
+  stepClimb(a, dx, dz, dt) {
+    const k = a.climb, c = k.c; let nx = a.x - c.x, nz = a.z - c.z; const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d; a.speed = 0; a.vy = 0; a.ground = false; a.swimming = false;
+    if (k.over > 0) { // pulling up over the lip
+      k.over = Math.min(1, k.over + dt / 0.38); const u = Math.min(1, dt * 9); a.y += (c.top - a.y) * Math.min(1, dt * 16); const to = Math.max(0, c.r - 0.55), m = d + (to - d) * u; a.x = c.x + nx * m; a.z = c.z + nz * m;
+      if (k.over >= 1) { a.climb = null; a.y = c.top; a.ground = true; } return;
+    }
+    const up = -(dx * nx + dz * nz), side = dx * -nz + dz * nx, v = up > 0.1 ? 2.3 * up : up < -0.1 ? 2.8 * up : 0, w = Math.abs(side) > 0.3 ? side * 1.5 : 0;
+    const R = c.r + 0.42, m = d + (R - d) * Math.min(1, dt * 14), t = (w * dt) / R, cs = Math.cos(t), sn = Math.sin(t); [nx, nz] = [nx * cs - nz * sn, nx * sn + nz * cs];
+    a.x = c.x + nx * m; a.z = c.z + nz * m; a.y += v * dt; k.gone += (Math.abs(v) + Math.abs(w)) * dt; if (!a.isPlayer) a.yaw = Math.atan2(nx, nz);
+    a.stam = Math.max(0, a.stam - (v || w ? 9 : 3) * dt); const g = this.world.height(a.x, a.z);
+    if (a.y >= c.top - 0.7 && up > 0.1) k.over = 0.01; else if (a.y <= g) { a.y = g; if (v < 0) { a.climb = null; a.ground = true; } } else if (a.stam <= 0 || a.hurtT < 0.1) this.letGo(a);
   }
   breakLeg(a) { if (a.leg <= 0) this.emit('leg', { a }); a.leg = 45; }
   // Each jump straight after another costs more, and four in a row leaves you winded.
@@ -163,7 +188,7 @@ export class Sim {
   // ---- combat ---------------------------------------------------------------
   swing(a) {
     const w = WEAPONS[a.weapon];
-    if (a.attack || a.recoil > 0 || w.ranged || a.stam < w.stam * 0.6) return false;
+    if (a.climb || a.attack || a.recoil > 0 || w.ranged || a.stam < w.stam * 0.6) return false;
     const chain = this.time - a.lastSwing < w.dur + 0.4; a.combo = chain ? (a.combo + 1) % 3 : 0; a.flurry = chain ? a.flurry + 1 : 0; a.lastSwing = this.time; a.spent = w.dur + 0.35;
     a.stam = Math.max(0, a.stam - w.stam); a.blocking = false;
     // A swing thrown at a sprint or in mid-air carries the body with it and lands harder.
@@ -224,7 +249,7 @@ export class Sim {
   }
   // Throws the weapon in hand. It leaves you without it until you fetch it.
   toss(a, dir) {
-    const id = a.weapon, w = WEAPONS[id]; if (!w.toss || !dir || a.attack || a.swimming || a.stam < 8) return false;
+    const id = a.weapon, w = WEAPONS[id]; if (!w.toss || !dir || a.climb || a.attack || a.swimming || a.stam < 8) return false;
     a.weapons = a.weapons.filter(x => x !== id); if (a.hot) a.hot = a.hot.map(x => (x === id ? null : x));
     a.weapon = a.weapons.filter(x => !WEAPONS[x].ammo).at(-1) || 'fists'; a.stam -= 8; a.combo = 0;
     this.arrows.push({ x: a.x + dir.x * 0.6, y: a.y + 1.5, z: a.z + dir.z * 0.6, vx: dir.x * 32, vy: dir.y * 32, vz: dir.z * 32, by: a, kind: id, toss: true, dmg: w.toss, t: 0, from: { x: a.x, z: a.z } });
@@ -236,7 +261,7 @@ export class Sim {
   }
   shoot(a, dir, charge) {
     const w = WEAPONS[a.weapon], ammo = w.ammo;
-    if (!ammo || !(a.inv[ammo] > 0) || a.attack) return false;
+    if (!ammo || !(a.inv[ammo] > 0) || a.climb || a.attack) return false;
     a.inv[ammo]--; a.stam = Math.max(0, a.stam - 5);
     const dart = ammo === 'darts', v = dart ? 24 + 8 * charge : 26 + 26 * charge;
     this.arrows.push({ x: a.x + dir.x * 0.6, y: a.y + 1.5, z: a.z + dir.z * 0.6, vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, by: a, kind: a.weapon, dmg: dart ? w.dmg : 12 + 24 * charge, t: 0, from: { x: a.x, z: a.z } });
@@ -404,7 +429,7 @@ export class Sim {
   }
   // Called every step that someone keeps at it. Moving off, fighting or being hit starts it over.
   reach(a, dt) {
-    if (a.useCd > 0 || a.hurtT < 0.35 || a.attack || a.drawing || a.blocking || a.dodge > 0) { a.work = null; return null; }
+    if (a.climb || a.useCd > 0 || a.hurtT < 0.35 || a.attack || a.drawing || a.blocking || a.dodge > 0) { a.work = null; return null; }
     const i = this.interactable(a); if (!i) { a.work = null; return null; }
     const dur = this.grabTime(a, i);
     if (dur > 0) {
@@ -635,6 +660,9 @@ export class Sim {
     const ranged = WEAPONS[a.weapon].ranged;
     a.blocking = i.block && !ranged && !a.attack && a.recoil <= 0 && a.stam > 5 && !a.swimming;
     const s = Math.sin(i.yaw), c = Math.cos(i.yaw);
+    // On the rock: move to climb, jump to push off. Facing one, jump takes hold of it.
+    if (a.climb ? i.jump && !a.climb.over : i.jump && this.climb(a)) { if (a.climb?.gone > 0 || a.climb?.held) this.letGo(a, 5); i = { ...i, jump: false }; }
+    if (a.climb) { a.climb.held = true; a.blocking = false; a.crouch = false; this.move(a, i.x * c + i.z * s, -i.x * s + i.z * c, false, dt); if (!this.world.yard) this.stepBody(a, dt); return; }
     // A jump pressed just before landing still counts, and so does one just after stepping off an edge.
     a.air = a.ground ? 0 : (a.air || 0) + dt; if (i.jump) a.leap = 0.14; else a.leap = (a.leap || 0) - dt;
     if (a.leap > 0) { const edge = !a.ground && a.air < 0.1 && a.vy <= 0; if (edge) a.ground = true; if (this.jump(a)) { a.leap = 0; a.air = 1; } else if (edge) a.ground = false; }
@@ -724,7 +752,7 @@ export class Sim {
       if (b.kind === 'stalker' && prey && b.cd > 0.55) { go = { x: b.x * 2 - prey.x + 1, z: b.z * 2 - prey.z }; sp = 4; }
       b.yaw += angDiff(yawTo(b, go), b.yaw) * Math.min(1, dt * 6);
       if (b.rooted > 0) sp = 0;
-      if (prey && dist(prey, b) < K.reach && b.cd <= 0 && b.rooted <= 0) { b.cd = K.cd; b.snap = this.time; this.damage(prey, K.dmg, b, b.kind); }
+      if (prey && Math.abs(prey.y - b.y) < 1.9 && dist(prey, b) < K.reach && b.cd <= 0 && b.rooted <= 0) { b.cd = K.cd; b.snap = this.time; this.damage(prey, K.dmg, b, b.kind); }
       else if (!prey || dist(prey, b) > K.reach * 0.8 || b.cd > 0.55) { b.speed = sp; b.x -= Math.sin(b.yaw) * sp * dt; b.z -= Math.cos(b.yaw) * sp * dt; }
       for (const c of this.world.near(b.x, b.z)) { const d = Math.hypot(b.x - c.x, b.z - c.z), m = c.r + 0.8; if (d < m) { b.x = c.x + ((b.x - c.x) / (d || 1)) * m; b.z = c.z + ((b.z - c.z) / (d || 1)) * m; } }
       b.y = this.world.height(b.x, b.z);

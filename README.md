@@ -8,7 +8,7 @@ An original single-player survival-arena game for the browser. Twenty-four fight
 
 | Key | Action |
 | --- | --- |
-| WASD, Shift, Space, C | Move, sprint, jump, crouch |
+| WASD, Shift, Space, C | Move, sprint, jump, crouch. Facing a rock outcrop, Space takes hold: W up, S down, Space again pushes off |
 | Left mouse | Attack; hold for a heavy blow, or to draw a bow. Attack while sprinting or jumping for a harder, lunging blow |
 | X | Dodge |
 | G | Throw your knife, hatchet, spear or trident |

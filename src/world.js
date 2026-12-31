@@ -42,7 +42,7 @@ export class World {
       if (yard === 'hall') y = Math.max(Math.abs(x), Math.abs(z)) < 25 ? 4 : 14;
       this.h[j * (N + 1) + i] = y;
     }
-    this.colliders = []; this.fins = [];
+    this.colliders = []; this.fins = []; this.crags = [];
     this.grid = new Map();
     this.nodes = [];    // gatherable things
     this.crates = [];
@@ -88,6 +88,21 @@ export class World {
     const k = `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
     if (!this.grid.has(k)) this.grid.set(k, []);
     this.grid.get(k).push(c);
+  }
+  // Outcrops of rock to climb: a way out of trouble, a view, and now and then a crate on top.
+  raiseCrags() {
+    for (let i = 0; i < 16; i++) {
+      let s; for (let t = 0; t < 30; t++) { s = this.spot(5, 30, 4); if (this.slope(s.x, s.z) < 0.3 && Math.hypot(s.x, s.z) > 24 && (!this.hub || Math.hypot(s.x - this.hub.x, s.z - this.hub.z) > 40)) break; s = null; }
+      if (!s) continue;
+      const h = 2.5 + this.r() * 0.9, r = 1.9 + this.r() * 1.1; this.addCollider(s.x, s.z, r, h); const c = this.colliders.at(-1); c.climb = true;
+      this.crags.push({ x: s.x, z: s.z, y: s.y, r, h, rot: this.r() * 6.28 });
+      if (i % 3 === 0) { this.crate(s.x, s.z, 2); this.crates.at(-1).y = c.top; }
+    }
+  }
+  // What is underfoot: the ground, or the top of an outcrop for someone already up there.
+  footing(x, z, y) {
+    let g = this.height(x, z); if (this.crags.length) for (const c of this.near(x, z)) if (c.climb && y > c.top - 0.4 && c.top > g && Math.hypot(c.x - x, c.z - z) < c.r + 0.15) g = c.top;
+    return g;
   }
   near(x, z) {
     const out = [], a = Math.floor(x / 8), b = Math.floor(z / 8);
@@ -182,6 +197,7 @@ export class World {
     // Loose supplies: a scatter around it, and more lying about the woods.
     for (let i = 0; i < 18; i++) this.drop(...at(this.r() * 6.283, 14 + this.r() * 8));
     for (let i = 0; i < 46; i++) { const q = this.spot(3, 32, 1); this.drop(q.x, q.z); }
+    this.raiseCrags();
   }
   // Where the hatches open: an even circle, everyone the same distance from the middle.
   hatch(n) { const h = this.hub, a = h.turn + 0.13 + n * Math.PI / 12, r = 27; return { x: h.x + Math.sin(a) * r, z: h.z + Math.cos(a) * r }; }

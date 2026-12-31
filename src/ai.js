@@ -255,6 +255,9 @@ export function act(sim, a, dt) {
   if (face === null && moving) face = Math.atan2(-tx, -tz);
   // Turning takes time, and once a swing has begun there is little steering it.
   if (face !== null) { const cap = sim.diff.turn * dt * (a.attack ? 0.22 : a.drawing ? 0.6 : 1), t = angDiff(face, a.yaw) * Math.min(1, dt * 9); a.yaw += Math.max(-cap, Math.min(cap, t)); }
+  // Someone, or something, worth having is up on the rocks: go up after it.
+  const aim = p.foe || p.to; if (a.climb) { const c = a.climb.c, q = dist(a, c) || 1; tx = (c.x - a.x) / q; tz = (c.z - a.z) / q; a.attack = null; }
+  else if (aim && aim.y - a.y > 1.4 && p.mode !== 'flee') { const c = sim.world.near(aim.x, aim.z).find(o => o.climb && Math.hypot(o.x - aim.x, o.z - aim.z) < o.r + 0.6); if (c && dist(a, c) < c.r + 0.95 && a.stam > 35) { a.yaw = yawTo(a, c); sim.climb(a); } }
   sim.move(a, tx, tz, run, dt);
   // Hop low ledges now and then when stuck on them.
   if (a.detour > 0.65 && sim.r() < 0.3) sim.jump(a);

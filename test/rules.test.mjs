@@ -214,3 +214,11 @@ console.log('ok');
   go(6, { z: -1, run: true }); assert(p.speed > 7.5, 'full sprint within a tenth of a second'); go(8, { z: 1, run: true }); assert(p.mz > 7, 'turns straight round'); go(5, {}); assert.equal(p.speed, 0);
   go(1, { jump: true }); assert(!p.ground); let n = 0; while (!(p.vy < 0 && p.y < 10.7) && n++ < 90) go(1, {}); go(1, { jump: true }); go(8, {}); assert(!p.ground && p.y > 10, 'an early jump press still counts');
 }
+{ // Climbing: take hold with jump, climb with W, stand on top, tire on the way, push off, and rivals follow
+  const s = new Sim({ seed: 6 }), p = s.player, f = s.actors[1], c = s.world.colliders.find(o => o.climb); assert(c && s.world.crags.length > 5); s.sea = -5; s.beasts.length = 0; s.actors.length = 2;
+  const foot = a => { a.z = c.z; a.x = c.x + c.r + 0.5; a.y = s.world.height(a.x, a.z); a.ground = true; a.vy = a.mx = a.mz = 0; a.climb = null; a.stam = 100; }, go = (n, o = {}) => { for (let i = 0; i < n; i++) s.stepPlayer(p, { x: 0, z: 0, yaw: Math.PI / 2, ...o }, 1 / 60); };
+  foot(p); go(1, { jump: true }); assert(p.climb, 'takes hold'); for (let n = 0; p.climb && n < 300; n++) go(1, { z: -1 }); go(12); assert(!p.climb && p.ground && Math.abs(p.y - c.top) < 0.01 && p.stam < 100, 'stands on top'); go(60); assert(Math.abs(p.y - c.top) < 0.01);
+  const swing = p.y; f.x = c.x + c.r + 0.5; f.z = c.z; foot(f); f.yaw = Math.PI / 2; assert(s.climb(f)); for (let i = 0; i < 240 && f.climb; i++) s.move(f, -1, 0, false, 1 / 60); assert(Math.abs(f.y - swing) < 0.01, 'rivals climb too');
+  foot(p); go(1, { jump: true }); go(20, { z: -1 }); assert(p.climb); go(1, { jump: true }); assert(!p.climb && p.mx > 3, 'pushes off');
+  foot(p); go(1, { jump: true }); go(20, { z: -1 }); p.stam = 0.05; go(2, { z: -1 }); assert(!p.climb, 'too tired to hold on');
+}
