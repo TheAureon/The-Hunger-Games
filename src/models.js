@@ -82,14 +82,14 @@ export class Person {
     r.add(b); b.position.y = 0.9;
     // Squared off: sides run nearly straight and corners are only just clipped.
     const block = (o, [w1, d1, w0, d0, y, c], ...rest) => { const k = 0.72, w = (w1 + w0) / 2, d = (d1 + d0) / 2, f = (v, m) => +(v + (m - v) * k).toFixed(4); return slab(o, [f(w1, w), f(d1, d), f(w0, w), f(d0, d), y, Math.min(c, 0.012)], ...rest); };
-    // Conquest's fighters are cut from slabs: a wedge of a chest on a narrow waist, a hewn head, heavy gloves and boots.
-    block(b, [0.56, 0.28, 0.48, 0.265, 0.42, 0.045], coat, 0, 0.39, 0); block(b, [0.48, 0.265, 0.52, 0.3, 0.26, 0.04], coat, 0, 0.03, 0);
-    block(b, [0.5, 0.282, 0.5, 0.282, 0.07, 0.04], strap, 0, 0.165, 0); block(b, [0.1, 0.02, 0.07, 0.02, 0.38, 0.004], dark, 0, 0.38, -0.132).rotation.x = -0.05;
+    // Conquest's fighters are cut from slabs: a straight-sided coat with a belt, pouches and a strap across the chest, and a hewn head.
+    block(b, [0.52, 0.28, 0.52, 0.28, 0.7, 0.01], coat, 0, 0.25, 0);
+    block(b, [0.532, 0.292, 0.532, 0.292, 0.07, 0.01], strap, 0, 0.165, 0); block(b, [0.1, 0.02, 0.1, 0.02, 0.4, 0.004], dark, 0, 0.4, -0.136); block(b, [0.055, 0.02, 0.055, 0.02, 0.52, 0.004], strap, 0.02, 0.39, -0.143).rotation.z = 0.72;
     for (const x of [-0.14, 0.14]) block(b, [0.11, 0.06, 0.11, 0.06, 0.12, 0.012], strap, x, 0.08, -0.15);
     this.packs = [[0.26, 0.26, 0.11], [0.33, 0.38, 0.15], [0.4, 0.5, 0.19]].map(([w, h, d], k) => { const q = new THREE.Group(); b.add(q); block(q, [w * 0.85, d, w, d, h, 0.025], '#2a2b26', 0, 0.38, 0.13 + d / 2); block(q, [w * 0.7, 0.05, w * 0.7, 0.05, h * 0.35, 0.01], '#34342d', 0, 0.3, 0.14 + d); if (k) block(q, [w + 0.06, 0.1, w + 0.06, 0.1, 0.1, 0.025], '#3d3c33', 0, 0.42 + h / 2, 0.2); q.visible = false; return q; });
-    this.wool = new THREE.Group(); b.add(this.wool); block(this.wool, [0.6, 0.32, 0.45, 0.28, 0.44, 0.05], '#45423a', 0, 0.38, 0); block(this.wool, [0.45, 0.29, 0.54, 0.34, 0.36, 0.05], '#45423a', 0, -0.02, 0); block(this.wool, [0.34, 0.3, 0.42, 0.34, 0.1, 0.05], '#8a8577', 0, 0.62, 0); this.wool.visible = false;
-    this.vest = block(b, [0.59, 0.31, 0.43, 0.27, 0.38, 0.05], '#4d5657', 0, 0.4, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.visible = false;
-    this.gore = [[-0.1, 0.44, 0.13], [0.11, 0.3, 0.1], [0.06, 0.53, 0.08]].map(([x, y, q]) => { const m = block(b, [q * 0.7, 0.012, q, 0.012, q * 1.3, 0.004], '#3d0f0c', x, y, -0.139, { roughness: 0.35 }); m.rotation.x = -0.06; m.visible = false; return m; });
+    this.wool = new THREE.Group(); b.add(this.wool); block(this.wool, [0.56, 0.325, 0.56, 0.325, 0.8, 0.01], '#45423a', 0, 0.21, 0); block(this.wool, [0.34, 0.3, 0.42, 0.34, 0.1, 0.05], '#8a8577', 0, 0.62, 0); this.wool.visible = false;
+    this.vest = block(b, [0.545, 0.32, 0.545, 0.32, 0.4, 0.01], '#4d5657', 0, 0.4, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.visible = false;
+    this.gore = [[-0.1, 0.44, 0.13], [0.11, 0.3, 0.1], [0.06, 0.53, 0.08]].map(([x, y, q]) => { const m = block(b, [q * 0.7, 0.012, q, 0.012, q * 1.3, 0.004], '#3d0f0c', x, y, -0.15, { roughness: 0.35 }); m.visible = false; return m; });
     // The head narrows to a hard jaw, with a ledge of brow over slit eyes and a stripe of the fighter's own colour.
     const h = (this.head = new THREE.Group()); h.position.y = 0.79; b.add(h);
     block(h, [0.13, 0.13, 0.15, 0.15, 0.12, 0.03], skin, 0, -0.14, 0.01); block(h, [0.27, 0.27, 0.28, 0.28, 0.16, 0.055], skin, 0, 0.07, 0); block(h, [0.28, 0.28, 0.17, 0.21, 0.12, 0.05], skin, 0, -0.07, -0.008);
