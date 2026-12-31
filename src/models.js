@@ -128,7 +128,11 @@ export class Person {
     // Heavy, even strides whose pace follows the ground speed. go is how much of a stride is showing, dash how much of it
     // is a sprint. The swing is a plain wave, a touch fuller at the ends, so limbs never snap through the middle.
     const slew = (v, w, k) => v + (w - v) * Math.min(1, dt * k); this.go = slew(this.go || 0, Math.min(1, a.speed / 3), a.speed > 0.5 ? 13 : 17); this.dash = slew(this.dash || 0, Math.max(0, Math.min(1, (a.speed - 5) / 2)), 9);
-    this.phase += dt * Math.min(a.speed * 1.9, 7.6 + this.dash * 2.6);
+    // The hips turn towards where the feet are going, and the stride runs backwards when backing away.
+    const going = a.speed > 0.6 && a.mx !== undefined && Math.hypot(a.mx, a.mz) > 0.4; let rel = 0; if (going) { rel = Math.atan2(-a.mx, -a.mz) - this.root.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); const m = Math.abs(rel); if (this.rev ? m < 1.35 : m > 1.8) this.rev = !this.rev; if (this.rev) rel -= Math.sign(rel) * Math.PI; } else this.rev = false;
+    const dir = this.rev ? -1 : 1; this.hip = slew(this.hip || 0, a.attack?.kick || a.ground === false ? 0 : Math.max(-0.95, Math.min(0.95, rel)), 16); for (const q of [this.legR, this.legL]) { q.rotation.order = 'YXZ'; q.rotation.y = this.hip; }
+    if (this.go < 0.04) this.phase = 0; // every start leads with the same clean step
+    this.phase += dir * dt * Math.min(a.speed * 1.9, 7.6 + this.dash * 2.6);
     const wave = Math.sin(this.phase), s = Math.tanh(wave * 0.9) / Math.tanh(0.9), go = this.go, dash = this.dash, amp = go * (0.62 + dash * 0.33), e = 1 - Math.exp(-dt * 30);
     const to = (o, k, v) => { o.rotation[k] += (v - o.rotation[k]) * e; };
     if (!a.alive) {
@@ -138,7 +142,7 @@ export class Person {
     }
     const squat = a.crouch ? 0.85 : 0; to(this.legR, 'x', s * amp + squat); to(this.legL, 'x', -s * amp + squat);
     // The trailing leg folds a little as it comes through.
-    const lift = Math.cos(this.phase), fold = go * (0.08 + dash * 0.34); to(this.legR.knee, 'x', -squat * 1.6 - Math.max(0, lift) * fold); to(this.legL.knee, 'x', -squat * 1.6 - Math.max(0, -lift) * fold);
+    const lift = Math.cos(this.phase) * dir, fold = go * (0.08 + dash * 0.34); to(this.legR.knee, 'x', -squat * 1.6 - Math.max(0, lift) * fold); to(this.legL.knee, 'x', -squat * 1.6 - Math.max(0, -lift) * fold);
     // Arms swing opposite the legs and flare away from the body at each end; a hand with a weapon in it swings less.
     const load = a.weapon === 'fists' ? 1 : 0.62, arc = go * (0.6 + dash * 0.38), breath = Math.sin(time * 1.9 + this.phase * 0.1) * (1 - go), flare = go * s * s * (0.08 + dash * 0.2);
     let r = -s * arc * load + 0.06 + dash * 0.12 + breath * 0.03, l = s * arc + 0.06 + dash * 0.12 + breath * 0.03, rz = 0.07 + flare * load + breath * 0.02, lz = -0.07 - flare - breath * 0.02, lean = -0.05 * go - 0.13 * dash, tw = s * go * (0.05 + dash * 0.05), quick = 0, sway = s * go * 0.045; const air = a.ground === false && !a.swimming && a.speed !== undefined;

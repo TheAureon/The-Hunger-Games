@@ -125,12 +125,12 @@ export class Sim {
       if (a.attack && !WEAPONS[a.weapon].ranged) sp *= a.attack.charge > 0 && !a.attack.hit ? 0.55 : a.attack.dur > 0.8 ? 0.65 : 0.82; if (a.work) sp = Math.min(sp, 1.2); if (a.leg > 0) sp *= 0.7; if (a.swimming) sp = 2.6; else if (depth > 0.4) sp *= 0.65;
       if (!a.swimming && w.arena.mire) sp *= 1 - 0.45 * w.mire(a.x, a.z);
       const rise = (w.height(a.x + dx, a.z + dz) - ground);
-      if (!a.swimming && rise > 0) sp *= Math.max(0.4, 1 - rise * 0.45);
+      if (!a.swimming && rise > 0.3) sp *= Math.max(0.5, 1 - (rise - 0.3) * 0.55); // only real climbs slow you, not every bump
       if (canRun) { a.stam -= (a.calling === 'diver' ? 8 : 12) * dt; if (a.stam <= 1) a.tired = 1.5; }
       wx = dx * sp; wz = dz * sp;
     }
-    // Bodies have weight: speed builds and bleeds off, and there is little steering in the air.
-    { const ex = wx - (a.mx || 0), ez = wz - (a.mz || 0), gap = Math.hypot(ex, ez), k = Math.min(1, ((a.ground === false && !a.swimming ? 11 : a.rooted > 0 ? 70 : a.isPlayer ? 50 : 60) * dt) / (gap || 1)); a.mx = (a.mx || 0) + ex * k; a.mz = (a.mz || 0) + ez * k; a.x += a.mx * dt; a.z += a.mz * dt; sp = Math.hypot(a.mx, a.mz); if (sp < 0.05) sp = 0; }
+    // The player answers the keys almost at once, and can still steer in the air. Rivals build up speed.
+    { const ex = wx - (a.mx || 0), ez = wz - (a.mz || 0), gap = Math.hypot(ex, ez), k = Math.min(1, ((a.ground === false && !a.swimming ? (a.isPlayer ? 30 : 11) : a.rooted > 0 ? 70 : a.isPlayer ? 130 : 60) * dt) / (gap || 1)); a.mx = (a.mx || 0) + ex * k; a.mz = (a.mz || 0) + ez * k; a.x += a.mx * dt; a.z += a.mz * dt; sp = Math.hypot(a.mx, a.mz); if (sp < 0.05) sp = 0; }
     if (a.dodge > 0) { a.x += a.dodgeDir[0] * 11 * dt; a.z += a.dodgeDir[1] * 11 * dt; sp = 6; }
     if (a.push) { a.x += a.push[0] * dt; a.z += a.push[1] * dt; a.push[0] *= 1 - 9 * dt; a.push[1] *= 1 - 9 * dt; if (Math.hypot(...a.push) < 0.2) a.push = null; }
     a.speed = sp;
@@ -635,7 +635,9 @@ export class Sim {
     const ranged = WEAPONS[a.weapon].ranged;
     a.blocking = i.block && !ranged && !a.attack && a.recoil <= 0 && a.stam > 5 && !a.swimming;
     const s = Math.sin(i.yaw), c = Math.cos(i.yaw);
-    if (i.jump) this.jump(a);
+    // A jump pressed just before landing still counts, and so does one just after stepping off an edge.
+    a.air = a.ground ? 0 : (a.air || 0) + dt; if (i.jump) a.leap = 0.14; else a.leap = (a.leap || 0) - dt;
+    if (a.leap > 0) { const edge = !a.ground && a.air < 0.1 && a.vy <= 0; if (edge) a.ground = true; if (this.jump(a)) { a.leap = 0; a.air = 1; } else if (edge) a.ground = false; }
     if (i.toss) this.toss(a, i.aim);
     if (ranged) {
       if (i.fire && a.inv[WEAPONS[a.weapon].ammo] > 0 && !a.attack && !a.swimming) { a.drawing = true; a.draw = Math.min(1, a.draw + dt / (a.weapon === 'darts' ? 0.35 : a.calling === 'fowler' ? 0.65 : 0.95)); }

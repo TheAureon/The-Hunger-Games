@@ -130,9 +130,9 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const h = s.world.hub, c = s.world.cover(h.x + 20, h.z); assert(c > 0 && c < 0.55);
   const night = [...Array(1000)].map((_, i) => { s.time = i; return s.isNight(); }); assert(night.includes(true) && !night[200] && !night[500], 'night falls and lifts within a two-day match');
 }
-{ // Bodies take a moment to reach a sprint and to stop, and a running blow lands harder than a standing one
+{ // Bodies take only a moment to reach a sprint and to stop, and a running blow lands harder than a standing one
   const s = new Sim({ seed: 5 }), p = s.player, t = s.actors[1]; s.world.colliders.length = 0; s.world.grid.clear(); Object.assign(p, { x: s.world.hub.x + 20, z: s.world.hub.z, stam: 100 }); p.y = s.world.height(p.x, p.z);
-  s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 0 && p.speed < 2); for (let i = 0; i < 40; i++) s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 7);
+  s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 0 && p.speed < 3); for (let i = 0; i < 40; i++) s.move(p, 0, 1, true, 1 / 60); assert(p.speed > 7);
   p.weapons.push('cutlass'); p.weapon = 'cutlass'; assert(s.swing(p) && p.attack.leap); p.attack = null; p.push = null; for (let i = 0; i < 40; i++) s.move(p, 0, 0, false, 1 / 60); assert.equal(p.speed, 0); p.lastSwing = -9; assert(s.swing(p) && !p.attack.leap);
 }
 { // The wave fight runs from one opponent up to three, then pays out; losing ends it
@@ -208,3 +208,9 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   { const [s, p, t] = pair(); t.weapons.push('bow'); t.inv = { food: 2 }; s.actors.push(s.actors[1]); s.kill(t, p, 'cutlass'); const c = s.world.crates; assert.deepEqual(c.filter(o => o.kind === 'drop').map(o => o.weapon).sort(), ['bow', 'cutlass']); assert.equal(c.find(o => o.kind === 'pack').inv.food, 2); }
 }
 console.log('ok');
+{ // Controls: quick to start, turn and stop, steady over bumps, and forgiving about when jump is pressed
+  const s = new Sim({ seed: 4 }), p = s.player; s.world.height = () => 10; s.sea = 0; s.world.near = () => []; s.actors.length = 1; s.beasts.length = 0; p.x = p.z = 0; p.y = 10; p.ground = true; p.stam = 100;
+  const go = (n, o) => { for (let i = 0; i < n; i++) s.stepPlayer(p, { x: 0, z: 0, yaw: 0, ...o }, 1 / 60); };
+  go(6, { z: -1, run: true }); assert(p.speed > 7.5, 'full sprint within a tenth of a second'); go(8, { z: 1, run: true }); assert(p.mz > 7, 'turns straight round'); go(5, {}); assert.equal(p.speed, 0);
+  go(1, { jump: true }); assert(!p.ground); let n = 0; while (!(p.vy < 0 && p.y < 10.7) && n++ < 90) go(1, {}); go(1, { jump: true }); go(8, {}); assert(!p.ground && p.y > 10, 'an early jump press still counts');
+}
