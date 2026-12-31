@@ -306,7 +306,7 @@ function listen(dt) {
   const me = focus || sim.player, y = view.camera.rotation.y;
   for (const o of [...sim.actors, ...sim.beasts]) {
     if (o === me || !o.alive || !(o.speed > 0.5) || sim.world.yard) continue; const x = o.x - me.x, z = o.z - me.z, d = Math.hypot(x, z); if (d > 26) continue;
-    const n = (strides.get(o) || 0) + o.speed * dt; if (n < 2.1) { strides.set(o, n); continue; } strides.set(o, 0);
+    const n = (strides.get(o) || 0) + o.speed * dt; if (n < 2.4) { strides.set(o, n); continue; } strides.set(o, 0);
     const yaw = mode === 'play' ? view.yaw : y, v = Math.pow(1 - d / 26, 1.5) * (o.crouch ? 0.15 : o.speed > 5 ? 1.5 : 0.8), pan = (x * Math.cos(yaw) - z * Math.sin(yaw)) / Math.max(d, 3), g = sim.world.cover(o.x, o.z);
     near(g > 0.3 ? 'rustle' : 'step', v, pan); if (g > 0.3 && !o.crouch && Math.random() < 0.09) near('twig', v, pan);
   }
@@ -327,7 +327,7 @@ function advance(dt) {
   const calm = mode === 'play' && p.alive && p.still > 3 && !sim.world.yard && sim.squall <= 0 && p.bleed <= 0 && p.burn <= 0 && p.poison <= 0 && p.warmth > 12 && p.food > 8 && p.water > 8 && !tideNear() && ![...sim.actors, ...sim.beasts].some(o => o !== p && o.alive && !sim.allied(p, o) && Math.hypot(o.x - p.x, o.z - p.z) < 24);
   if (calm !== asleep) { asleep = calm; if (!calm && p.alive && p.crouch) { sfx.pick(); toast(lie && [...sim.actors, ...sim.beasts].some(o => o !== p && o.alive && !sim.allied(p, o) && Math.hypot(o.x - p.x, o.z - p.z) < 24) ? 'Something is close. You wake.' : 'You wake up.'); } } $('rest').className = calm ? 'on' : ''; if (calm) setHTML('rest', `<b>Resting</b>${dayClock()}<i><u style="transform:scaleX(${(1 - p.fatigue / 100).toFixed(2)})"></u></i><small>Energy ${Math.round(100 - p.fatigue)}. Press Z or move to get up.</small>`);
   acc += dt * (calm ? 6 : 1); while (acc >= STEP) { acc -= STEP; if (p.alive && keys.has('KeyE')) sim.reach(p, STEP); if (sim.world.yard === 'hall' && mode !== 'play') break; sim.step(STEP, input()); jump = roll = tap = false; for (const e of sim.events) handle(e); sim.events.length = 0; }
-  if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.1) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
+  if (p.alive && p.ground && !p.swimming) { stepD += p.speed * dt; if (stepD > 2.4) { stepD = 0; sfx.step(p.crouch ? 0.3 : p.speed > 5 ? 1.3 : 0.8); } }
   if (mode === 'play' || mode === 'watch') listen(dt); ambience(1 - sim.living().length / sim.actors.length, sim.squall > 0, sim.isNight(), !sim.world.yard && sim.world.arena.cover > 0.5);
   if (endT > 0 && (endT -= dt) <= 0) { document.exitPointerLock?.(); if (mode === 'play') { setMode('end'); $('again').focus(); } }
   if (mode === 'watch') { if (!focus?.alive) focus = sim.living()[0] || null; if (!sim.over && (watchT += dt) > 4) { watchT = 0; p.favour += 2; } } else focus = null;

@@ -130,7 +130,7 @@ export class Sim {
       wx = dx * sp; wz = dz * sp;
     }
     // Bodies have weight: speed builds and bleeds off, and there is little steering in the air.
-    { const ex = wx - (a.mx || 0), ez = wz - (a.mz || 0), gap = Math.hypot(ex, ez), k = Math.min(1, ((a.ground === false && !a.swimming ? 11 : a.rooted > 0 ? 70 : a.isPlayer ? 34 : 60) * dt) / (gap || 1)); a.mx = (a.mx || 0) + ex * k; a.mz = (a.mz || 0) + ez * k; a.x += a.mx * dt; a.z += a.mz * dt; sp = Math.hypot(a.mx, a.mz); if (sp < 0.05) sp = 0; }
+    { const ex = wx - (a.mx || 0), ez = wz - (a.mz || 0), gap = Math.hypot(ex, ez), k = Math.min(1, ((a.ground === false && !a.swimming ? 11 : a.rooted > 0 ? 70 : a.isPlayer ? 50 : 60) * dt) / (gap || 1)); a.mx = (a.mx || 0) + ex * k; a.mz = (a.mz || 0) + ez * k; a.x += a.mx * dt; a.z += a.mz * dt; sp = Math.hypot(a.mx, a.mz); if (sp < 0.05) sp = 0; }
     if (a.dodge > 0) { a.x += a.dodgeDir[0] * 11 * dt; a.z += a.dodgeDir[1] * 11 * dt; sp = 6; }
     if (a.push) { a.x += a.push[0] * dt; a.z += a.push[1] * dt; a.push[0] *= 1 - 9 * dt; a.push[1] *= 1 - 9 * dt; if (Math.hypot(...a.push) < 0.2) a.push = null; }
     a.speed = sp;
