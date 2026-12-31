@@ -4,7 +4,7 @@ import { Person, part as solid, crate } from './models.js';
 const part = (g, kind, args, color, x, y, z, o) => solid(g, kind, args, color, x, y, z, { roughness: 0.55, ...o }); // clean, machined surfaces
 
 export const RIDE = 17, GATE = 13, HORN = GATE - 1.9, LOOKS_LEFT = 3;
-const WL = { thigh: [0.25, 0.46, 0.26, 0.012, 1.02], shin: [0.23, 0.42, 0.24, 0.012, 1], boot: [0.26, 0.2, 0.38, 0.012, 0.96] }; // legs of a seated fighter
+const WL = { thigh: [0.25, 0.46, 0.26, 0.012, 1], shin: [0.23, 0.42, 0.24, 0.012, 1], boot: [0.26, 0.2, 0.38, 0.012, 1] }; // legs of a seated fighter
 const FACE = -Math.PI / 2, SEAT = 0.92; // you sit on the port bench, looking across
 const TALK = {
   steadfast: ['When the ramp drops, bend your knees. The first step is the deep one.', 'My daughter tied this scarf. I mean to bring it home.', 'If you see me out there, I will not lie to you.'],
