@@ -401,7 +401,7 @@ export class View {
       if (a === s.player && a.alive) {
         if (a.attack || a.blocking || a.drawing || a.dodge > 0) this.square = 0.5; else this.square = (this.square || 0) - dt;
         const want = this.square > 0 || a.swimming ? a.yaw : a.speed > 0.6 && a.mx !== undefined ? Math.atan2(-a.mx, -a.mz) : this.facing ?? a.yaw;
-        this.facing ??= a.yaw; const turn = Math.atan2(Math.sin(want - this.facing), Math.cos(want - this.facing)); this.facing += turn * Math.min(1, dt * (this.square > 0 ? 22 : 11)); face = this.facing; roll = Math.max(-0.22, Math.min(0.22, turn * 0.3)) * Math.min(1, a.speed / 6);
+        this.facing ??= a.yaw; const turn = Math.atan2(Math.sin(want - this.facing), Math.cos(want - this.facing)); this.facing += turn * Math.min(1, dt * (this.square > 0 ? 26 : 17)); face = this.facing; roll = Math.max(-0.09, Math.min(0.09, turn * 0.12)) * Math.min(1, a.speed / 6);
       }
       r.rotation.set(0, face, roll, 'YXZ');
       if (r.visible) P.update(a, dt, t);
@@ -463,7 +463,7 @@ export class View {
       if (mode !== 'play') { this.yaw += dt * 0.12; cam.rotation.set(-0.3, this.yaw, 0, 'YXZ'); }
       this.fx ??= p.x; const f = V.set(0, 0, -1).applyQuaternion(cam.quaternion), side = mode === 'play' ? 0.62 : 0; if (!this.eye || Math.hypot(this.eye.x - p.x, this.eye.z - p.z) > 6 || Math.abs(this.eye.y - p.y) > 5) this.eye = { x: p.x, y: p.y + 1.72, z: p.z };
       // The camera trails a little behind, so starts, stops and jumps can be felt.
-      const E = this.eye, ek = 1 - Math.exp(-dt * 13); E.x += (p.x - E.x) * ek; E.z += (p.z - E.z) * ek; E.y += (p.y + (p.crouch ? 1.3 : 1.72) - E.y) * (1 - Math.exp(-dt * 9)); const cy = E.y;
+      const E = this.eye, ek = 1 - Math.exp(-dt * 24); E.x += (p.x - E.x) * ek; E.z += (p.z - E.z) * ek; E.y += (p.y + (p.crouch ? 1.3 : 1.72) - E.y) * (1 - Math.exp(-dt * 9)); const cy = E.y;
       const px = E.x + Math.cos(this.yaw) * side, pz = E.z - Math.sin(this.yaw) * side; let d = mode === 'play' ? (s.player.drawing ? 2.5 : 5.7) : 6.5;
       for (let q = 0.4; q < d; q += 0.3) if (cy - f.y * q < s.world.height(px - f.x * q, pz - f.z * q) + 0.25 || s.world.near(px - f.x * q, pz - f.z * q).some(c => c.r > 0.65 && c.top > cy - f.y * q - 0.3 && Math.hypot(c.x - px + f.x * q, c.z - pz + f.z * q) < c.r + 0.2)) { d = Math.max(0.6, q - 0.3); break; }
       this.cd = Math.min(d, (this.cd ?? d) + dt * 5); if (d < this.cd) this.cd = d;
