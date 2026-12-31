@@ -10,8 +10,19 @@ export const mat = (c, o = {}) => {
 };
 const geo = new Map();
 const g = (k, f) => { if (!geo.has(k)) geo.set(k, f()); return geo.get(k); };
+// A block with its upright corners cut off and its top narrower or wider than its base: the shape everyone here is built from.
+function Cut(w, h, d, c = 0.03, taper = 1) {
+  const x = w / 2, z = d / 2, ring = [[x - c, z], [x, z - c], [x, -z + c], [x - c, -z], [-x + c, -z], [-x, -z + c], [-x, z - c], [-x + c, z]], v = [], e = Math.min(c, h / 3) * 0.7;
+  const L = [[-h / 2, 1 - e / x, 1], [-h / 2 + e, 1, 1], [h / 2 - e, 1, taper], [h / 2, 1 - e / x, taper]].map(([y, k, t]) => ring.map(([a, b]) => [a * k * t, y, b * k]));
+  const tri = (a, b, q) => v.push(...a, ...b, ...q); for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++) { const n = (i + 1) % 8; tri(L[j][i], L[j][n], L[j + 1][i]); tri(L[j][n], L[j + 1][n], L[j + 1][i]); }
+  for (let i = 1; i < 7; i++) { tri(L[3][0], L[3][i], L[3][i + 1]); tri(L[0][0], L[0][i + 1], L[0][i]); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.computeVertexNormals();
+  // Wind every face outwards.
+  const q = o.attributes.position, n = o.attributes.normal; let out = 0; for (let i = 0; i < 48; i++) out += q.getX(i) * n.getX(i) + q.getZ(i) * n.getZ(i); if (out < 0) { for (let i = 0; i < v.length; i += 9) for (let k = 0; k < 3; k++) [v[i + k], v[i + 3 + k]] = [v[i + 3 + k], v[i + k]]; o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.computeVertexNormals(); }
+  return o;
+}
 export function part(parent, kind, args, color, x = 0, y = 0, z = 0, opts) {
-  const G = { box: THREE.BoxGeometry, cyl: THREE.CylinderGeometry, cone: THREE.ConeGeometry, ico: THREE.IcosahedronGeometry, torus: THREE.TorusGeometry }[kind];
+  const G = { box: THREE.BoxGeometry, cyl: THREE.CylinderGeometry, cone: THREE.ConeGeometry, ico: THREE.IcosahedronGeometry, torus: THREE.TorusGeometry, cut: Cut }[kind];
   const m = new THREE.Mesh(g(kind + args, () => new G(...args)), mat(color, opts));
   m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m);
   return m;
@@ -54,30 +65,31 @@ export const COATS = ['#e2553d', '#2f7f86', '#7d6a40', '#7c5aa6', '#4d8f5b', '#c
 export class Person {
   constructor(i, look = null) {
     const drab = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#15191a'), k).offsetHSL(0, -0.04, 0.02).getHexString();
-    const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.12), coat = drab(look?.coat || COATS[i % 16], look ? 0.12 : 0.36), dark = drab(look?.coat || COATS[i % 16], 0.8), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = i % 2 ? '#24221f' : '#1c2427', strap = '#1d1a17', boot = '#161312';
+    const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.12), coat = drab(look?.coat || COATS[i % 16], look ? 0.12 : 0.36), dark = drab(look?.coat || COATS[i % 16], 0.8), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = ['#3c3a30', '#2c3a42', '#4a3b2c', '#33383a'][i % 4], strap = '#2a241e', boot = '#1c1815';
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group()), set = (m, x, y, z) => (m.scale.set(x, y, z), m);
     r.add(b); b.position.y = 0.9;
-    // A weatherproof jacket: chest wider than the waist, a skirt over the hips, storm flap, straps and pouches.
-    set(part(b, 'cyl', [0.215, 0.165, 0.36, 12], coat, 0, 0.4, 0), 1, 1, 0.62); set(part(b, 'cyl', [0.165, 0.185, 0.16, 12], coat, 0, 0.15, 0), 1, 1, 0.68); set(part(b, 'cyl', [0.185, 0.225, 0.24, 12], coat, 0, -0.04, 0), 1, 1, 0.7);
-    set(part(b, 'ico', [0.215, 2], coat, 0, 0.56, 0), 1, 0.36, 0.6); part(b, 'box', [0.07, 0.5, 0.02], dark, 0, 0.33, -0.128);
-    set(part(b, 'cyl', [0.186, 0.186, 0.05, 12], strap, 0, 0.08, 0), 1, 1, 0.72); for (const x of [-0.13, 0.12]) part(b, 'box', [0.09, 0.1, 0.06], strap, x, 0.03, -0.12);
-    const sash = part(b, 'box', [0.05, 0.62, 0.012], strap, 0.02, 0.36, -0.14); sash.rotation.z = 0.62; 
-    this.packs = [[0.22, 0.26, 0.11], [0.28, 0.38, 0.15], [0.33, 0.5, 0.19]].map(([w, h, d], k) => { const g = new THREE.Group(); b.add(g); part(g, 'box', [w, h, d], '#2a2b26', 0, 0.38, 0.12 + d / 2); part(g, 'box', [w * 0.7, h * 0.35, 0.04], '#34342d', 0, 0.3, 0.13 + d); if (k) part(g, 'cyl', [0.055, 0.055, w + 0.04, 8], '#3d3c33', 0, 0.42 + h / 2, 0.19).rotation.z = 1.57; g.visible = false; return g; });
-    this.wool = new THREE.Group(); b.add(this.wool); set(part(this.wool, 'cyl', [0.232, 0.2, 0.42, 12], '#45423a', 0, 0.36, 0), 1, 1, 0.72); set(part(this.wool, 'cyl', [0.2, 0.25, 0.34, 12], '#45423a', 0, -0.02, 0), 1, 1, 0.74); set(part(this.wool, 'torus', [0.12, 0.05, 7, 14], '#8a8577', 0, 0.6, 0.01), 1, 1, 1.2).rotation.x = Math.PI / 2; this.wool.visible = false;
-    this.vest = part(b, 'cyl', [0.228, 0.185, 0.4, 12], '#4d5657', 0, 0.38, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.scale.z = 0.7; this.vest.visible = false;
-    this.gore = [[-0.07, 0.42, -0.137, 0.09], [0.09, 0.25, -0.13, 0.07], [0.05, 0.5, -0.12, 0.05]].map(([x, y, z, q]) => { const m = set(part(b, 'ico', [q, 1], '#3d0f0c', x, y, z, { roughness: 0.35 }), 1, 1.3, 0.16); m.visible = false; return m; });
-    const h = (this.head = new THREE.Group()); h.position.y = 0.79; b.add(h);
-    part(h, 'cyl', [0.052, 0.066, 0.16, 9], skin, 0, -0.13, 0.012); set(part(h, 'ico', [0.105, 3], skin, 0, 0.035, 0.005), 0.84, 1.12, 1); set(part(h, 'ico', [0.075, 2], skin, 0, -0.045, -0.026), 0.88, 0.86, 0.95);
-    set(part(h, 'ico', [0.02, 1], skin, 0, 0.008, -0.103), 0.75, 1.5, 1); part(h, 'box', [0.034, 0.005, 0.008], '#4a2620', 0, -0.052, -0.093); part(h, 'box', [0.098, 0.014, 0.02], hair, 0, 0.056, -0.089);
-    for (const k of [-1, 1]) { set(part(h, 'ico', [0.019, 1], '#2b1b16', k * 0.035, 0.036, -0.087), 1.1, 0.75, 0.6); set(part(h, 'ico', [0.0085, 1], '#a9a69c', k * 0.035, 0.035, -0.096), 1.15, 0.7, 0.6); part(h, 'ico', [0.005, 0], '#0c0a09', k * 0.035, 0.035, -0.1025); set(part(h, 'ico', [0.02, 1], skin, k * 0.088, 0.015, 0.01), 0.45, 1.2, 0.9); }
-    if (i % 3 === 2) { set(part(h, 'ico', [0.135, 2], coat, 0, 0.055, 0.045), 0.95, 1.12, 1.02); const u = part(h, 'torus', [0.108, 0.02, 6, 14], coat, 0, 0.03, -0.05); u.scale.y = 1.2; }
-    else { set(part(h, 'ico', [0.112, 2], hair, 0, 0.068, 0.02), 0.89, 0.98, 1.03); set(part(h, 'ico', [0.1, 2], hair, 0, 0.005, 0.045), 0.9, 1.05, 0.85); for (const [x, y, z, q] of [[-0.035, 0.112, -0.05, 0.062], [0.03, 0.118, -0.045, 0.066], [0, 0.13, 0.02, 0.085]]) set(part(h, 'ico', [q, 1], hair, x, y, z), 1.05, 0.62, 1.1); if (i % 3 === 0) set(part(h, 'ico', [0.034, 1], hair, 0, -0.03, 0.125), 0.9, 1.7, 0.9); }
-    set(part(b, 'torus', [0.088, 0.036, 7, 14], bright, 0, 0.625, 0.005), 1, 1, 1.5).rotation.x = Math.PI / 2; part(b, 'box', [0.075, 0.24, 0.018], bright, -0.07, 0.5, -0.132).rotation.z = -0.1;
-    this.lamp = part(b, 'ico', [0.05, 1], '#ffe2a0', 0.22, 0, 0.02, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
-    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'ico', [0.068, 2], coat); part(p, 'cyl', [0.058, 0.046, 0.3, 9], coat, 0, -0.14, 0); part(p, 'cyl', [0.047, 0.036, 0.25, 9], coat, 0, -0.39, 0); part(p, 'cyl', [0.042, 0.04, 0.05, 9], strap, 0, -0.49, 0); set(part(p, 'ico', [0.045, 1], skin, 0, -0.55, -0.005), 0.75, 1.15, 1); b.add(p); return p; };
-    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cyl', [0.088, 0.062, 0.42, 10], trouser, 0, -0.2, 0); k.position.y = -0.41; p.add(k); part(k, 'ico', [0.063, 1], trouser); part(k, 'cyl', [0.06, 0.045, 0.3, 10], trouser, 0, -0.14, 0); part(k, 'cyl', [0.057, 0.052, 0.17, 10], boot, 0, -0.29, 0); part(k, 'box', [0.085, 0.07, 0.23], boot, 0, -0.395, -0.045); p.knee = k; b.add(p); return p; };
-    this.armR = arm(0.235); this.armL = arm(-0.235); this.legR = leg(0.095); this.legL = leg(-0.095);
-    this.band = part(this.armL, 'cyl', [0.064, 0.062, 0.1, 10], '#a3281c', 0, -0.17, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
+    // Block bodies with cut corners: broad shoulders, a belted jacket with a stripe down one side, heavy boots.
+    part(b, 'cut', [0.4, 0.5, 0.26, 0.045, 1.18], coat, 0, 0.36, 0); part(b, 'cut', [0.43, 0.2, 0.28, 0.045, 0.94], coat, 0, 0, 0); part(b, 'cut', [0.425, 0.07, 0.285, 0.045], strap, 0, 0.12, 0); part(b, 'box', [0.09, 0.075, 0.02], '#8f8b7e', 0, 0.12, -0.145);
+    part(b, 'box', [0.075, 0.44, 0.012], bright, -0.12, 0.38, -0.132); part(b, 'box', [0.016, 0.46, 0.012], dark, 0.02, 0.37, -0.132); part(b, 'box', [0.12, 0.09, 0.02], dark, 0.12, 0.42, -0.132); part(b, 'cut', [0.3, 0.085, 0.24, 0.05], bright, 0, 0.625, 0);
+    for (const x of [-0.15, 0.15]) part(b, 'box', [0.1, 0.11, 0.05], strap, x, 0.03, -0.15);
+    this.packs = [[0.26, 0.28, 0.12], [0.33, 0.4, 0.16], [0.4, 0.52, 0.2]].map(([w, h, d], k) => { const g = new THREE.Group(); b.add(g); part(g, 'cut', [w, h, d, 0.035], '#3a3a2e', 0, 0.38, 0.135 + d / 2); part(g, 'cut', [w * 0.7, h * 0.35, 0.05, 0.015], '#4a4936', 0, 0.3, 0.145 + d); if (k) part(g, 'cut', [w + 0.06, 0.11, 0.11, 0.03], '#565342', 0, 0.42 + h / 2, 0.2); g.visible = false; return g; });
+    this.wool = new THREE.Group(); b.add(this.wool); part(this.wool, 'cut', [0.44, 0.5, 0.3, 0.05, 1.18], '#5a5546', 0, 0.36, 0); part(this.wool, 'cut', [0.47, 0.34, 0.32, 0.05, 0.94], '#5a5546', 0, -0.06, 0); part(this.wool, 'cut', [0.38, 0.13, 0.32, 0.06], '#b3ad98', 0, 0.63, 0); this.wool.visible = false;
+    this.vest = part(b, 'cut', [0.43, 0.42, 0.3, 0.05, 1.16], '#5f6b6d', 0, 0.39, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.visible = false;
+    this.gore = [[-0.05, 0.42, 0.1], [0.1, 0.27, 0.08], [0.06, 0.52, 0.06]].map(([x, y, q]) => { const m = part(b, 'box', [q, q * 1.3, 0.012], '#5a1410', x, y, -0.136, { roughness: 0.4 }); m.visible = false; return m; });
+    // The head is a tall wedge, wider at the brow than at the jaw. Faces are plain and set hard.
+    const h = (this.head = new THREE.Group()); h.position.y = 0.79; b.add(h); const f = -0.128, eye = '#14110f';
+    part(h, 'cut', [0.13, 0.1, 0.13, 0.03], skin, 0, -0.12, 0); part(h, 'cut', [0.2, 0.27, 0.25, 0.05, 1.18], skin, 0, 0.045, 0);
+    for (const k of [-1, 1]) { part(h, 'box', [0.034, 0.03, 0.01], eye, k * 0.052, 0.052, f); const w = part(h, 'box', [0.056, 0.014, 0.014], hair, k * 0.052, 0.088, f); w.rotation.z = k * (0.1 + (i % 4) * 0.07); }
+    if (i % 5 === 1) part(h, 'cut', [0.225, 0.12, 0.275, 0.05, 1.06], bright, 0, -0.03, 0); else { part(h, 'box', [0.06 + (i % 3) * 0.012, 0.011, 0.01], '#4a2620', (i % 2) * 0.008, -0.036, f); if (i % 5 === 3) part(h, 'cut', [0.2, 0.09, 0.05, 0.015], hair, 0, -0.075, f + 0.018); }
+    const top = (w, y, d, z) => part(h, 'cut', [w, y, d, 0.05], hair, 0, 0.2, z);
+    if (i % 4 === 2) { part(h, 'cut', [0.28, 0.2, 0.29, 0.06, 0.9], coat, 0, 0.13, 0.028); part(h, 'cut', [0.29, 0.26, 0.1, 0.04], coat, 0, 0.02, 0.12); }
+    else if (i % 4 === 1) { top(0.262, 0.08, 0.27, 0.004); part(h, 'box', [0.07, 0.09, 0.2], hair, 0, 0.25, 0.01); part(h, 'cut', [0.25, 0.16, 0.06, 0.02], hair, 0, 0.1, 0.115); }
+    else { top(0.268, 0.1, 0.28, 0.006); part(h, 'cut', [0.262, i % 4 ? 0.36 : 0.2, 0.09, 0.03], hair, 0, i % 4 ? 0.02 : 0.09, 0.108); part(h, 'cut', [0.15, 0.07, 0.05, 0.015], hair, i % 2 ? 0.05 : -0.05, 0.155, -0.122); }
+    this.lamp = part(b, 'cut', [0.09, 0.12, 0.09, 0.02], '#ffe2a0', 0.27, 0, -0.1, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
+    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'cut', [0.17, 0.44, 0.19, 0.032, 1.05], coat, 0, -0.16, 0); part(p, 'cut', [0.175, 0.06, 0.195, 0.032], strap, 0, -0.41, 0); part(p, 'cut', [0.135, 0.15, 0.15, 0.03], skin, 0, -0.5, 0); b.add(p); return p; };
+    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cut', [0.19, 0.46, 0.22, 0.03], trouser, 0, -0.2, 0); k.position.y = -0.41; p.add(k); part(k, 'cut', [0.182, 0.26, 0.21, 0.03], trouser, 0, -0.09, 0); part(k, 'cut', [0.2, 0.17, 0.23, 0.03], boot, 0, -0.27, 0); part(k, 'cut', [0.2, 0.11, 0.3, 0.03], boot, 0, -0.375, -0.035); p.knee = k; b.add(p); return p; };
+    this.armR = arm(0.325); this.armL = arm(-0.325); this.legR = leg(0.108); this.legL = leg(-0.108);
+    this.band = part(this.armL, 'cut', [0.185, 0.1, 0.205, 0.034], '#c0301f', 0, -0.14, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
     this.held = null; this.id = ''; this.phase = i; this.fall = 0;
   }
   hold(id) {
@@ -89,7 +101,7 @@ export class Person {
   // Whatever they are not holding hangs on their back, so you can see what someone has before you pick a fight.
   sling(a) {
     const l = a.weapons.filter(w => w !== 'fists' && w !== 'darts' && w !== a.weapon).slice(0, 2), key = l.join(); if (key === this.slung) return; this.slung = key; this.back?.removeFromParent(); const g = (this.back = new THREE.Group()); this.body.add(g);
-    l.forEach((id, k) => { const m = weapon(id), box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), h = new THREE.Group(); m.position.sub(mid); h.add(m); const size = box.getSize(new THREE.Vector3()); if (id === 'bow') h.rotation.y = Math.PI / 2; else if (size.z > size.y) h.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(h); o.position.set(0, 0.34, 0.2 + k * 0.05); o.rotation.z = k ? -0.62 : 0.62; g.add(o); });
+    l.forEach((id, k) => { const m = weapon(id), box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), h = new THREE.Group(); m.position.sub(mid); h.add(m); const size = box.getSize(new THREE.Vector3()); if (id === 'bow') h.rotation.y = Math.PI / 2; else if (size.z > size.y) h.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(h); o.position.set(0, 0.34, 0.21 + k * 0.05); o.rotation.z = k ? -0.62 : 0.62; g.add(o); });
   }
   update(a, dt, time) {
     this.sling(a); if (this.back) this.back.position.z = a.bag ? [0, 0.13, 0.17, 0.21][a.bag] : 0;
