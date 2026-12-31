@@ -150,7 +150,7 @@ export class Person {
     const load = a.weapon === 'fists' ? 1 : 0.62, arc = go * (0.74 + dash * 0.4), breath = Math.sin(time * 1.9 + this.phase * 0.1) * (1 - go), flare = go * Math.sin(this.phase - 0.32 * dir) ** 2 * (0.02 + dash * 0.03);
     // They trail the legs by a hair; the body itself stays quiet.
     const sa = Math.tanh(Math.sin(this.phase - 0.14 * dir) * 0.9) / Math.tanh(0.9), beat = Math.cos(this.phase * 2);
-    let r = -sa * arc * load + 0.06 + dash * 0.12 + breath * 0.03, l = sa * arc + 0.06 + dash * 0.12 + breath * 0.03, rz = 0.025 + flare * load + breath * 0.02, lz = -0.025 - flare - breath * 0.02, lean = -0.05 * go - 0.27 * dash, tw = s * go * (0.03 + dash * 0.03), quick = 0, sway = s * go * 0.012; const air = a.ground === false && !a.climb && !a.swimming && a.speed !== undefined;
+    let r = -sa * arc * load + 0.06 + dash * 0.12 + breath * 0.03, l = sa * arc + 0.06 + dash * 0.12 + breath * 0.03, rz = 0.025 + flare * load + breath * 0.02, lz = -0.025 - flare - breath * 0.02, lean = -0.05 * go - 0.27 * dash, tw = s * go * (0.06 + dash * 0.05), quick = 0, sway = s * go * 0.012; const air = a.ground === false && !a.climb && !a.swimming && a.speed !== undefined;
     if (air) {
       // Up: one knee drives and the far arm punches through. Down: arms out for balance, feet reaching for the ground.
       const v = a.vy || 0, up = Math.max(0, Math.min(1, (v + 1.5) / 5)), dn = 1 - up, wob = Math.sin(time * 7) * 0.09 * dn, mix = (x, y) => x * up + y * dn;
@@ -191,6 +191,8 @@ export class Person {
     } else to(this.armR, 'x', r);
     to(this.armL, 'x', l); to(this.armR, 'z', rz); to(this.armL, 'z', lz);
     to(this.body, 'x', lean); if (quick) this.body.rotation.y += (tw - this.body.rotation.y) * Math.min(1, dt * 26); else to(this.body, 'y', tw); to(this.head, 'x', -lean * 0.8 );
+    // Each shoulder pushes forward and lifts as its arm swings through, and drops back behind it, so the work shows there and not in the hips.
+    { const u = air || a.climb || a.swimming || a.attack || a.blocking || a.drawing || a.dodge > 0 || a.work ? 0 : go * (0.075 + dash * 0.055); for (const [arm, k] of [[this.armR, -sa], [this.armL, sa]]) { arm.position.z += (-k * u - arm.position.z) * e; arm.position.y += (0.53 + k * u * 0.45 - arm.position.y) * e; } }
     // Shoulders roll over the planted foot; the head stays nearly level.
     { const z = air || a.swimming || a.crouch || a.dodge > 0 || a.attack ? 0 : sway; this.body.rotation.z += (z - this.body.rotation.z) * e; this.head.rotation.z = -this.body.rotation.z * 0.55; }
     this.body.position.y += ((a.crouch ? 0.64 : 0.9) - (this.drop || 0) * (air ? 0 : 1) + (air || a.swimming ? 0 : go * (beat * 0.006 * (1 - dash) - beat * 0.018 * dash)) - this.body.position.y) * e;
