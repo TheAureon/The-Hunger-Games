@@ -4,6 +4,7 @@ import { Person, part as solid, crate } from './models.js';
 const part = (g, kind, args, color, x, y, z, o) => solid(g, kind, args, color, x, y, z, { roughness: 0.55, ...o }); // clean, machined surfaces
 
 export const RIDE = 17, GATE = 13, HORN = GATE - 1.9, LOOKS_LEFT = 3;
+const WL = { thigh: [0.25, 0.46, 0.26, 0.035, 1.08], shin: [0.23, 0.42, 0.24, 0.035, 1.05], boot: [0.26, 0.2, 0.38, 0.04, 0.88] }; // legs of a seated fighter
 const FACE = -Math.PI / 2, SEAT = 0.92; // you sit on the port bench, looking across
 const TALK = {
   steadfast: ['When the ramp drops, bend your knees. The first step is the deep one.', 'My daughter tied this scarf. I mean to bring it home.', 'If you see me out there, I will not lie to you.'],
@@ -25,8 +26,8 @@ export class Ride {
     this.folk = [this.seat(sim.player, 0, -1, 5, look), ...order.map((r, k) => this.seat(rivals[r], r + 1, ...seats[k]))]; const me = this.folk[0]; me.p.head.visible = false; this.eye = new THREE.Vector3(me.x + 0.16, 1.42, me.z);
   }
   seat(a, i, side, n, look = null) {
-    const p = new Person(i, look), z = (n - 5.5) * SEAT, x = side * 1.72, yaw = side < 0 ? FACE : -FACE; p.root.position.set(x, 0, z); p.root.rotation.y = yaw; p.legL.visible = p.legR.visible = p.vest.visible = false; p.body.position.y = 0.64; p.body.scale.set(0.84, 0.92, 0.84); this.hull.add(p.root);
-    const cloth = i % 2 ? '#2a2725' : '#1f2a2f'; for (const k of [-0.13, 0.13]) { const t = part(p.root, 'cyl', [0.1, 0.085, 0.46, 6], cloth, k, 0.58, -0.24); t.rotation.x = Math.PI / 2; part(p.root, 'cyl', [0.085, 0.07, 0.5, 6], cloth, k, 0.32, -0.46); part(p.root, 'box', [0.13, 0.1, 0.26], '#2b2020', k, 0.07, -0.51); }
+    const p = new Person(i, look), z = (n - 5.5) * SEAT, x = side * 1.72, yaw = side < 0 ? FACE : -FACE; p.root.position.set(x, 0, z); p.root.rotation.y = yaw; p.legL.visible = p.legR.visible = p.vest.visible = false; p.body.position.y = 0.64; p.body.scale.set(0.7, 0.92, 0.8); this.hull.add(p.root);
+    const cloth = i % 2 ? '#2a2725' : '#1f2a2f'; for (const k of [-0.145, 0.145]) { part(p.root, 'cut', WL.thigh, cloth, k, 0.58, -0.24).rotation.x = Math.PI / 2; part(p.root, 'cut', WL.shin, cloth, k, 0.36, -0.46); part(p.root, 'cut', WL.boot, '#1c1815', k, 0.1, -0.5); }
     return { a, p, x, z, yaw, side, seed: Math.random() * 9, gaze: 0, gazeT: Math.random() * 5, act: null, actT: 0 };
   }
   build(H) {
