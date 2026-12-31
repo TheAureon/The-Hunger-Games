@@ -1,5 +1,6 @@
 // People, weapons and props, built from primitives.
 import { WEAPONS } from './data.js';
+import { MOVES, JOINTS } from './moves.js';
 import * as THREE from 'three';
 
 const mats = new Map();
@@ -74,6 +75,10 @@ export function block(parent, a, color, x = 0, y = 0, z = 0, opts) {
   const m = new THREE.Mesh(G, mat(color, opts)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
 const slab = block;
+// Where each joint turns, and where our part's own origin sits from there: the animations were made for a body with
+// shoulders that turn at the chest's edge and hips that turn at the outside.
+const PIVOT = { body: [0, 1.15, 0, 0, -0.25, 0, 0.4], head: [0, 0.6, 0, 0, 0.24, 0, 0.35], armR: [0.375, 0.45, 0, 0.135, 0.08, 0, 0.35], armL: [-0.375, 0.45, 0, -0.135, 0.08, 0, 0.35], legR: [0.344, -0.06, 0, -0.162, 0, 0, 0.4], legL: [-0.344, -0.06, 0, 0.162, 0, 0, 0.4] };
+const Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), Qt = new THREE.Quaternion(), Va = new THREE.Vector3(), Vb = new THREE.Vector3();
 export class Person {
   constructor(i, look = null) {
     const drab = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#15191a'), k).offsetHSL(0, -0.04, 0.02).getHexString();
@@ -111,8 +116,55 @@ export class Person {
     for (const l of [this.armR, this.armL]) for (const o of l.children) wide(o, 2.1, 1.75);
     for (const l of [this.legR, this.legL]) for (const q of [l, l.knee]) for (const o of q.children) if (o.isMesh) wide(o, 1.8, 1.55);
     r.traverse(o => { if (o.isMesh) o.material = painted(o.material); });
-    this.held = null; this.id = ''; this.phase = i; this.fall = 0;
+    this.held = null; this.id = ''; this.phase = i; this.fall = 0; this.targets = JOINTS.map(j => this[j]);
   }
+  // Which of the borrowed movements suits this moment, if any, and how fast it should play.
+  pick(a, way) {
+    if (!a.alive || a.climb || a.swimming || a.dodge > 0 || a.work || a.attack?.kick || a.hurtT < 0.15) return null;
+    if (a.resting && a.speed < 0.3) return ['rest', 1];
+    if (a.crouch) return null;
+    const busy = a.attack || a.blocking || a.drawing;
+    if (a.ground === false) return !busy && (this.now === 'leap' || (this.now === 'run' && a.vy > 3)) ? ['leap', 1] : null;
+    if (a.speed > 1) {
+      const m = Math.abs(way); if (m > 0.8 && m < 2.35) return [way > 0 ? 'left' : 'right', Math.max(0.6, Math.min(1.35, a.speed / 3.9)), busy];
+      if (busy || m >= 2.35) return null;
+      if (a.leg > 0 || (a.hp < 25 && a.speed < 6)) return ['limp', Math.max(0.6, Math.min(1.25, a.speed / 3.6))];
+      return a.speed > 6 ? ['run', a.speed / 7.6] : null;
+    }
+    return !busy && a.speed < 0.3 ? ['stance', 1] : null;
+  }
+  // Lays the movement over the pose underneath, easing in and out. The pose is kept aside and put back before the next frame.
+  mime(a, dt, way) {
+    const got = this.pick(a, way), id = got?.[0] || null;
+    if (id && id !== this.now) { this.from = this.mix > 0.05 ? this.shown : null; if (this.from) this.mix = 1; this.fade = 0; this.clip = id; this.at = 0;
+      // Join a repeating movement where it best matches the way the limbs are now, a little ahead to allow for the blend.
+      const M = MOVES[id], P = this.shown; if (M.loop && P && M.len < 1.2) { let best = 1e9; for (let f = 0; f < M.n; f++) { let c = 0; for (let n = 2; n < 6; n++) { const h = ((f + Math.round((0.06 / M.len) * M.n)) % M.n) * 7, K = M.k[n]; c = Math.max(c, P[n][0].angleTo(Qa.set(K[h], K[h + 1], K[h + 2], K[h + 3]).normalize())); } if (c < best) { best = c; this.at = f / M.n; } } }
+    }
+    if (id !== (this.now || null)) this.ease = 0.35; this.ease = Math.max(0, (this.ease || 0) - dt);
+    this.now = id; this.mix = Math.max(0, Math.min(1, (this.mix || 0) + (id ? dt * 9 : -dt * 9))); this.legsOnly = Math.max(0, Math.min(1, (this.legsOnly || 0) + (got?.[2] ? dt * 12 : -dt * 12)));
+    this.kept = JOINTS.map(j => [this[j].rotation.clone(), this[j].position.clone()]); this.knees = [this.legR.knee.rotation.x, this.legL.knee.rotation.x];
+    if (!this.mix || !this.clip) { this.settle(dt); return; }
+    const M = MOVES[this.clip], w = this.mix * this.mix * (3 - 2 * this.mix); this.at += (dt * (got ? got[1] : 1)) / M.len; if (M.loop) this.at %= 1; else this.at = Math.min(1, this.at); this.fade = Math.min(1, (this.fade ?? 1) + dt * 9);
+    const f = Math.min(M.n - 1e-6, this.at * M.n), i = Math.floor(f), u = f - i;
+    JOINTS.forEach((j, n) => {
+      const o = this.targets[n], K = M.k[n], x = i * 7, y = x + 7, P = PIVOT[j];
+      Qa.set(K[x], K[x + 1], K[x + 2], K[x + 3]).normalize(); Qb.set(K[y], K[y + 1], K[y + 2], K[y + 3]).normalize(); Qa.slerp(Qb, u);
+      const s = P[6] / 1000; Va.set(P[0] + (K[x + 4] + (K[y + 4] - K[x + 4]) * u) * s, P[1] + (K[x + 5] + (K[y + 5] - K[x + 5]) * u) * s, P[2] + (K[x + 6] + (K[y + 6] - K[x + 6]) * u) * s).add(Vb.set(P[3], P[4], P[5]).applyQuaternion(Qa));
+      if (this.from && this.fade < 1) { Qa.slerpQuaternions(this.from[n][0], Qt.copy(Qa), this.fade); Va.lerpVectors(this.from[n][1], Vb.copy(Va), this.fade); }
+      if (j === 'body') this.turned = (this.turned || new THREE.Quaternion()).copy(Qa);
+      let k = this.clip === 'stance' && j === 'armR' ? 0 : w; if (this.legsOnly > 0) { if (j === 'legR' || j === 'legL') Qa.slerp(Qb.copy(this.turned).multiply(Qa), this.legsOnly); else k *= 1 - this.legsOnly; }
+      o.quaternion.slerp(Qa, k); o.position.lerp(Va, k);
+    });
+    this.body.position.y += ({ rest: -0.5, run: 0.09, limp: 0.07, left: 0.03 }[this.clip] || 0) * w * (1 - this.legsOnly);
+    this.settle(dt);
+    for (const l of [this.legR, this.legL]) l.knee.rotation.x *= 1 - w;
+  }
+  // Just after a change of movement no limb may whip round faster than an arm could.
+  settle(dt) {
+    if (this.ease > 0 && this.shown) this.targets.forEach((o, n) => { Qt.copy(o.quaternion); o.quaternion.copy(this.shown[n][0]).rotateTowards(Qt, dt * 30); });
+    this.shown = this.targets.map(o => [o.quaternion.clone(), o.position.clone()]);
+  }
+  unmime() { if (!this.kept) return; this.kept.forEach(([r, p], n) => { this.targets[n].rotation.copy(r); this.targets[n].position.copy(p); }); this.legR.knee.rotation.x = this.knees[0]; this.legL.knee.rotation.x = this.knees[1]; this.kept = null; }
   hold(id) {
     if (id === this.id) return;
     this.id = id; if (this.held) this.held.removeFromParent(); this.off?.removeFromParent(); this.off = null; if (id === 'twins') { this.off = weapon('twins'); this.off.position.set(0, -0.56, 0); this.armL.add(this.off); }
@@ -125,13 +177,14 @@ export class Person {
     l.forEach((id, k) => { const m = weapon(id), box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), h = new THREE.Group(); m.position.sub(mid); h.add(m); const size = box.getSize(new THREE.Vector3()); if (id === 'bow') h.rotation.y = Math.PI / 2; else if (size.z > size.y) h.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(h); o.position.set(0, 0.34, 0.23 + k * 0.05); o.rotation.z = k ? -0.62 : 0.62; g.add(o); });
   }
   update(a, dt, time) {
+    this.unmime();
     this.sling(a); if (this.back) this.back.position.z = a.bag ? [0, 0.22, 0.28, 0.34][a.bag] : 0.08;
     this.hold(a.weapon); this.band.visible = a.pact === 'hunt'; this.packs.forEach((g, k) => (g.visible = a.bag === k + 1)); this.wool.visible = !!a.coat && !(a.armour > 0); this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern; this.gore.forEach((m, k) => { m.visible = a.hp < 72 - k * 22 && !this.vest.visible; });
     // Heavy, even strides whose pace follows the ground speed. go is how much of a stride is showing, dash how much of it
     // is a sprint. The swing is a plain wave, a touch fuller at the ends, so limbs never snap through the middle.
     const slew = (v, w, k) => v + (w - v) * Math.min(1, dt * k); this.go = slew(this.go || 0, Math.min(1, a.speed / 3), a.speed > 0.5 ? 13 : 17); this.dash = slew(this.dash || 0, Math.max(0, Math.min(1, (a.speed - 5) / 2)), 9);
     // The hips turn towards where the feet are going, and the stride runs backwards when backing away.
-    const going = a.speed > 0.6 && a.mx !== undefined && Math.hypot(a.mx, a.mz) > 0.4; let rel = 0; if (going) { rel = Math.atan2(-a.mx, -a.mz) - this.root.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); const m = Math.abs(rel); if (this.rev ? m < 1.35 : m > 1.8) this.rev = !this.rev; if (this.rev) rel -= Math.sign(rel) * Math.PI; } else this.rev = false;
+    const going = a.speed > 0.6 && a.mx !== undefined && Math.hypot(a.mx, a.mz) > 0.4; let rel = 0, way = 0; if (going) { rel = Math.atan2(-a.mx, -a.mz) - this.root.rotation.y; rel = way = Math.atan2(Math.sin(rel), Math.cos(rel)); const m = Math.abs(rel); if (this.rev ? m < 1.35 : m > 1.8) this.rev = !this.rev; if (this.rev) rel -= Math.sign(rel) * Math.PI; } else this.rev = false;
     const dir = this.rev ? -1 : 1; this.hip = slew(this.hip || 0, a.attack?.kick || a.ground === false ? 0 : Math.max(-0.95, Math.min(0.95, rel)), 16); for (const q of [this.legR, this.legL]) { q.rotation.order = 'YXZ'; q.rotation.y = this.hip; }
     if (this.go < 0.04) this.phase = 0; // every start leads with the same clean step
     this.phase += dir * dt * Math.min(a.speed * 1.9, 7.6 + this.dash * 2.6);
@@ -200,6 +253,7 @@ export class Person {
       if (like(this.id) === 'spear' || like(this.id) === 'glaive') this.held.rotation.x = -this.armR.rotation.x + 0.05;
       if (bow) { this.held.rotation.x = -this.armL.rotation.x; poseBow(this.held, a); }
     }
+    this.mime(a, dt, way);
   }
 }
 export function poseBow(w, a) {

@@ -222,3 +222,7 @@ console.log('ok');
   foot(p); go(1, { jump: true }); go(20, { z: -1 }); assert(p.climb); go(1, { jump: true }); assert(!p.climb && p.mx > 3, 'pushes off');
   foot(p); go(1, { jump: true }); go(20, { z: -1 }); p.stam = 0.05; go(2, { z: -1 }); assert(!p.climb, 'too tired to hold on');
 }
+{ // Borrowed movements: every frame is complete, and the looping ones join up
+  const { MOVES, JOINTS } = await import('../src/moves.js');
+  for (const [id, m] of Object.entries(MOVES)) { assert.equal(m.k.length, JOINTS.length); for (const k of m.k) { assert.equal(k.length, (m.n + 1) * 7, id); for (let i = 0; i < k.length; i += 7) assert(Math.abs(Math.hypot(k[i], k[i + 1], k[i + 2], k[i + 3]) - 1000) < 4, id); if (m.loop) { const e = k.length - 7, dot = Math.abs(k[0] * k[e] + k[1] * k[e + 1] + k[2] * k[e + 2] + k[3] * k[e + 3]) / 1e6; assert(dot > 0.985, `${id} joins up`); } } }
+}

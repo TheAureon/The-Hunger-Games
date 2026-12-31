@@ -57,3 +57,7 @@ npm test        # plays whole matches without graphics
 - `src/main.js`, `src/index.html`, `src/style.css`: input, interface and game loop.
 
 The weathered surfaces and the cold colour grade are in `src/grit.js`.
+
+## Credits
+
+The sprint, sidesteps, limp, standing, resting and running-leap movements in `src/moves.js` were animated by a friend of the project and are used with their permission.
