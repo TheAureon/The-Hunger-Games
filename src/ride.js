@@ -25,7 +25,7 @@ export class Ride {
     this.folk = [this.seat(sim.player, 0, -1, 5, look), ...order.map((r, k) => this.seat(rivals[r], r + 1, ...seats[k]))]; const me = this.folk[0]; me.p.head.visible = false; this.eye = new THREE.Vector3(me.x + 0.16, 1.42, me.z);
   }
   seat(a, i, side, n, look = null) {
-    const p = new Person(i, look), z = (n - 5.5) * SEAT, x = side * 1.72, yaw = side < 0 ? FACE : -FACE; p.root.position.set(x, 0, z); p.root.rotation.y = yaw; p.legL.visible = p.legR.visible = p.vest.visible = false; p.body.position.y = 0.64; this.hull.add(p.root);
+    const p = new Person(i, look), z = (n - 5.5) * SEAT, x = side * 1.72, yaw = side < 0 ? FACE : -FACE; p.root.position.set(x, 0, z); p.root.rotation.y = yaw; p.legL.visible = p.legR.visible = p.vest.visible = false; p.body.position.y = 0.64; p.body.scale.set(0.84, 0.92, 0.84); this.hull.add(p.root);
     const cloth = i % 2 ? '#2a2725' : '#1f2a2f'; for (const k of [-0.13, 0.13]) { const t = part(p.root, 'cyl', [0.1, 0.085, 0.46, 6], cloth, k, 0.58, -0.24); t.rotation.x = Math.PI / 2; part(p.root, 'cyl', [0.085, 0.07, 0.5, 6], cloth, k, 0.32, -0.46); part(p.root, 'box', [0.13, 0.1, 0.26], '#2b2020', k, 0.07, -0.51); }
     return { a, p, x, z, yaw, side, seed: Math.random() * 9, gaze: 0, gazeT: Math.random() * 5, act: null, actT: 0 };
   }

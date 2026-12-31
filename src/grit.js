@@ -1,7 +1,7 @@
 // Weathering and colour for everything drawn: grime and unevenness worked into every solid surface, and one cold, drained grade over the lot.
 import * as THREE from 'three';
 const K = THREE.ShaderChunk;
-K.common += '\nvarying vec3 grit;\n';
+K.common += '\nvarying vec3 grit;\n#ifndef PLAIN_PAINT\n#define PLAIN_PAINT 1.\n#endif\n';
 K.begin_vertex += `
 #ifdef USE_INSTANCING
   grit = (instanceMatrix * vec4(position, 1.)).xyz;
@@ -17,7 +17,7 @@ float gn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 K.roughnessmap_pars_fragment += NOISE;
 // Broad stains, then a coarse grain that fades with distance so it never shimmers.
 K.roughnessmap_fragment += `
-float gNear=smoothstep(26.,4.,length(vViewPosition)),gRough=smoothstep(.45,.85,roughness),gA=gn(grit*.9+3.),gB=gNear>0.?gn(grit*vec3(11.,7.,11.)):.5;
+float gNear=smoothstep(26.,4.,length(vViewPosition)),gRough=smoothstep(.45,.85,roughness)*PLAIN_PAINT,gA=gn(grit*.9+3.),gB=gNear>0.?gn(grit*vec3(11.,7.,11.)):.5;
 diffuseColor.rgb*=mix(1.,(.62+gA*.66)*mix(1.,.66+gB*.7,gNear),mix(.1,1.,gRough));
 `;
 K.normal_fragment_maps += `

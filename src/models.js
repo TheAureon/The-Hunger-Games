@@ -8,6 +8,8 @@ export const mat = (c, o = {}) => {
   if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: c === '#d0d7d9' ? 0.5 : 0.9, ...o }));
   return mats.get(k);
 };
+// The same colour as flat paint, without the grain that rock, cloth and bark have.
+const paints = new Map(), painted = m => { if (!paints.has(m)) { const q = m.clone(); q.defines = { ...q.defines, PLAIN_PAINT: '0.' }; paints.set(m, q); } return paints.get(m); };
 const geo = new Map();
 const g = (k, f) => { if (!geo.has(k)) geo.set(k, f()); return geo.get(k); };
 // A block with its upright corners cut off and its top narrower or wider than its base: the shape everyone here is built from.
@@ -69,26 +71,28 @@ export class Person {
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group()), set = (m, x, y, z) => (m.scale.set(x, y, z), m);
     r.add(b); b.position.y = 0.9;
     // One solid block each for the body, arms and legs, with the corners cut off.
-    part(b, 'cut', [0.46, 0.74, 0.27, 0.035, 1.08], coat, 0, 0.25, 0); part(b, 'cut', [0.475, 0.07, 0.285, 0.035], strap, 0, 0.02, 0);
-    part(b, 'box', [0.09, 0.6, 0.012], bright, -0.12, 0.33, -0.136); part(b, 'cut', [0.3, 0.07, 0.24, 0.04], bright, 0, 0.63, 0);
-    this.packs = [[0.26, 0.28, 0.12], [0.33, 0.4, 0.16], [0.4, 0.52, 0.2]].map(([w, h, d], k) => { const g = new THREE.Group(); b.add(g); part(g, 'cut', [w, h, d, 0.035], '#3a3a2e', 0, 0.38, 0.135 + d / 2); part(g, 'cut', [w * 0.7, h * 0.35, 0.05, 0.015], '#4a4936', 0, 0.3, 0.145 + d); if (k) part(g, 'cut', [w + 0.06, 0.11, 0.11, 0.03], '#565342', 0, 0.42 + h / 2, 0.2); g.visible = false; return g; });
-    this.wool = new THREE.Group(); b.add(this.wool); part(this.wool, 'cut', [0.44, 0.5, 0.3, 0.05, 1.18], '#5a5546', 0, 0.36, 0); part(this.wool, 'cut', [0.47, 0.34, 0.32, 0.05, 0.94], '#5a5546', 0, -0.06, 0); part(this.wool, 'cut', [0.38, 0.13, 0.32, 0.06], '#b3ad98', 0, 0.63, 0); this.wool.visible = false;
-    this.vest = part(b, 'cut', [0.43, 0.42, 0.3, 0.05, 1.16], '#5f6b6d', 0, 0.39, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.visible = false;
-    this.gore = [[-0.05, 0.42, 0.1], [0.1, 0.27, 0.08], [0.06, 0.52, 0.06]].map(([x, y, q]) => { const m = part(b, 'box', [q, q * 1.3, 0.012], '#5a1410', x, y, -0.136, { roughness: 0.4 }); m.visible = false; return m; });
+    part(b, 'cut', [0.55, 0.74, 0.31, 0.035, 1.05], coat, 0, 0.25, 0); part(b, 'cut', [0.565, 0.07, 0.325, 0.035], strap, 0, 0.02, 0);
+    part(b, 'box', [0.09, 0.6, 0.012], bright, -0.14, 0.33, -0.156); part(b, 'cut', [0.36, 0.07, 0.28, 0.04], bright, 0, 0.63, 0);
+    this.packs = [[0.26, 0.28, 0.12], [0.33, 0.4, 0.16], [0.4, 0.52, 0.2]].map(([w, h, d], k) => { const g = new THREE.Group(); b.add(g); part(g, 'cut', [w, h, d, 0.035], '#3a3a2e', 0, 0.38, 0.155 + d / 2); part(g, 'cut', [w * 0.7, h * 0.35, 0.05, 0.015], '#4a4936', 0, 0.3, 0.165 + d); if (k) part(g, 'cut', [w + 0.06, 0.11, 0.11, 0.03], '#565342', 0, 0.42 + h / 2, 0.2); g.visible = false; return g; });
+    this.wool = new THREE.Group(); b.add(this.wool); part(this.wool, 'cut', [0.59, 0.5, 0.35, 0.04, 1.04], '#5a5546', 0, 0.36, 0); part(this.wool, 'cut', [0.6, 0.34, 0.36, 0.04, 0.98], '#5a5546', 0, -0.06, 0); part(this.wool, 'cut', [0.46, 0.12, 0.36, 0.06], '#b3ad98', 0, 0.63, 0); this.wool.visible = false;
+    this.vest = part(b, 'cut', [0.585, 0.44, 0.345, 0.04, 1.03], '#5f6b6d', 0, 0.39, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.visible = false;
+    this.gore = [[-0.05, 0.42, 0.1], [0.1, 0.27, 0.08], [0.06, 0.52, 0.06]].map(([x, y, q]) => { const m = part(b, 'box', [q, q * 1.3, 0.012], '#5a1410', x, y, -0.157, { roughness: 0.4 }); m.visible = false; return m; });
     // The head is a tall wedge, wider at the brow than at the jaw. Faces are plain and set hard.
     const h = (this.head = new THREE.Group()); h.position.y = 0.79; b.add(h); const f = -0.128, eye = '#14110f';
     part(h, 'cut', [0.13, 0.1, 0.13, 0.03], skin, 0, -0.12, 0); part(h, 'cut', [0.2, 0.27, 0.25, 0.05, 1.18], skin, 0, 0.045, 0);
-    for (const k of [-1, 1]) { part(h, 'box', [0.034, 0.03, 0.01], eye, k * 0.052, 0.052, f); const w = part(h, 'box', [0.056, 0.014, 0.014], hair, k * 0.052, 0.088, f); w.rotation.z = k * (0.1 + (i % 4) * 0.07); }
-    if (i % 5 === 1) part(h, 'cut', [0.225, 0.12, 0.275, 0.05, 1.06], bright, 0, -0.03, 0); else { part(h, 'box', [0.06 + (i % 3) * 0.012, 0.011, 0.01], '#4a2620', (i % 2) * 0.008, -0.036, f); if (i % 5 === 3) part(h, 'cut', [0.2, 0.09, 0.05, 0.015], hair, 0, -0.075, f + 0.018); }
+    h.scale.setScalar(1.24); h.position.y = 0.83;
+    for (const k of [-1, 1]) part(h, 'box', [0.03, 0.044, 0.008], eye, k * 0.05, 0.055, f);
+    if (i % 5 === 1) part(h, 'cut', [0.225, 0.12, 0.275, 0.05, 1.06], bright, 0, -0.03, 0); else part(h, 'box', [0.064, 0.013, 0.008], eye, 0, -0.03, f);
     const top = (w, y, d, z) => part(h, 'cut', [w, y, d, 0.05], hair, 0, 0.2, z);
     if (i % 4 === 2) { part(h, 'cut', [0.28, 0.2, 0.29, 0.06, 0.9], coat, 0, 0.13, 0.028); part(h, 'cut', [0.29, 0.26, 0.1, 0.04], coat, 0, 0.02, 0.12); }
     else if (i % 4 === 1) { top(0.262, 0.08, 0.27, 0.004); part(h, 'box', [0.07, 0.09, 0.2], hair, 0, 0.25, 0.01); part(h, 'cut', [0.25, 0.16, 0.06, 0.02], hair, 0, 0.1, 0.115); }
     else { top(0.268, 0.1, 0.28, 0.006); part(h, 'cut', [0.262, i % 4 ? 0.36 : 0.2, 0.09, 0.03], hair, 0, i % 4 ? 0.02 : 0.09, 0.108); part(h, 'cut', [0.15, 0.07, 0.05, 0.015], hair, i % 2 ? 0.05 : -0.05, 0.155, -0.122); }
     this.lamp = part(b, 'cut', [0.09, 0.12, 0.09, 0.02], '#ffe2a0', 0.27, 0, -0.1, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
-    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'cut', [0.2, 0.5, 0.23, 0.025], coat, 0, -0.18, 0); part(p, 'cut', [0.198, 0.15, 0.228, 0.025], skin, 0, -0.5, 0); b.add(p); return p; };
-    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cut', [0.215, 0.44, 0.24, 0.02], trouser, 0, -0.19, 0); k.position.y = -0.41; p.add(k); part(k, 'cut', [0.215, 0.26, 0.24, 0.02], trouser, 0, -0.11, 0); part(k, 'cut', [0.222, 0.21, 0.25, 0.02], boot, 0, -0.325, 0); p.knee = k; b.add(p); return p; };
-    this.armR = arm(0.345); this.armL = arm(-0.345); this.legR = leg(0.112); this.legL = leg(-0.112);
-    this.band = part(this.armL, 'cut', [0.212, 0.1, 0.242, 0.025], '#c0301f', 0, -0.14, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
+    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'cut', [0.225, 0.5, 0.26, 0.025], coat, 0, -0.18, 0); part(p, 'cut', [0.223, 0.15, 0.258, 0.025], skin, 0, -0.5, 0); b.add(p); return p; };
+    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cut', [0.255, 0.44, 0.28, 0.02], trouser, 0, -0.19, 0); k.position.y = -0.41; p.add(k); part(k, 'cut', [0.255, 0.26, 0.28, 0.02], trouser, 0, -0.11, 0); part(k, 'cut', [0.262, 0.21, 0.29, 0.02], boot, 0, -0.325, 0); p.knee = k; b.add(p); return p; };
+    this.armR = arm(0.4); this.armL = arm(-0.4); this.legR = leg(0.133); this.legL = leg(-0.133);
+    this.band = part(this.armL, 'cut', [0.237, 0.1, 0.272, 0.025], '#c0301f', 0, -0.14, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
+    r.traverse(o => { if (o.isMesh) o.material = painted(o.material); });
     this.held = null; this.id = ''; this.phase = i; this.fall = 0;
   }
   hold(id) {
@@ -100,7 +104,7 @@ export class Person {
   // Whatever they are not holding hangs on their back, so you can see what someone has before you pick a fight.
   sling(a) {
     const l = a.weapons.filter(w => w !== 'fists' && w !== 'darts' && w !== a.weapon).slice(0, 2), key = l.join(); if (key === this.slung) return; this.slung = key; this.back?.removeFromParent(); const g = (this.back = new THREE.Group()); this.body.add(g);
-    l.forEach((id, k) => { const m = weapon(id), box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), h = new THREE.Group(); m.position.sub(mid); h.add(m); const size = box.getSize(new THREE.Vector3()); if (id === 'bow') h.rotation.y = Math.PI / 2; else if (size.z > size.y) h.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(h); o.position.set(0, 0.34, 0.21 + k * 0.05); o.rotation.z = k ? -0.62 : 0.62; g.add(o); });
+    l.forEach((id, k) => { const m = weapon(id), box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), h = new THREE.Group(); m.position.sub(mid); h.add(m); const size = box.getSize(new THREE.Vector3()); if (id === 'bow') h.rotation.y = Math.PI / 2; else if (size.z > size.y) h.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(h); o.position.set(0, 0.34, 0.23 + k * 0.05); o.rotation.z = k ? -0.62 : 0.62; g.add(o); });
   }
   update(a, dt, time) {
     this.sling(a); if (this.back) this.back.position.z = a.bag ? [0, 0.13, 0.17, 0.21][a.bag] : 0;
