@@ -88,7 +88,7 @@ export class View {
     this.rise = 9;
     const vm = (this.vm = new THREE.Group()); this.camera.clear(); this.camera.add(vm);
     this.vmR = new THREE.Group(); this.vmL = new THREE.Group(); vm.add(this.vmR, this.vmL);
-    for (const g of [this.vmR, this.vmL]) { const m = part(g, 'cut', [0.12, 0.5, 0.12, 0.022], this.look?.coat || '#4a2a28', 0, -0.1, 0.3); m.rotation.x = 1.25; const q = part(g, 'cut', [0.128, 0.05, 0.128, 0.022], '#2a241e', 0, -0.018, 0.085); q.rotation.x = 1.25; part(g, 'cut', [0.1, 0.1, 0.13, 0.022], '#8d5a3c', 0, 0, 0); }
+    for (const g of [this.vmR, this.vmL]) { const m = part(g, 'cut', [0.12, 0.5, 0.12, 0.008], this.look?.coat || '#4a2a28', 0, -0.1, 0.3); m.rotation.x = 1.25; const q = part(g, 'cut', [0.128, 0.05, 0.128, 0.008], '#2a241e', 0, -0.018, 0.085); q.rotation.x = 1.25; part(g, 'cut', [0.1, 0.1, 0.13, 0.008], '#8d5a3c', 0, 0, 0); }
     this.flash = 0;
     this.lamp.color.set(this.look?.lamp || '#ffc878');
     // Drifting motes: pollen by day, fireflies by night.
@@ -491,7 +491,7 @@ export class View {
     if (a.blocking) { R.position.set(0.12, -0.18, -0.55); R.rotation.set(0.5, 1, 0.4); L.position.set(-0.18, -0.26, -0.55); }
     if (k >= 0) {
       const c0 = a.attack.charge && !a.attack.hit ? a.attack.charge : 0; R.rotation.x += c0 * 0.35; R.position.y += c0 * 0.08; const w = k < 0.32 ? k / 0.32 : 1 - (k - 0.32) / 0.68, hit = k > 0.32 ? Math.sin(Math.min(1, (k - 0.32) / 0.4) * Math.PI) : 0;
-      if (a.attack.kick) { R.position.y -= 0.12; L.position.y -= 0.12; if (!this.boot) { const g = (this.boot = new THREE.Group()); part(g, 'cut', [0.19, 0.7, 0.2, 0.03], '#3c3a30', 0, 0, 0.42).rotation.x = Math.PI / 2; part(g, 'cut', [0.2, 0.2, 0.21, 0.03], '#1c1815', 0, 0, 0).rotation.x = Math.PI / 2; part(g, 'cut', [0.2, 0.32, 0.11, 0.03], '#1c1815', 0, 0.06, -0.12); } if (this.boot.parent !== this.vm) this.vm.add(this.boot); this.boot.visible = true; this.boot.position.set(0.12, -0.75 + hit * 0.42, -0.35 - hit * 0.75); }
+      if (a.attack.kick) { R.position.y -= 0.12; L.position.y -= 0.12; if (!this.boot) { const g = (this.boot = new THREE.Group()); part(g, 'cut', [0.19, 0.7, 0.2, 0.012], '#3c3a30', 0, 0, 0.42).rotation.x = Math.PI / 2; part(g, 'cut', [0.2, 0.2, 0.21, 0.012], '#1c1815', 0, 0, 0).rotation.x = Math.PI / 2; part(g, 'cut', [0.2, 0.32, 0.11, 0.012], '#1c1815', 0, 0.06, -0.12); } if (this.boot.parent !== this.vm) this.vm.add(this.boot); this.boot.visible = true; this.boot.position.set(0.12, -0.75 + hit * 0.42, -0.35 - hit * 0.75); }
       else if (a.weapon === 'fists') { const H = a.attack.combo === 0 ? L : R, side = H === L ? 1 : -1, up = a.attack.combo === 2; H.position.z += k < 0.32 ? w * 0.18 : -hit * (up ? 0.35 : 0.6); H.position.x += hit * 0.24 * side; H.position.y += k < 0.32 && up ? -w * 0.25 : hit * (up ? 0.42 : 0.18); }
       else if (like(a.weapon) === 'spear' || a.weapon === 'darts') { R.position.z += (k < 0.32 ? w * 0.22 : -hit * 0.55); R.position.x -= hit * 0.18; R.position.y += hit * 0.12; }
       else { const D = a.attack.combo === 1 ? -1 : a.attack.combo === 2 ? 0.15 : 1; if (D < 0) R.position.x -= 0.3 * (k < 0.32 ? w : 1 - hit); R.rotation.x += k < 0.32 ? w * 0.9 : -hit * (D === 0.15 ? 1.6 : 1.1) + w * 0.3; R.rotation.y += hit * 1.2 * D; R.position.x -= hit * 0.3 * D; R.position.y += k < 0.32 ? w * 0.18 : 0; R.position.z -= hit * 0.2; if (a.weapon === 'twins') { L.rotation.x -= hit; L.position.x += hit * 0.25; L.position.z -= hit * 0.2; } }

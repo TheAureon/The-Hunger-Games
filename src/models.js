@@ -73,12 +73,15 @@ export function block(parent, a, color, x = 0, y = 0, z = 0, opts) {
   });
   const m = new THREE.Mesh(G, mat(color, opts)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
+const slab = block;
 export class Person {
   constructor(i, look = null) {
     const drab = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#15191a'), k).offsetHSL(0, -0.04, 0.02).getHexString();
     const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.12), coat = drab(look?.coat || COATS[i % 16], look ? 0.12 : 0.36), dark = drab(look?.coat || COATS[i % 16], 0.8), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = ['#3c3a30', '#2c3a42', '#4a3b2c', '#33383a'][i % 4], strap = '#2a241e', boot = '#1c1815';
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group()), set = (m, x, y, z) => (m.scale.set(x, y, z), m);
     r.add(b); b.position.y = 0.9;
+    // Squared off: sides run nearly straight and corners are only just clipped.
+    const block = (o, [w1, d1, w0, d0, y, c], ...rest) => { const k = 0.72, w = (w1 + w0) / 2, d = (d1 + d0) / 2, f = (v, m) => +(v + (m - v) * k).toFixed(4); return slab(o, [f(w1, w), f(d1, d), f(w0, w), f(d0, d), y, Math.min(c, 0.012)], ...rest); };
     // Conquest's fighters are cut from slabs: a wedge of a chest on a narrow waist, a hewn head, heavy gloves and boots.
     block(b, [0.56, 0.28, 0.48, 0.265, 0.42, 0.045], coat, 0, 0.39, 0); block(b, [0.48, 0.265, 0.52, 0.3, 0.26, 0.04], coat, 0, 0.03, 0);
     block(b, [0.5, 0.282, 0.5, 0.282, 0.07, 0.04], strap, 0, 0.165, 0); block(b, [0.1, 0.02, 0.07, 0.02, 0.38, 0.004], dark, 0, 0.38, -0.132).rotation.x = -0.05;
