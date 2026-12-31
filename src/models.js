@@ -68,10 +68,9 @@ export class Person {
     const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.12), coat = drab(look?.coat || COATS[i % 16], look ? 0.12 : 0.36), dark = drab(look?.coat || COATS[i % 16], 0.8), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = ['#3c3a30', '#2c3a42', '#4a3b2c', '#33383a'][i % 4], strap = '#2a241e', boot = '#1c1815';
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group()), set = (m, x, y, z) => (m.scale.set(x, y, z), m);
     r.add(b); b.position.y = 0.9;
-    // Block bodies with cut corners: broad shoulders, a belted jacket with a stripe down one side, heavy boots.
-    part(b, 'cut', [0.4, 0.5, 0.26, 0.045, 1.18], coat, 0, 0.36, 0); part(b, 'cut', [0.43, 0.2, 0.28, 0.045, 0.94], coat, 0, 0, 0); part(b, 'cut', [0.425, 0.07, 0.285, 0.045], strap, 0, 0.12, 0); part(b, 'box', [0.09, 0.075, 0.02], '#8f8b7e', 0, 0.12, -0.145);
-    part(b, 'box', [0.075, 0.44, 0.012], bright, -0.12, 0.38, -0.132); part(b, 'box', [0.016, 0.46, 0.012], dark, 0.02, 0.37, -0.132); part(b, 'box', [0.12, 0.09, 0.02], dark, 0.12, 0.42, -0.132); part(b, 'cut', [0.3, 0.085, 0.24, 0.05], bright, 0, 0.625, 0);
-    for (const x of [-0.15, 0.15]) part(b, 'box', [0.1, 0.11, 0.05], strap, x, 0.03, -0.15);
+    // One solid block each for the body, arms and legs, with the corners cut off.
+    part(b, 'cut', [0.46, 0.74, 0.27, 0.035, 1.08], coat, 0, 0.25, 0); part(b, 'cut', [0.475, 0.07, 0.285, 0.035], strap, 0, 0.02, 0);
+    part(b, 'box', [0.09, 0.6, 0.012], bright, -0.12, 0.33, -0.136); part(b, 'cut', [0.3, 0.07, 0.24, 0.04], bright, 0, 0.63, 0);
     this.packs = [[0.26, 0.28, 0.12], [0.33, 0.4, 0.16], [0.4, 0.52, 0.2]].map(([w, h, d], k) => { const g = new THREE.Group(); b.add(g); part(g, 'cut', [w, h, d, 0.035], '#3a3a2e', 0, 0.38, 0.135 + d / 2); part(g, 'cut', [w * 0.7, h * 0.35, 0.05, 0.015], '#4a4936', 0, 0.3, 0.145 + d); if (k) part(g, 'cut', [w + 0.06, 0.11, 0.11, 0.03], '#565342', 0, 0.42 + h / 2, 0.2); g.visible = false; return g; });
     this.wool = new THREE.Group(); b.add(this.wool); part(this.wool, 'cut', [0.44, 0.5, 0.3, 0.05, 1.18], '#5a5546', 0, 0.36, 0); part(this.wool, 'cut', [0.47, 0.34, 0.32, 0.05, 0.94], '#5a5546', 0, -0.06, 0); part(this.wool, 'cut', [0.38, 0.13, 0.32, 0.06], '#b3ad98', 0, 0.63, 0); this.wool.visible = false;
     this.vest = part(b, 'cut', [0.43, 0.42, 0.3, 0.05, 1.16], '#5f6b6d', 0, 0.39, 0, { metalness: 0.45, roughness: 0.55 }); this.vest.visible = false;
@@ -86,10 +85,10 @@ export class Person {
     else if (i % 4 === 1) { top(0.262, 0.08, 0.27, 0.004); part(h, 'box', [0.07, 0.09, 0.2], hair, 0, 0.25, 0.01); part(h, 'cut', [0.25, 0.16, 0.06, 0.02], hair, 0, 0.1, 0.115); }
     else { top(0.268, 0.1, 0.28, 0.006); part(h, 'cut', [0.262, i % 4 ? 0.36 : 0.2, 0.09, 0.03], hair, 0, i % 4 ? 0.02 : 0.09, 0.108); part(h, 'cut', [0.15, 0.07, 0.05, 0.015], hair, i % 2 ? 0.05 : -0.05, 0.155, -0.122); }
     this.lamp = part(b, 'cut', [0.09, 0.12, 0.09, 0.02], '#ffe2a0', 0.27, 0, -0.1, { emissive: look?.lamp || '#ffc35a', emissiveIntensity: 2.5 }); this.lamp.visible = false;
-    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'cut', [0.17, 0.44, 0.19, 0.032, 1.05], coat, 0, -0.16, 0); part(p, 'cut', [0.175, 0.06, 0.195, 0.032], strap, 0, -0.41, 0); part(p, 'cut', [0.135, 0.15, 0.15, 0.03], skin, 0, -0.5, 0); b.add(p); return p; };
-    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cut', [0.19, 0.46, 0.22, 0.03], trouser, 0, -0.2, 0); k.position.y = -0.41; p.add(k); part(k, 'cut', [0.182, 0.26, 0.21, 0.03], trouser, 0, -0.09, 0); part(k, 'cut', [0.2, 0.17, 0.23, 0.03], boot, 0, -0.27, 0); part(k, 'cut', [0.2, 0.11, 0.3, 0.03], boot, 0, -0.375, -0.035); p.knee = k; b.add(p); return p; };
-    this.armR = arm(0.325); this.armL = arm(-0.325); this.legR = leg(0.108); this.legL = leg(-0.108);
-    this.band = part(this.armL, 'cut', [0.185, 0.1, 0.205, 0.034], '#c0301f', 0, -0.14, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
+    const arm = x => { const p = new THREE.Group(); p.position.set(x, 0.55, 0); part(p, 'cut', [0.2, 0.5, 0.23, 0.025], coat, 0, -0.18, 0); part(p, 'cut', [0.198, 0.15, 0.228, 0.025], skin, 0, -0.5, 0); b.add(p); return p; };
+    const leg = x => { const p = new THREE.Group(), k = new THREE.Group(); p.position.set(x, -0.06, 0); part(p, 'cut', [0.215, 0.44, 0.24, 0.02], trouser, 0, -0.19, 0); k.position.y = -0.41; p.add(k); part(k, 'cut', [0.215, 0.26, 0.24, 0.02], trouser, 0, -0.11, 0); part(k, 'cut', [0.222, 0.21, 0.25, 0.02], boot, 0, -0.325, 0); p.knee = k; b.add(p); return p; };
+    this.armR = arm(0.345); this.armL = arm(-0.345); this.legR = leg(0.112); this.legL = leg(-0.112);
+    this.band = part(this.armL, 'cut', [0.212, 0.1, 0.242, 0.025], '#c0301f', 0, -0.14, 0, { emissive: '#7a1a10', emissiveIntensity: 0.7 }); this.band.visible = false;
     this.held = null; this.id = ''; this.phase = i; this.fall = 0;
   }
   hold(id) {
@@ -114,11 +113,11 @@ export class Person {
       this.root.rotation.x = 1.5 * this.fall * this.fall; this.root.position.y += 0.15 * this.fall;
       to(this.armR, 'z', 0.9); to(this.armL, 'z', -0.7); return;
     }
-    const c = Math.cos(this.phase), squat = a.crouch ? 0.85 : 0; to(this.legR, 'x', s * amp + squat); to(this.legL, 'x', -s * amp + squat);
-    to(this.legR.knee, 'x', -Math.max(0.04, c * amp * 1.25) - squat * 1.6); to(this.legL.knee, 'x', -Math.max(0.04, -c * amp * 1.25) - squat * 1.6);
+    const squat = a.crouch ? 0.85 : 0; to(this.legR, 'x', s * amp + squat); to(this.legL, 'x', -s * amp + squat);
+    to(this.legR.knee, 'x', -squat * 1.6); to(this.legL.knee, 'x', -squat * 1.6);
     let r = -s * amp * 0.7 + 0.12, l = s * amp * 0.7 + 0.12, rz = 0.08, lz = -0.08, lean = a.speed > 5 ? -0.27 : a.speed * -0.02, tw = 0, quick = 0; const air = a.ground === false && !a.swimming && a.speed !== undefined;
     if (a.speed > 5) { r = -s * 1.05 + 0.25; l = s * 1.05 + 0.25; tw = s * 0.16; }
-    if (air) { to(this.legR, 'x', 0.75); to(this.legL, 'x', -0.25); to(this.legR.knee, 'x', -1.1); to(this.legL.knee, 'x', -0.6); r = 0.7; l = -0.5; rz = 0.55; lz = -0.55; this.drop = 0.16; } else if (this.drop > 0) this.drop = Math.max(0, this.drop - dt * 0.7);
+    if (air) { to(this.legR, 'x', 0.75); to(this.legL, 'x', -0.25); to(this.legR.knee, 'x', 0); to(this.legL.knee, 'x', 0); r = 0.7; l = -0.5; rz = 0.55; lz = -0.55; this.drop = 0.16; } else if (this.drop > 0) this.drop = Math.max(0, this.drop - dt * 0.7);
     if (a.crouch) lean = a.resting ? -0.25 : -0.5;
     if (a.work) { const q = Math.sin(time * 11) * 0.16; lean = -0.72; r = 1.25 + q; l = 1.25 - q; rz = -0.12; lz = 0.12; }
     if (a.swimming) { lean = -1.1; r = 2.2 + Math.sin(time * 4) * 0.9; l = 2.2 - Math.sin(time * 4) * 0.9; }
@@ -127,7 +126,7 @@ export class Person {
     if (a.blocking) { r = 1.5; l = 1.3; rz = -0.5; lz = 0.4; }
     const bow = a.weapon === 'bow';
     if (bow && (a.drawing || a.attack)) { l = 1.55; r = 1.5; rz = -0.35 + a.draw * 0.5; tw = -0.35; }
-    if (a.attack?.kick) { const k = a.attack.t / a.attack.dur, u = k < 0.35 ? k / 0.35 : Math.max(0, 1 - (k - 0.6) / 0.4); this.legR.rotation.x = k < 0.35 ? u * 0.9 : 1.55 * Math.min(1, u); this.legR.knee.rotation.x = k < 0.35 ? -u * 1.7 : -0.05; lean = 0.28 * Math.min(1, u); r = -0.5; l = 0.9; to(this.armR, 'x', r); }
+    if (a.attack?.kick) { const k = a.attack.t / a.attack.dur, u = k < 0.35 ? k / 0.35 : Math.max(0, 1 - (k - 0.6) / 0.4); this.legR.rotation.x = k < 0.35 ? u * 0.9 : 1.55 * Math.min(1, u); this.legR.knee.rotation.x = 0; lean = 0.28 * Math.min(1, u); r = -0.5; l = 0.9; to(this.armR, 'x', r); }
     else if (a.attack && a.weapon === 'fists') {
       // Left, right, uppercut, with the hips behind each one.
       const k = a.attack.t / a.attack.dur, C = a.attack.combo, w = a.attack.charge && !a.attack.hit ? a.attack.charge : 0, out = k < 0.28 ? -k * 1.6 : Math.sin(Math.min(1, (k - 0.28) / 0.5) * Math.PI), up = C === 2; const g0 = 1.05, hitArm = up ? 0.5 + out * 1.9 - w * 0.6 : g0 + out * 0.55 - w * 0.5;
