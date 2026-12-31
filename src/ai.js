@@ -5,15 +5,20 @@ import { dist, angDiff, yawTo } from './sim.js';
 const best = a => a.weapons.filter(w => !WEAPONS[w].ammo || a.inv[WEAPONS[w].ammo] > 0).reduce((m, w) => (WEAPON_RANK[w] > WEAPON_RANK[m] ? w : m), 'fists');
 const power = a => (0.25 + a.hp / 130) * WEAPON_RANK[a.weapon === 'bow' && !(a.inv.arrows > 0) ? 'fists' : a.weapon] * (a.armour > 0 ? 1.25 : 1);
 
+// How far off somebody standing at t can be made out, before crouching and growth. Storms blind everyone alike.
+export function viewRange(sim, t) {
+  const w = sim.world, c = Math.min(1, w.arena.cover), k = w.arena.open ? w.wood(t.x, t.z) : 1, night = sim.isNight();
+  const clear = w.arena.open ? (night ? 30 - 9 * k : 64 - 30 * k) : night ? 25 - c * 9 : 44 - c * 13;
+  return sim.squall > 0 && !w.yard ? Math.min(clear, 10) : clear;
+}
 export function canSee(sim, a, t) {
   const d = dist(a, t);
   // A sprint carries through the trees whichever way they face.
   if (t.speed > 5 && !t.perks.has('softtread') && d < (sim.squall > 0 ? 7 : 13)) return true;
-  const c = Math.min(1, sim.world.arena.cover); let range = sim.isNight() ? 25 - c * 9 : 44 - c * 13;
-  if (sim.squall > 0) range *= 0.7;
+  let range = viewRange(sim, t);
   const hidden = sim.world.cover(t.x, t.z) > 0.55;
   if (t.crouch) range *= hidden ? 0.16 : 0.45; else if (hidden) range *= 0.6;
-  if (t.lantern) range = Math.max(range, 20) * (sim.isNight() ? 1.7 : 1.1);
+  if (t.lantern) range = Math.max(range, sim.squall > 0 ? 9 : 20) * (sim.isNight() ? 1.7 : 1.1);
   if (t.perks.has('softtread')) range *= 0.75;
   if (d > range) return false;
   if (d > 7 && Math.abs(angDiff(yawTo(a, t), a.yaw)) > 1.25) return false;
@@ -39,6 +44,12 @@ function watch(sim, a, f, dt) {
   return e;
 }
 
+// The nearest thick woods that do not lie past whoever is chasing.
+function haven(sim, a, foe) {
+  const w = sim.world; if (!w.arena.open) return null; const back = yawTo(foe, a); let best = null, bs = 1e9;
+  for (let i = 0; i < 18; i++) for (const d of [14, 26, 40]) { const an = (i / 18) * 6.283, x = a.x - Math.sin(an) * d, z = a.z - Math.cos(an) * d, off = Math.abs(angDiff(an, back)); if (off > 1.75 || w.height(x, z) < sim.sea + 2 || w.cover(x, z) < 0.55) continue; const s = d + off * 9; if (s < bs) { bs = s; best = { x, z }; } }
+  return best;
+}
 export function think(sim, a) {
   const w = sim.world, r = sim.r, T = TRAITS[a.trait], ground = w.height(a.x, a.z), safe = sim.dangerLevel() + 1.2;
   const left = sim.living().length, late = Math.min(0.9, sim.clock / 700);
@@ -74,6 +85,11 @@ export function think(sim, a) {
   const friend = a.pact ? sim.actors.find(o => o !== a && o.alive && o.pact === a.pact && (!a.isPlayer) && (o.isPlayer || o.id < a.id)) : null;
   if (friend && friend.lastFoe?.alive && friend.foes.has(friend.lastFoe.id) && !sim.allied(a, friend.lastFoe) && dist(a, friend.lastFoe) < 35) { foe = friend.lastFoe; a.foes.set(foe.id, sim.time); }
 
+  // The ground itself is turning on them: get out of it, whatever else was going on.
+  const h = sim.havoc; if (h && sim.time > h.from - 1.9 + sim.diff.react * hands(sim, a) && dist(a, h) < h.r + (h.sweep ? 6 : 2)) {
+    const side = (a.x - h.x) * Math.cos(h.dir) - (a.z - h.z) * Math.sin(h.dir) >= 0 ? 1 : -1;
+    a.plan = { mode: 'dodge', from: h.sweep ? { x: a.x - Math.cos(h.dir) * side * 5 - Math.sin(h.dir) * 2, z: a.z + Math.sin(h.dir) * side * 5 - Math.cos(h.dir) * 2 } : h }; return;
+  }
   if (a.strike = sim.strikes.find(s => !s.done && dist(a, s) < s.r + 1)) { a.plan = { mode: 'dodge', from: a.strike }; return; }
 
   const crab = sim.beasts.find(b => b.alive && dist(a, b) < (b.kind === 'stalker' ? 9 : 5) && (b.kind !== 'bogback' || b.hp < 110));
@@ -86,19 +102,22 @@ export function think(sim, a) {
     let nerve = (power(a) / power(foe)) * (0.42 + a.aggr * 0.55 + late * 0.6) + (friend && dist(a, friend) < 15 ? 0.35 : 0) + 0.25 * mates.length;
     // One against a group is a bad bet, and they know it.
     const gang = foe.pact === 'hunt' && !party ? sim.actors.filter(o => o !== foe && o.alive && o.pact === 'hunt' && dist(o, foe) < 12).length : 0; if (gang) nerve *= 1 - 0.17 * gang;
-    const roam = grudge ? (d > 18 && a.hurtT > 6 ? 0 : 26) : 4 + a.aggr * 9 + late * 24;
+    const plain = sim.world.arena.open ? 1 - sim.world.wood(foe.x, foe.z) : 0; // out in the open they can be run down
+    const roam = grudge ? (d > 18 + plain * 16 && a.hurtT > 6 + plain * 8 ? 0 : 26 + plain * 16) : 4 + a.aggr * (9 + plain * 7) + late * 24;
     const scramble = a.rush && sim.clock < 60 && dist(a, sim.world.hub) < 24;
     const endgame = sim.phase >= 6 || (left <= 3 && sim.phase >= 4);
     if (endgame || (d < roam && nerve > (a.plan?.mode === 'lurk' ? 0.7 : scramble && a.weapons.length > 1 ? 0.75 : sim.clock < 75 ? 1.15 : 0.92)) || (d < (a.work ? 5 : 3) && (a.stam < 20 || nerve > (a.work ? 0.55 : 0.75))) || (grudge && d < 9 && (nerve > 0.5 || a.stam < 40))) { a.plan = { mode: 'fight', foe }; if (ground < safe - 1 && d > 6) a.plan = climb(); return; }
-    if (d < 18 && (nerve < (grudge ? 1 : 0.7)) && a.stam > 8) { a.plan = { mode: 'flee', foe, until: sim.time + 2.5 }; return; }
+    if (d < 18 + plain * 6 && (nerve < (grudge ? 1 : 0.7)) && a.stam > 8) { if (!(sim.time < a.havenT)) { a.haven = haven(sim, a, foe); a.havenT = sim.time + 9; } a.plan = { mode: 'flee', foe, to: a.haven, until: sim.time + 2.5 }; return; }
   }
   if (a.plan?.mode === 'flee' && a.plan.until > sim.time) return;
+  // Out of sight, but keep going until the trees close behind them.
+  if (a.haven && sim.time < a.havenT && a.hurtT < 20 && dist(a, a.haven) > 3) { a.plan = { mode: 'go', to: a.haven, near: 2, run: a.stam > 8 }; return; }
   // Lost sight of someone they were after: go to where they last were and look about.
   const S = a.seen, hunting = S && a.foes.has(S.id) && sim.time - S.t < 14 && a.hp > 45;
   if (hunting && !crab && ground > safe) {
     if (!S.look && dist(a, S) < 3) S.look = 1;
     if (S.look && (!a.plan?.poke || dist(a, a.plan.to) < 2.5)) { const an = r() * 6.28, q = 5 + r() * 6; a.plan = { mode: 'go', poke: true, to: { x: S.x + Math.cos(an) * q, z: S.z + Math.sin(an) * q }, near: 2 }; }
-    else if (!S.look) a.plan = { mode: 'go', to: S, near: 2, run: false };
+    else if (!S.look) a.plan = { mode: 'go', to: S, near: 2, run: sim.world.arena.open && a.stam > 45 };
     return;
   }
   if (crab) { a.plan = { mode: 'fight', foe: crab }; return; }
@@ -209,7 +228,8 @@ export function act(sim, a, dt) {
       if (!a.attack && d < 3.2 && a.stam > 40 && sim.time > (a.guardEnd || 0) + 0.5 && sim.r() < dt * sim.diff.guard * (1.6 + Math.min(3, f.flurry || 0) * 1.5)) a.guardEnd = sim.time + 0.35 + sim.r() * 0.5;
       a.blocking = !a.attack && a.stam > 15 && d < 4.5 && sim.time < (a.guardEnd || 0);
     }
-  } else if (p.mode === 'flee') { toward(p.foe, -1); const c = Math.hypot(a.x, a.z) || 1; tx -= (a.x / c) * 0.7; tz -= (a.z / c) * 0.7; run = true; }
+  } else if (p.mode === 'flee' && p.to && dist(a, p.to) > 2) { toward(p.to); run = true; }
+  else if (p.mode === 'flee') { toward(p.foe, -1); const c = Math.hypot(a.x, a.z) || 1; tx -= (a.x / c) * 0.7; tz -= (a.z / c) * 0.7; run = true; }
   else if (p.mode === 'dodge') { toward(p.from, -1); run = true; }
   else if (p.mode === 'climb') { if (Math.hypot(a.x, a.z) > 5) toward(p.to); run = sim.world.height(a.x, a.z) < sim.sea + 3 && a.stam > 15; }
   else if (p.mode === 'errand') {

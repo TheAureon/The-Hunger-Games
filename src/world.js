@@ -59,12 +59,14 @@ export class World {
     const a = h[j * W + i], b = h[j * W + i + 1], c = h[(j + 1) * W + i], d = h[(j + 1) * W + i + 1];
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
+  // 1 = in the woods, 0 = out in the open. The forest and the Tangle are woods all through.
+  wood(x, z) { return this.arena.open && !this.yard ? smooth(-0.04, 0.14, this.noise(x / 46 + 200, z / 46 + 200)) : 1; }
   // 0 = bare, 1 = growth tall enough to hide a crouching person.
   cover(x, z) {
     if (this.bed) return x > this.bed.x0 && x < this.bed.x1 && this.bed.rows.some(([a, b]) => z > a && z < b) ? 1 : 0;
     const d = Math.hypot(x, z), y = this.height(x, z);
     if (this.yard || d < 19 || y < 2.2) return 0; if (this.hub && Math.hypot(x - this.hub.x, z - this.hub.z) < 35) return 0.19;
-    return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * Math.min(1, this.arena.cover * 1.15);
+    return smooth(-0.35, 0.3, this.noise(x / 17 + 80, z / 17) * 0.65 + this.noise(x / 6, z / 6 + 80) * 0.35) * smooth(2.2, 3.6, y) * smooth(19, 24, d) * (this.arena.open ? this.wood(x, z) * Math.min(1, this.arena.cover + 0.45) : Math.min(1, this.arena.cover * 1.15));
   }
   // 0 = firm, 1 = deep mire. Only the fen has any.
   mire(x, z) {
@@ -117,7 +119,7 @@ export class World {
     // Lantern Town: towers on a loose street grid, with lanes left open between them.
     if (this.arena.towers) for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) {
       const x = i * 16 + (r() - 0.5) * 5, z = j * 16 + (r() - 0.5) * 5, d = Math.hypot(x, z), R = 2.5 + r() * 1.5, h = 3 + r() * r() * 13, y = this.height(x, z), skip = r() < 0.27;
-      if (skip || d < 27 || y < 3.6 || this.slope(x, z) > 0.75) continue;
+      if (skip || (this.wood(x, z) < 0.3 && r() < 0.7) || d < 27 || y < 3.6 || this.slope(x, z) > 0.75) continue;
       this.towers.push({ x, z, y, r: R, h, rot: r() * 6.28, lit: r() < 0.45 }); this.addCollider(x, z, R, h);
     }
     // Ruined halls scattered over the slopes.
@@ -142,7 +144,8 @@ export class World {
     }
     const add = (n, type, lo, hi, charges, collide) => {
       for (let i = 0; i < n; i++) {
-        const s = this.spot(lo, hi, 1.6);
+        let s = this.spot(lo, hi, 1.6);
+        if (type === 'giant' || type === 'cypress' || type === 'coral') for (let t = 0; t < 8 && this.wood(s.x, s.z) < 0.35 + r() * 0.3; t++) s = this.spot(lo, hi, 1.6);
         if (Math.hypot(s.x, s.z) < 20) continue;
         const size = 0.75 + r() * 0.6;
         this.nodes.push({ ...s, type, charges, size, rot: r() * 6.28, id: this.nodes.length });

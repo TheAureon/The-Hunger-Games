@@ -24,6 +24,7 @@ class Actor {
 }
 
 const MELEE = 0.8; // scales every hand weapon; lower means longer fights
+const STORM = 26; // seconds a storm lasts
 export class Sim {
   constructor({ seed = 1, calling = 'diver', difficulty = 'rough', autopilot = false, perks = [], yard = false, arena = 'forest', pace = 1, home = HOMES[0] } = {}) {
     nextId = 1;
@@ -32,7 +33,7 @@ export class Sim {
     this.diff = DIFFICULTY[difficulty];
     this.time = 0; this.sea = 0; this.phase = 0; this.over = false;
     this.events = []; this.arrows = []; this.loose = []; this.snares = []; this.fires = []; this.beasts = []; this.gifts = []; this.strikes = [];
-    this.squallAt = (pace > 2 ? [130, 270, 400, 560] : [150, 420]).map(t => (t + this.r() * 60) * pace); this.squall = 0; this.strikeCd = 0;
+    this.squallAt = (pace > 2 ? [90, 190, 290, 390, 500] : [85, 200, 320, 450]).map(t => (t + this.r() * 40) * pace); this.brawls = []; this.havoc = null; this.surprise = { mine: 40, theirs: 55 }; this.squall = 0; this.strikeCd = 0;
     this.stalkAt = (pace > 2 ? [150, 290, 420, 540] : [310, 520]).map(t => (t + this.r() * 45) * pace);
     this.dropAt = (pace > 1 ? [95, 230, 380] : [70, 165, 255, 385, 480]).map(t => (t + this.r() * 25) * pace); this.stockAt = 205 * pace;
     this.actors = [];
@@ -243,6 +244,7 @@ export class Sim {
       if (src.stagger) { t.rooted = Math.max(t.rooted || 0, src.stagger); if (!t.beast) t.attack = null; }
     }
     if (by && kind !== 'snare') { this.shove(t, by.x, by.z, (blocked ? 1.2 : 1.6) + Math.min(3, n / 12) + (by.attack?.combo === 2 ? 2 : 0) + (by.heavy ? 3 : 0)); if (by.heavy && !blocked) t.rooted = Math.max(t.rooted || 0, 0.45); }
+    if (by && !by.beast && !t.beast && by !== t) this.brawl(t, by);
     t.work = null; t.hp -= n; t.hurtT = 0; t.healLeft *= 0.5; t.lastHit = kind;
     this.emit('hit', { t, by, n, kind, blocked, heavy: !!by?.heavy });
     if (by && !by.beast && !t.beast) {
@@ -484,7 +486,7 @@ export class Sim {
   meddle(id, cost, near) {
     const p = this.player; if (p.favour < cost || !near?.alive || this.over) return false;
     p.favour -= cost;
-    if (id === 'squall') { this.squall = 42; this.emit('squall'); }
+    if (id === 'squall') { this.squall = STORM; this.emit('squall'); }
     else if (id === 'stalkers') this.loosePack(near);
     else { const g = id === 'aid' ? { name: 'Aid', inv: { food: 2, bandage: 2 } } : { name: 'Weapon', weapon: ['cutlass', 'glaive', 'maul', 'trident', 'axe'][Math.floor(this.r() * 5)], inv: {} }; this.gifts.push({ x: near.x + 3, z: near.z + 2, g, a: p, land: this.time + 5, y: this.world.height(near.x + 3, near.z + 2) }); this.emit('giftSent', { a: p, g }); }
     return true;
@@ -500,7 +502,7 @@ export class Sim {
   step(dt, input) {
     if (this.over) return;
     this.time += dt;
-    if (!this.world.yard) { this.stepSea(dt); this.stepSquall(dt); }
+    if (!this.world.yard) { this.stepSea(dt); this.stepSquall(dt); this.stepSurprises(dt); }
     if (this.stalkAt.length && this.time > this.stalkAt[0] && !this.world.yard) { this.stalkAt.shift(); const l = this.living(); this.loosePack(this.player.alive && this.r() < 0.4 ? this.player : l[Math.floor(this.r() * l.length)]); }
     // When nobody has met anybody for a long while, a pack comes looking.
     if (!this.world.yard && !this.hunted && this.clock > 45) { this.hunted = true; const n = this.living().filter(a => a.pact === 'hunt').length; if (n > 1) this.emit('huntOn', { n }); }
@@ -533,8 +535,52 @@ export class Sim {
       for (const a of this.living()) if (a.isPlayer) this.addFavour(a, 8);
     }
   }
+  // Fights make noise, and noise brings trouble: a storm, a disaster or whatever was hunting nearby.
+  brawl(a, b) {
+    const f = this.brawls.find(q => Math.hypot(q.x - a.x, q.z - a.z) < 16); if (!f) { this.brawls.push({ x: a.x, z: a.z, from: this.time, last: this.time, who: new Set([a, b]) }); return; }
+    f.x = a.x; f.z = a.z; f.last = this.time; f.who.add(a).add(b);
+  }
+  stepSurprises(dt) {
+    this.brawls = this.brawls.filter(f => this.time - f.last < 5);
+    if (this.havoc) this.stepHavoc();
+    if (this.clock < 32 || this.havoc) return;
+    this.surprise.mine -= dt; this.surprise.theirs -= dt;
+    for (const f of this.brawls) {
+      if (this.time - f.from < 1.8) continue;
+      const mine = this.player.alive && dist(this.player, f) < 16, key = mine ? 'mine' : 'theirs'; if (this.surprise[key] > 0) continue;
+      const can = ['havoc', 'beasts']; if (this.squall <= 0 && this.squallAt.length && this.time > this.squallAt[0]) can.push('storm', 'storm');
+      const fresh = can.filter(k => k !== this.lastSurprise), pick = fresh[Math.floor(this.r() * fresh.length)]; this.lastSurprise = pick;
+      this.surprise[key] = (mine ? 38 : 55) + this.r() * 25; this.surprise.mine = Math.max(this.surprise.mine, 14);
+      if (pick === 'storm') { this.squallAt.shift(); this.squall = STORM; this.emit('squall'); }
+      else if (pick === 'beasts') this.drawBeasts(f);
+      else this.startHavoc(f);
+      return;
+    }
+  }
+  // Either a patch of ground that is hammered until everyone leaves it, or a front that sweeps across it.
+  startHavoc(f) { const dir = this.r() * 6.283, sweep = this.r() < 0.45; this.havoc = { x: f.x, z: f.z, y: this.world.height(f.x, f.z), r: 19, dir, sweep, from: this.time + 2.2, until: this.time + (sweep ? 11 : 10), next: 0 }; this.emit('havoc', { h: this.havoc }); }
+  stepHavoc() {
+    const h = this.havoc; if (this.time > h.until) { this.havoc = null; return; }
+    if (this.time < h.from - 1 || this.time < h.next) return; h.next = this.time + (h.sweep ? 0.2 : 0.17);
+    let x, z; if (h.sweep) { const go = -24 + (this.time - h.from + 1) * 5.4, side = (this.r() - 0.5) * 34; x = h.x + Math.sin(h.dir) * go + Math.cos(h.dir) * side; z = h.z + Math.cos(h.dir) * go - Math.sin(h.dir) * side; }
+    else { const a = this.r() * 6.283, d = Math.sqrt(this.r()) * h.r; x = h.x + Math.sin(a) * d; z = h.z + Math.cos(a) * d; }
+    this.strikes.push({ x, z, y: Math.max(this.world.height(x, z), this.sea), at: this.time + 1.1, r: 3.6 });
+  }
+  // Animals close by come to the noise. If none are, some were on their way.
+  drawBeasts(f) {
+    const who = [...f.who].filter(a => a.alive), prey = who.sort((a, b) => a.hp - b.hp)[0]; if (!prey) return;
+    let come = this.beasts.filter(b => b.alive && BEASTS[b.kind] && dist(b, f) < 70 && b.y > this.sea - 0.5).sort((a, b) => dist(a, f) - dist(b, f)).slice(0, 3);
+    if (!come.length) {
+      const kinds = this.world.arena.beasts, kind = kinds[Math.floor(this.r() * kinds.length)], n = kind === 'bogback' ? 1 : 2; let best = null, bs = -1;
+      for (let i = 0; i < 14; i++) { const a = this.r() * 6.283, d = 26 + this.r() * 12, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (this.world.height(x, z) < this.sea + 0.5) continue; const s = this.world.wood(x, z) + this.world.cover(x, z); if (s > bs) { bs = s; best = [x, z]; } }
+      if (!best) return; for (let i = 0; i < n; i++) come.push(this.spawnBeast(kind, best[0] + i * 1.8, best[1]));
+    }
+    come.forEach((b, i) => { b.hunt = who[i % who.length] || prey; b.huntT = this.time + 24; });
+    this.emit('drawn', { kind: come[0].kind, n: come.length, x: f.x, z: f.z });
+  }
   stepSquall(dt) {
-    if (this.squallAt.length && this.time > this.squallAt[0]) { this.squallAt.shift(); this.squall = 42; this.emit('squall'); }
+    // Storms wait for a fight to break over, but not for ever.
+    if (this.squallAt.length && this.time > this.squallAt[0] + 40 * this.pace) { this.squallAt.shift(); if (this.squall <= 0) { this.squall = STORM; this.emit('squall'); } }
     if (this.squall > 0) {
       this.squall -= dt; this.strikeCd -= dt; if (this.squall <= 0) this.emit('squallEnd');
       if (this.strikeCd <= 0) {

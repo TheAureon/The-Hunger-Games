@@ -184,4 +184,21 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const sum = k => [a.inv, c.inv, down[0].inv].reduce((t, i) => t + (i[k] || 0), 0); assert.equal(sum('stone'), 38); assert.equal(sum('wood'), 8); assert(!s.wants(a, c) && !s.wants(a, down[0]) && s.wants(s.actors[4], c));
   let full = 0, over = 0, most = 0; const seen = new Map(), m = new Sim({ seed: 21, autopilot: true }), open = m.openCrate.bind(m); m.openCrate = (q, o) => { if (!q.isPlayer) { const id = q.id + ' ' + m.world.crates.indexOf(o), k = (seen.get(id) || 0) + 1; seen.set(id, k); most = Math.max(most, k); } return open(q, o); }; for (let i = 0; i < 60 * 300 && !m.over; i++) { m.step(1 / 60, null); m.events.length = 0; if (i % 60 === 0) for (const q of m.living()) { if (m.spaces(q) >= m.capacity(q)) full++; if (m.spaces(q) > m.capacity(q) + 1) over++; } } assert(full > 0 && over === 0 && most <= 5, 'nobody fusses over the same pile');
 }
+{ // Open arenas have clear ground and real woods; the forest and jungle stay woods all through
+  for (const arena of ['reef', 'ash', 'salt', 'town', 'splits', 'fen', 'forest', 'tangle']) {
+    const w = new Sim({ seed: 8, arena }).world; let open = 0, n = 0, hide = 0; for (let i = 0; i < 3000; i++) { const x = Math.cos(i * 0.61) * (40 + i % 110), z = Math.sin(i * 0.61) * (40 + i % 110); if (w.height(x, z) < 3.8) continue; n++; if (w.wood(x, z) < 0.3) { open++; assert(w.cover(x, z) < 0.55); } else if (w.cover(x, z) > 0.55) hide++; }
+    if (arena === 'forest' || arena === 'tangle') assert.equal(open, 0); else assert(open / n > 0.3 && open / n < 0.7 && hide / n > 0.05, arena + ' ' + open / n + ' ' + hide / n);
+  }
+}
+{ // A fight brings trouble: never the same kind twice running, and a disaster is survivable by leaving
+  const s = new Sim({ seed: 5, arena: 'salt' }), [p, q] = s.actors; s.time += 60 + 0; const kinds = []; for (const k of ['startHavoc', 'drawBeasts']) { const f = s[k].bind(s); s[k] = x => { kinds.push(k); return f(x); }; }
+  for (let i = 0; i < 12; i++) { s.squallAt.length = 0; s.havoc = null; s.surprise.mine = s.surprise.theirs = 0; s.brawls = [{ x: p.x, z: p.z, from: s.time - 3, last: s.time, who: new Set([p, q]) }]; s.stepSurprises(0.1); }
+  assert.equal(kinds.length, 12); for (let i = 1; i < 12; i++) assert.notEqual(kinds[i], kinds[i - 1]);
+  const run = stay => { const t = new Sim({ seed: 5, arena: 'salt' }), a = t.actors[0]; t.actors.length = 1; t.startHavoc({ x: a.x, z: a.z }); Object.assign(t.havoc, { sweep: false, until: t.time + 10 }); const x0 = a.x; for (let i = 0; i < 60 * 11; i++) { t.time += 1 / 60; if (t.havoc) t.stepHavoc(); t.stepSquall(1 / 60); if (!stay) a.x = x0 + Math.min(40, Math.max(0, i / 60 - 0.8) * 6.5); } return a.hp; };
+  assert.equal(run(false), 100); assert(run(true) < 40, 'standing still hurts');
+}
+{ // Storms blind rivals and player alike
+  const s = new Sim({ seed: 5, arena: 'salt' }), a = s.actors[2], t = s.actors[3]; let sp; for (let i = 0; !sp; i++) { const x = Math.cos(i) * (50 + i % 60), z = Math.sin(i) * (50 + i % 60); if (s.world.wood(x, z) === 0 && s.world.wood(x, z - 25) === 0 && s.world.height(x, z) > 4) sp = [x, z]; }
+  Object.assign(a, { x: sp[0], z: sp[1], y: 5, yaw: 0 }); Object.assign(t, { x: sp[0], z: sp[1] - 25, y: 5, crouch: false, speed: 0 }); s.world.height = () => 5; s.world.walled = () => false; assert(canSee(s, a, t)); s.squall = 10; assert(!canSee(s, a, t));
+}
 console.log('ok');

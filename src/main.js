@@ -1,4 +1,5 @@
 // Input, interface and the game loop.
+import { viewRange } from './ai.js';
 import { canSee } from './ai.js';
 import { Sim } from './sim.js';
 import { View, PAINT } from './render.js';
@@ -211,8 +212,10 @@ function handle(e) {
     case 'tideWarn': sfx.horn(); toast(e.last ? 'The last tide is coming. It will cover everything.' : 'The tide rises in 30 seconds. Get above the red line.'); break;
     case 'tideRise': sfx.horn(); toast(`The sea is climbing. ${sim.living().length} alive.`); break;
     case 'airdrop': sfx.engine?.(0.5); sfx.horn(); banner('Airdrop. Follow the red smoke.'); break; case 'restockSoon': sfx.horn(); banner('Fresh supplies reach the summit in 30 seconds.'); break; case 'restock': sfx.klaxon(); banner('The summit is stocked. Go.'); break;
+    case 'havoc': if (dist2(e.h) < 45) { banner(sim.world.arena.rush); sfx.thunder(0.5); } break;
+    case 'drawn': if (dist2(e) < 32) { toast({ stalker: 'The noise has drawn wolves.', bogback: 'The noise has drawn a bear.', crawler: 'The noise has drawn giant crabs.' }[e.kind]); if (e.kind === 'stalker') sfx.howl(); } break;
     case 'squall': banner(sim.world.arena.strike.warn); break; case 'squallEnd': banner('The storm has passed.'); break;
-    case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need medicine.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} water bottles.` : 'Water bottle filled.'); break; case 'strike': sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
+    case 'leg': if (mine) { sfx.hurt(); toast('Your leg is broken. A bandage will splint it.'); } break; case 'infected': if (mine) toast('Your wound is infected. You need medicine.'); break; case 'refill': if (mine) toast(e.n > 1 ? `Filled ${e.n} water bottles.` : 'Water bottle filled.'); break; case 'strike': if (!sim.havoc || Math.random() < 0.4) sfx.thunder(0.35 + vol(e.s) * 0.65); view.flash = 1; view.burst(e.s.x, e.s.y + 0.4, e.s.z, '#fff27a', 14, 6); break;
     case 'toss': sfx.swing(vol(e.a)); if (e.a === me) toast('Thrown. Go and pick it up again.'); break; case 'lost': if (e.a === me) toast('Your weapon is lost to the sea.'); break;
     case 'headshot': toast('Headshot.'); break; case 'huntOn': toast(`${['', '', 'Two', 'Three', 'Four'][e.n]} fighters in red armbands are hunting together.`); break; case 'huntOver': banner('The hunting party has turned on itself'); break;
     case 'betrayal': sfx.bad(); toast(e.by === me ? `You betrayed ${e.victim.name}. Word will get round.` : `${e.by.name} has betrayed you!`); break;
@@ -244,9 +247,10 @@ const EFFECTS = p => [
 ].filter(Boolean);
 const fxSeen = new Map();
 // How easily rivals could pick you out here, from 0 to 1, by the same rules their eyes use.
+const dist2 = o => Math.hypot(o.x - sim.player.x, o.z - sim.player.z);
 function exposure(p) {
-  const w = sim.world, c = Math.min(1, w.arena.cover), h = w.cover(p.x, p.z) > 0.55; let r = (sim.isNight() ? 25 - c * 9 : 44 - c * 13) * (sim.squall > 0 ? 0.7 : 1) * (p.crouch ? (h ? 0.16 : 0.45) : h ? 0.6 : 1);
-  if (p.lantern) r = Math.max(r, 20) * (sim.isNight() ? 1.7 : 1.1); if (p.speed > 5) r = Math.max(r, 13); if (p.perks.has('softtread')) r *= 0.75; return Math.min(1, r / 40);
+  const w = sim.world, h = w.cover(p.x, p.z) > 0.55; let r = viewRange(sim, p) * (p.crouch ? (h ? 0.16 : 0.45) : h ? 0.6 : 1);
+  if (p.lantern) r = Math.max(r, sim.squall > 0 ? 9 : 20) * (sim.isNight() ? 1.7 : 1.1); if (p.speed > 5) r = Math.max(r, 13); if (p.perks.has('softtread')) r *= 0.75; return Math.min(1, r / 40);
 }
 let spotT = 0, spotted = false;
 function hud() {
