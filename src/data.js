@@ -2,7 +2,7 @@
 
 // toss: damage when thrown. A thrown weapon has to be picked up again.
 export const WEAPONS = {
-  fists:   { name: 'Fists',       dmg: 7,  reach: 1.7, arc: 0.8,  dur: 0.42, stam: 5 },
+  fists:   { name: 'Fists',       dmg: 10, reach: 1.75, arc: 0.85, dur: 0.36, stam: 5 },
   knife:   { name: 'Knife', toss: 24, dmg: 14, reach: 1.8, arc: 0.8, dur: 0.38, stam: 6, bleed: 0.3 },
   hatchet: { name: 'Hatchet',     toss: 34, dmg: 21, reach: 2.0, arc: 0.85, dur: 0.62, stam: 10 },
   spear:   { name: 'Spear',  toss: 46, dmg: 20, reach: 3.1, arc: 0.42, dur: 0.66, stam: 10 },
@@ -59,6 +59,7 @@ export const PERKS = {
   fletcher: ['Fletcher', 'Your arrows never break.'],
   secondwind: ['Second wind', 'Once a match, a killing blow leaves you at 20 health.'],
   nighteyes: ['Night eyes', 'The dark is brighter to you.'],
+  brawler: ['Brawler', 'Your punches and kicks hit 40% harder, and your uppercut always knocks the weapon away.'],
   ironbelly: ['Iron belly', 'Poison lasts half as long and food fills you more.'],
 };
 // Things a fallen player can pay for while watching.

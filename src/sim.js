@@ -177,7 +177,31 @@ export class Sim {
     this.emit('swing', { a });
     return true;
   }
+  // A kick does little harm, but it opens a guard, throws people back and costs them their footing.
+  kick(a) {
+    if (a.attack || a.recoil > 0 || a.rooted > 0 || a.swimming || !a.ground || a.stam < 12 || this.time < (a.kickAt || 0)) return false;
+    a.stam -= 12; a.kickAt = this.time + 1.3; a.blocking = false; a.crouch = false; a.drawing = false; a.draw = 0; a.spent = 0.8;
+    a.attack = { t: 0, dur: 0.5, hit: false, combo: 0, kick: true }; this.emit('swing', { a }); return true;
+  }
+  resolveKick(a) {
+    let best = null, bd = 2.1; for (const t of [...this.actors, ...this.beasts]) { const d = dist(a, t) - (t.beast ? 0.7 : 0.3); if (t !== a && t.alive && d < bd && Math.abs(t.y - a.y) < 1.8 && !(this.allied(a, t) && !a.isPlayer) && Math.abs(angDiff(yawTo(a, t), a.yaw)) < 0.75) { bd = d; best = t; } }
+    if (!best) return; if (best.dodge > 0) { this.emit('dodged', { t: best, by: a }); return; }
+    const open = best.blocking; best.blocking = false; this.damage(best, 6 * (a.perks.has('brawler') ? 1.4 : 1), a, 'kick'); if (!best.alive) return;
+    this.shove(best, a.x, a.z, best.kind === 'bogback' ? 2 : 8.5); best.rooted = Math.max(best.rooted || 0, open ? 0.95 : 0.4); best.attack = best.beast ? best.attack : null; if (!best.beast) best.recoil = Math.max(best.recoil || 0, open ? 0.9 : 0.4); best.cd = Math.max(best.cd || 0, 0.9);
+    if (open) { best.stam = Math.max(0, best.stam - 20); a.riposte = this.time + 1.1; this.emit('broken', { t: best, by: a }); }
+  }
+  // Knocks the weapon out of someone's hand. It lands a few steps away, for whoever gets there first.
+  disarm(t, by) {
+    const id = t.weapon; if (t.beast || !t.alive || id === 'fists' || id === 'darts' || this.world.yard) return false;
+    t.weapons = t.weapons.filter(w => w !== id); if (t.hot) t.hot = t.hot.map(h => (h === id ? null : h)); t.weapon = 'fists'; t.attack = null; t.drawing = false; t.draw = 0;
+    const an = yawTo(by, t) + (this.r() - 0.5) * 1.6; this.scatter(t, id, an, 1.8 + this.r() * 1.2); this.emit('disarm', { t, by, id }); return true;
+  }
+  scatter(t, id, an, d) {
+    let x = t.x - Math.sin(an) * d, z = t.z - Math.cos(an) * d; if (this.world.height(x, z) < this.sea) { x = t.x; z = t.z; }
+    this.world.crates.push({ kind: 'drop', weapon: id, x, z, y: Math.max(this.world.height(x, z), 0), inv: {}, open: false, tier: 1, rot: this.r() * 6.28 });
+  }
   resolveSwing(a) {
+    if (a.attack?.kick) return this.resolveKick(a);
     const w = WEAPONS[a.weapon], ch = a.attack?.charge || 0, crit = this.time < a.riposte, power = (1 + ch * 0.7) * (a.attack?.combo === 2 ? 1.25 : 1) * (crit ? 1.8 : 1), arc = w.arc + (a.isPlayer ? 0.15 : 0);
     a.heavy = ch > 0.85;
     let best = null, bd = 99, landed = 0;
@@ -189,7 +213,12 @@ export class Sim {
       if (this.allied(a, t) && !a.isPlayer) continue;
       if (w.sweep) { this.damage(t, w.dmg * power * MELEE * (0.9 + this.r() * 0.2), a, a.weapon); landed++; } else if (d < bd) { bd = d; best = t; }
     }
-    if (best) { this.damage(best, w.dmg * power * MELEE * (0.9 + this.r() * 0.2), a, a.weapon); landed++; }
+    if (best) {
+      const bare = a.weapon === 'fists', upper = bare && (a.attack?.combo === 2 || a.heavy), held = best.blocking;
+      this.damage(best, w.dmg * power * MELEE * (0.9 + this.r() * 0.2) * (bare && a.perks.has('brawler') ? 1.4 : 1), a, a.weapon); landed++;
+      // The third punch is an uppercut: it staggers, and can send a weapon flying.
+      if (upper && !held && best.alive && a.recoil <= 0) { best.rooted = Math.max(best.rooted || 0, 0.55); if (!best.beast) { best.attack = null; if (this.r() < (a.perks.has('brawler') ? 1 : a.isPlayer ? 0.5 : 0.25)) this.disarm(best, a); } }
+    }
     a.heavy = false; if (landed && crit) { a.riposte = -1; this.emit('crit', { a }); }
     if (landed && a.perks.has('rhythm')) a.stam = Math.min(100, a.stam + w.stam / 2);
   }
@@ -264,7 +293,9 @@ export class Sim {
     t.place = this.living().length + 1;
     if (killer) { killer.kills++; this.addFavour(killer, 25); if (killer.hp > 0) killer.foes.delete(t.id); }
     const inv = { ...t.inv }; for (const k in inv) inv[k] = Math.ceil(inv[k] * 0.7);
-    this.world.crates.push({ kind: 'pack', x: t.x, z: t.z, y: Math.max(this.world.height(t.x, t.z), 0), inv, weapons: t.weapons.filter(w => w !== 'fists' && w !== 'darts'), armour: t.armour > 15 ? t.armour : 0, bag: t.bag, coat: t.coat, open: false, tier: 2, rot: t.yaw });
+    // Their weapons spill out around them; everything else stays in the pack.
+    t.weapons.filter(w => w !== 'fists' && w !== 'darts').forEach((w, i) => this.scatter(t, w, t.yaw + 1.2 + i * 2.1 + this.r(), 1 + this.r() * 0.9));
+    this.world.crates.push({ kind: 'pack', x: t.x, z: t.z, y: Math.max(this.world.height(t.x, t.z), 0), inv, weapons: [], armour: t.armour > 15 ? t.armour : 0, bag: t.bag, coat: t.coat, open: false, tier: 2, rot: t.yaw });
     this.emit('death', { t, by, kind, left: this.living().length });
     const left = this.living();
     const party = left.filter(a => a.pact === 'hunt');
@@ -613,6 +644,7 @@ export class Sim {
       a.winding = i.fire; a.buffer -= dt; if (i.pressed || (i.fire && !a.held)) a.buffer = 0.32; a.held = i.fire;
       if (a.buffer > 0 && !a.swimming && a.dodge <= 0 && this.swing(a)) a.buffer = 0;
     }
+    if (i.kick) this.kick(a);
     if (i.dodge) this.dodge(a, i.x * c + i.z * s, -i.x * s + i.z * c);
     this.move(a, i.x * c + i.z * s, -i.x * s + i.z * c, i.run, dt);
     if (!this.world.yard) this.stepBody(a, dt);
@@ -642,7 +674,7 @@ export class Sim {
     a.hurtT += dt; a.useCd -= dt; a.rooted -= dt; a.dodge -= dt; a.dodgeCd = (a.dodgeCd || 0) - dt; a.tired -= dt; a.recoil -= dt; a.spent -= dt; if (a.blocking) { if (a.guardT > 8) a.guardT = a.lowT > 0.45 && a.isPlayer ? 0 : 1; a.guardT = Math.min(8, a.guardT + dt); a.lowT = 0; } else { a.guardT = 9; a.lowT += dt; }
     if (a.attack) {
       // Holding the button at the top of a swing winds it up into a heavy blow.
-      const A = a.attack; if (a.winding && !A.hit && A.t >= A.dur * 0.28 && (A.charge || 0) < 1 && !WEAPONS[a.weapon].ranged) A.charge = Math.min(1, (A.charge || 0) + dt / 0.55); else A.t += dt * (a.isPlayer || A.hit ? 1 : Math.min(this.diff.tell, (A.dur * 0.45) / 0.36));
+      const A = a.attack; if (a.winding && !A.kick && !A.hit && A.t >= A.dur * 0.28 && (A.charge || 0) < 1 && !WEAPONS[a.weapon].ranged) A.charge = Math.min(1, (A.charge || 0) + dt / 0.55); else A.t += dt * (a.isPlayer || A.hit ? 1 : Math.min(this.diff.tell, (A.dur * 0.45) / 0.36));
       if (!a.attack.hit && a.attack.t > a.attack.dur * 0.45) { a.attack.hit = true; this.resolveSwing(a); }
       if (a.attack && a.attack.t >= a.attack.dur) a.attack = null;
     }

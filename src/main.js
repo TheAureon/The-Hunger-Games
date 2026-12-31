@@ -15,7 +15,7 @@ import { start as startAudio, mute, sfx, ambience, near } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('conquest.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('conquest.' + k, JSON.stringify(v)); } catch { /* storage is optional */ } } };
-const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide'], ['Z', 'Lie down and rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow. Strike at a sprint or in a jump to hit harder'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['G', 'Throw your knife, hatchet, spear or trident, then pick it up again. Aim for the head'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E, held', 'Pick up, gather, open or drink. Heavy things take longer, and being hit stops you'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from water bottle'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
+const KEYS = [['W A S D', 'Move'], ['Shift', 'Sprint. Everyone nearby will hear you'], ['Space', 'Jump'], ['C', 'Crouch to hide'], ['Z', 'Lie down and rest until something comes near'], ['Left mouse', 'Attack. Hold for a heavy blow, or to draw a bow. Strike at a sprint or in a jump to hit harder'], ['Right mouse, timed', 'Block just as a blow lands to stun the attacker'], ['H or middle mouse', 'Kick. It breaks a guard and throws people back'], ['Fists', 'Three quick punches. The third staggers and can knock a weapon away'], ['G', 'Throw your knife, hatchet, spear or trident, then pick it up again. Aim for the head'], ['X', 'Dodge. Your next hit after a clean dodge does far more damage'], ['Right mouse', 'Block'], ['1–6', 'Use a hotbar slot'], ['Wheel', 'Change weapon'], ['E, held', 'Pick up, gather, open or drink. Heavy things take longer, and being hit stops you'], ['Q', 'Bandage'], ['F', 'Eat'], ['R', 'Drink from water bottle'], ['L', 'Lantern on or off'], ['T', 'Offer an alliance'], ['M', 'Show or hide the map and your favour'], ['Tab', 'Backpack and crafting'], ['B', 'Ask sponsors for a gift'], ['V', 'First or third person'], ['P or Esc', 'Pause']];
 document.querySelectorAll('.keys').forEach(d => (d.innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')));
 
 let view;
@@ -106,6 +106,7 @@ addEventListener('mousemove', e => {
   mouse.x = e.clientX / innerWidth; if (!['play', 'ride', 'sound'].includes(mode) || panel === 'pack' || (everLocked && !document.pointerLockElement)) return;
   const k = 0.0023 * sens * (sim.player.drawing ? 0.6 : 1); view.yaw -= Math.max(-250, Math.min(250, e.movementX)) * k; view.pitch = Math.max(-1.35, Math.min(1.3, view.pitch - Math.max(-250, Math.min(250, e.movementY)) * k));
 });
+$('view').addEventListener('mousedown', e => { if (e.button === 1) { e.preventDefault(); if (mode === 'play' && panel !== 'pack') boot = true; } });
 $('view').addEventListener('mousedown', e => { if (mode === 'ride' || mode === 'sound') { if (!document.pointerLockElement && everLocked) lock(); else if (e.button === 0 && mode === 'ride') gesture('stare'); return; } if (mode !== 'play') return; if (panel === 'pack') return closePanel(); if (!document.pointerLockElement && everLocked) { lock(); return; } if (e.button === 0) mouse.fire = tap = true; if (e.button === 2) mouse.block = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e.button === 2) mouse.block = false; });
 addEventListener('contextmenu', e => { if (mode !== 'menu') e.preventDefault(); });
@@ -126,7 +127,7 @@ addEventListener('keydown', e => {
   const use = { KeyQ: ['bandage', 'No bandages. Craft one from fibre and herbs.'], KeyF: ['food', 'No food. Look for fruit bushes and crates.'], KeyR: ['skin', 'No water bottles. Find a spring.'], }[c];
   if (use) { if (!(p.inv[use[0]] > 0)) toast(use[1]); else sim.use(p, use[0]); }
   if (sim.world.yard === 'hall') { if (c === 'Space') jump = true; if (DOCK[c]) { e.preventDefault(); goTo(DOCK[c]); } return; }
-  if (c === 'KeyX') roll = true; if (c === 'KeyG') { if (WEAPONS[p.weapon].toss) hurl = true; else toast('You can throw a knife, hatchet, spear or trident.'); } if (c === 'Space') jump = true; if (c === 'KeyM') { showMap = !showMap; store.set('map', showMap); hud(); } if (c === 'KeyC') { crouch = !crouch; lie = false; } if (c === 'KeyZ') { lie = !lie; crouch = lie; if (lie) toast(sim.world.yard ? 'You can only rest on the island.' : 'Lying down to rest. Move to get up.'); } if (c === 'Tab') openPanel('pack'); if (c === 'KeyL') { p.lantern = !p.lantern; sfx.pick(); } if (c === 'KeyB') openPanel('gifts'); if (c === 'KeyT') pact();
+  if (c === 'KeyX') roll = true; if (c === 'KeyH') boot = true; if (c === 'KeyG') { if (WEAPONS[p.weapon].toss) hurl = true; else toast('You can throw a knife, hatchet, spear or trident.'); } if (c === 'Space') jump = true; if (c === 'KeyM') { showMap = !showMap; store.set('map', showMap); hud(); } if (c === 'KeyC') { crouch = !crouch; lie = false; } if (c === 'KeyZ') { lie = !lie; crouch = lie; if (lie) toast(sim.world.yard ? 'You can only rest on the island.' : 'Lying down to rest. Move to get up.'); } if (c === 'Tab') openPanel('pack'); if (c === 'KeyL') { p.lantern = !p.lantern; sfx.pick(); } if (c === 'KeyB') openPanel('gifts'); if (c === 'KeyT') pact();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 function arm(w) { const p = sim.player; if (!p.attack) { p.weapon = w; p.draw = 0; p.drawing = false; } }
@@ -190,6 +191,7 @@ function handle(e) {
     case 'post': if (sim.world.yard === 'hall') { sfx.open(); keys.clear(); if (e.id === 'sail') setTimeout(begin, 0); else if (e.id === 'islet') setTimeout(() => begin(true), 0); else openSheet(e.id); } break;
     case 'dodge': sfx.swing(vol(e.a) * 0.7); break; case 'dodged': if (e.t === me) { tick('dodges'); toast('Dodged. Strike back!'); mark('open'); } break;
     case 'parry': { const v = vol(e.t); sfx.parry(v); view.burst(e.t.x - Math.sin(e.t.yaw) * 0.6, e.t.y + 1.3, e.t.z - Math.cos(e.t.yaw) * 0.6, '#fff3b8', 12); if (e.t === me) { stop = 0.11; view.shake = Math.max(view.shake, 0.3); toast('Perfect block. Strike back!'); mark('open'); } break; }
+    case 'disarm': sfx.block(vol(e.t)); if (e.t === me) { view.shake = 0.6; toast(`Your ${WEAPONS[e.id].name.toLowerCase()} was knocked away!`); } else if (e.by === me) toast(`You knocked the ${WEAPONS[e.id].name.toLowerCase()} away!`); break;
     case 'broken': sfx.block(vol(e.t)); sfx.thunder(0.3 * vol(e.t)); if (e.t === me) { view.shake = 0.8; toast('Guard broken'); } else if (e.by === me) toast('Guard broken!'); break;
     case 'crit': if (e.a === me) { stop = 0.12; view.shake = Math.max(view.shake, 0.5); sfx.crit(); mark('crit'); } break; case 'longshot': tick('longshots'); break;
     case 'full': if (mine) { sfx.bad(); toast(me.bag < 3 ? `Your ${me.bag ? 'backpack is' : 'pockets are'} full. Drop something or find a ${me.bag ? 'bigger' : ''} backpack.`.replace('  ', ' ') : 'Your backpack is full. Drop something first.'); } break;
@@ -291,10 +293,10 @@ function drawMap() {
 
 // ---- loop ----
 const STEP = 1 / 60;
-let hurl = false;
+let hurl = false, boot = false;
 function input() {
   const k = c => (keys.has(c) ? 1 : 0), i = { x: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), z: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), run: keys.has('ShiftLeft') || keys.has('ShiftRight'), jump, dodge: roll, crouch, fire: mouse.fire && panel !== 'pack' && sim.world.yard !== 'hall', pressed: tap && panel !== 'pack' && sim.world.yard !== 'hall', block: mouse.block, yaw: view.yaw, aim: null };
-  if (lie && (i.x || i.z || i.jump || i.fire)) lie = crouch = i.crouch = false; if (lie && sim.player.crouch && sim.player.still < 2 && sim.player.speed < 0.1 && sim.player.hurtT > 3) sim.player.still = 2; if (i.run && (i.x || i.z)) crouch = i.crouch = false; if (hurl) { i.toss = true; hurl = false; } if (sim.player.drawing || i.toss) i.aim = view.aim(); return i;
+  if (lie && (i.x || i.z || i.jump || i.fire)) lie = crouch = i.crouch = false; if (lie && sim.player.crouch && sim.player.still < 2 && sim.player.speed < 0.1 && sim.player.hurtT > 3) sim.player.still = 2; if (i.run && (i.x || i.z)) crouch = i.crouch = false; if (hurl) { i.toss = true; hurl = false; } if (boot) { i.kick = true; boot = false; } if (sim.player.drawing || i.toss) i.aim = view.aim(); return i;
 }
 // Flashes the crosshair: hit, blocked, counter ready or kill.
 function mark(k) { const c = $('mark'); c.className = ''; void c.offsetWidth; c.className = k; }

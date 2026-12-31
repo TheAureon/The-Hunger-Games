@@ -89,7 +89,7 @@ kbd{font:800 15px/1 Saira,sans-serif;display:inline-block;padding:4px 7px;border
 #clock{top:16px;right:18px;font-size:15px;font-weight:700;text-shadow:0 1px 4px #000;opacity:.85}#left{font-size:19px}#status{opacity:.9;text-shadow:0 1px 4px #000}
 #corner{top:46px}#hud:not(.map) #corner{display:none}.watch #corner,.end #corner{display:block!important}
 #feed{opacity:.85}#keys2.off{display:none}
-#vig{background:radial-gradient(ellipse at 50% 46%,transparent 38%,#01060999 78%,#010609e6)}
+#vig{background:radial-gradient(ellipse at 50% 46%,transparent 62%,#0106094d 90%,#01060980)}
 .hall #clock,.menu #clock{display:none}
 #toast{font-size:16px;font-weight:500;opacity:.92}
 #banner{left:0;right:0;top:92px;text-align:center;opacity:0;font:800 27px/1.2 "Saira Condensed",sans-serif;text-shadow:0 2px 8px #000}#banner.on{animation:roll 4.5s both}#hud:has(#banner.on) #toast{top:136px}#hud:has(#roll.on) #banner{top:210px}
@@ -135,7 +135,7 @@ input[type=range]::-webkit-slider-thumb{width:18px;clip-path:polygon(40% 0,100% 
 @media(max-width:800px){#dock button{padding:8px 16px}#menu{padding-right:80px}}
 @media(max-width:520px){#belt span{width:56px}#menu{clip-path:none;padding-right:20px}}
 h1,h2{padding-bottom:12px;background:linear-gradient(90deg,var(--bone) 72px,#0000 72px) 0 100%/100% 3px no-repeat}
-#map{filter:saturate(.35) brightness(.8)}
+#map{filter:saturate(.8) brightness(.9)}
 #got{position:absolute;left:16px;bottom:16px;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000}#got p{margin:3px 0 0;padding:3px 14px 3px 9px;width:max-content;background:#0c1214c4;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:got 5s forwards}@keyframes got{0%{opacity:0;transform:translateX(-10px)}5%,85%{opacity:1;transform:none}100%{opacity:0}}
 #rest{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#020405;opacity:0;transition:opacity 1.2s;font-size:20px;color:#b9c4c4}#rest b{display:block;font-size:15px;font-weight:600;color:#7f8b8c}#rest.on{opacity:.9}.hall #got,.menu #got,.end #got,.menu #rest,.end #rest{display:none}
 #wound{position:absolute;inset:0;background:#6d1410;opacity:0;pointer-events:none}#wound.on{animation:wound .32s ease-out}@keyframes wound{0%{opacity:.2}100%{opacity:0}}#mark{width:32px;height:32px;margin:-16px}

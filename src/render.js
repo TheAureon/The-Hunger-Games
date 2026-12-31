@@ -10,8 +10,8 @@ import { butt, Person, crawler, stalker, bogback, dummy, fish, rack, post, stati
 const C = h => new THREE.Color(h);
 // time of match -> sky top, horizon, sun colour, sun strength, ambient strength
 const SKY = [
-  [0, '#39454a', '#79868a', '#c9cdc8', 1.0, 1.0], [130, '#4a5659', '#8d989a', '#d9dcd6', 1.5, 1.25], [380, '#434e52', '#828c8c', '#d3cfc2', 1.35, 1.1],
-  [500, '#262a34', '#6d5a55', '#c78f70', 1.0, 0.7], [575, '#0a1220', '#1c2c38', '#8fb0e0', 0.55, 0.42], [DAY, '#060c16', '#142430', '#8fb0e0', 0.5, 0.38],
+  [0, '#3c6f8c', '#c3c9b8', '#ffe3bd', 1.35, 1.15], [130, '#3a7ea6', '#b7d3d6', '#fff3da', 1.9, 1.35], [380, '#3f789c', '#d3cfae', '#ffe6b8', 1.75, 1.2],
+  [500, '#38406a', '#dd8a5c', '#ff9d62', 1.3, 0.8], [575, '#0a1428', '#24405a', '#8fb0e0', 0.62, 0.48], [DAY, '#070f1e', '#1a3044', '#8fb0e0', 0.56, 0.44],
 ].map(k => [k[0], C(k[1]), C(k[2]), C(k[3]), k[4], k[5]]);
 // Ground, plant and sky colours for each arena.
 export const PAINT = {
@@ -24,6 +24,8 @@ export const PAINT = {
   tangle: { sand: '#a39a6c', grass: '#3f6a2a', moss: '#2a5224', heath: '#55602e', trunk: '#4d3f2c', crown: ['#1f4a1e', '#357028'], sapling: ['#23561f', '#4d8a2e'], cap: '#8a3a6a', glow: ['#f07ac0', '#e83aa0'], rock: '#59634a', fern: '#3f8a2c', blade: ['#356a20', '#86b03e'], sea: '#1a5a4c', sky: ['#a9bf7e', 0.3], fall: ['#d8f0c8', 24, 0.6] },
   fen: { sand: '#6f6b52', grass: '#5c5f3a', moss: '#444a30', heath: '#514a3a', trunk: '#3a352e', crown: ['#39422c', '#525a38'], sapling: ['#3a4630', '#5e663c'], cap: '#6a5a3a', glow: ['#c8e860', '#9ad02a'], rock: '#5a5e52', fern: '#5f6b38', blade: ['#5a5c30', '#a39c58'], sea: '#26352c', sky: ['#8f9a7c', 0.45], fall: ['#b8c49a', 4, 0.08] },
 };
+// Paint goes on stronger than the swatches above: clean, bold colour that reads at a distance.
+for (const p of Object.values(PAINT)) for (const k in p) { if (k === 'fall' || k === 'glow' || !p[k]) continue; const bold = c => { const q = C(c), h = {}; q.getHSL(h); return '#' + q.setHSL(h.h, Math.min(0.72, h.s * 1.45 + (h.s > 0.05 ? 0.03 : 0)), Math.min(0.88, h.l * (h.l < 0.45 ? 1.2 : 1.04))).getHexString(); }; p[k] = Array.isArray(p[k]) ? p[k].map(c => (typeof c === 'string' ? bold(c) : k === 'sky' ? c * 0.4 : c)) : bold(p[k]); }
 const like = w => WEAPONS[w]?.like || w;
 const V = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 
@@ -60,7 +62,7 @@ export class View {
   constructor(canvas) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
-    this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 0.82;
+    this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 0.94;
     this.ratio = Math.min(devicePixelRatio, 1.75); this.gl.setPixelRatio(this.ratio);
     this.camera = new THREE.PerspectiveCamera(68, 1, 0.06, 900);
     this.yaw = 0; this.pitch = -0.1; this.first = false; this.shake = 0; this.slow = 0; this.t = 0;
@@ -195,11 +197,11 @@ export class View {
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 d;uniform vec3 top,low,sun,glow;uniform float night;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.98,78.2,37.7)))*43758.5);}
-        void main(){vec3 n=normalize(d);float y=max(n.y,0.);vec3 c=mix(low,top,pow(smoothstep(0.,.75,y),.6));
+        void main(){vec3 n=normalize(d);float y=max(n.y,0.);vec3 c=mix(low,top,pow(smoothstep(0.,.42,y),.6));
         float s=max(dot(n,sun),0.);c+=glow*(pow(s,9.)*.22+smoothstep(.9985,.9992,s));
         float b=sin(n.x*7.+n.y*19.)*.5+sin(n.z*9.-n.y*31.+n.x*3.)*.5;c=mix(c,mix(low,vec3(1),.25),smoothstep(.35,.9,b)*smoothstep(.02,.14,y)*(1.-smoothstep(.2,.5,y))*.4);
         vec3 g=floor(n*130.);c+=step(.9975,h(g))*night*smoothstep(.1,.4,y)*.8;gl_FragColor=vec4(c,1.);
-        gl_FragColor.rgb*=.8;
+        gl_FragColor.rgb*=.95;
         #include <colorspace_fragment>
         }` });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16), m); this.sky.frustumCulled = false; this.scene.add(this.sky);
@@ -367,13 +369,13 @@ export class View {
     let nf = 0; const mt = s.world.yard ? 300 : s.sun(); let k = 0; while (k < SKY.length - 2 && mt > SKY[k + 1][0]) k++;
     const A = SKY[k], B = SKY[k + 1], u = Math.min(1, Math.max(0, (mt - A[0]) / (B[0] - A[0]))), storm = (this.storm = (this.storm || 0) + ((s.squall > 0 ? 1 : 0) - (this.storm || 0)) * Math.min(1, dt * 1.3)), grey = C(s.world.arena.dust || '#6f8790').multiplyScalar(1 - 0.88 * THREE.MathUtils.smoothstep(mt, 460, 575));
     this.skyU.top.value.copy(A[1]).lerp(B[1], u).lerp(grey, storm * 0.92); this.skyU.low.value.copy(A[2]).lerp(B[2], u).lerp(grey, storm * 0.92); this.skyU.night.value = THREE.MathUtils.smoothstep(mt, 540, 640) * (1 - storm);
-    if (this.paint.sky) { const n = 1 - 0.8 * THREE.MathUtils.smoothstep(mt, 480, 580), c = C(this.paint.sky[0]).multiplyScalar(n); this.skyU.low.value.lerp(c, this.paint.sky[1]); this.skyU.top.value.lerp(c, this.paint.sky[1] * 0.6); }
+    if (this.paint.sky) { const n = 1 - 0.8 * THREE.MathUtils.smoothstep(mt, 480, 580), c = C(this.paint.sky[0]).multiplyScalar(n); this.skyU.low.value.lerp(c, this.paint.sky[1]); this.skyU.top.value.lerp(c, this.paint.sky[1] * 0.12); }
     this.scene.fog.color.copy(this.skyU.low.value).lerp(this.skyU.top.value, 0.25); nf = THREE.MathUtils.smoothstep(mt, 480, 580); this.scene.fog.near = 9; this.scene.fog.far = this.hall ? 150 : (s.world.arena.open ? 290 - nf * 170 : 135 + (1 - s.world.arena.cover) * 70 - nf * 60); this.glow.emissiveIntensity = 0.06 + nf * 0.5; if (this.beam) this.beam.material.opacity = 0.03 + nf * 0.06;
     this.sun.color.copy(A[3]).lerp(B[3], u); this.sun.intensity = (A[4] + (B[4] - A[4]) * u) * (1 - storm * 0.55); this.hemi.intensity = A[5] + (B[5] - A[5]) * u + this.flash * 4 + (this.nightEyes ? nf * 0.55 : 0); this.flash = Math.max(0, this.flash - dt * 4);
     // Under the canopy: little daylight, close fog, and black nights.
     if (mode !== 'menu' && !s.world.yard) {
       const near = s.world.arena.open ? s.world.wood(p.x, p.z) : 1; this.shade = (this.shade ?? near) + (near - (this.shade ?? near)) * Math.min(1, dt * 0.8);
-      const c = s.world.arena.open ? this.shade * Math.min(0.8, s.world.arena.cover + 0.2) : s.world.arena.cover, q = 1 - c * 0.5; this.sun.intensity *= q * (1 - nf * 0.35); this.hemi.intensity *= (1 - c * 0.42) * (1 - nf * (this.nightEyes ? -0.4 : -0.7));
+      const c = s.world.arena.open ? this.shade * Math.min(0.6, s.world.arena.cover + 0.1) : s.world.arena.cover * 0.75, q = 1 - c * 0.5; this.sun.intensity *= q * (1 - nf * 0.35); this.hemi.intensity *= (1 - c * 0.42) * (1 - nf * (this.nightEyes ? -0.4 : -0.7));
       this.scene.fog.color.multiplyScalar((1 - c * 0.45) * (1 - nf * 0.45)); this.scene.fog.near = 5; this.scene.fog.far *= 1 - c * 0.42;
       // A storm shuts the world down to a few strides.
       this.scene.fog.near += (0.5 - this.scene.fog.near) * storm; this.scene.fog.far += (19 - this.scene.fog.far) * storm;
@@ -381,7 +383,7 @@ export class View {
       if (!this.shroud) { this.shroud = new THREE.Mesh(new THREE.SphereGeometry(27, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true })); this.shroud.renderOrder = 5; this.shroud.frustumCulled = false; this.scene.add(this.shroud); }
       this.shroud.visible = storm > 0.02; this.shroud.position.copy(this.camera.position); this.shroud.material.opacity = storm * storm;
     }
-    if (!s.world.yard) { this.sun.intensity *= 2.3; this.hemi.intensity *= 3.7 - nf * 0.9; this.hemi.color.set('#c3d0d6'); this.hemi.groundColor.set('#6a665c'); } // the ground and faces stay readable under a dull sky
+    if (!s.world.yard) { const pale = s.world.arenaId === 'reef' ? 0.68 : s.world.arenaId === 'salt' ? 0.8 : 1; this.sun.intensity *= 2.3 * pale; this.hemi.intensity *= (3.4 - nf * 0.6) * pale; this.hemi.color.set('#cfe0ea'); this.hemi.groundColor.set('#6a665c'); } // the ground and faces stay readable under a dull sky
     this.skyU.glow.value.copy(this.sun.color).multiplyScalar(1 - storm);
     const day = mt / 560, el = mt < 560 ? Math.sin(Math.min(1, 0.1 + day * 0.85) * Math.PI) * 1.05 + 0.12 : 0.8, az = 0.5 + day * 2.6; const sd = this.skyU.sun.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
 
@@ -392,7 +394,7 @@ export class View {
     if (mode === 'play') this.rise += dt;
     s.actors.forEach((a, i) => {
       if (!this.people[i]) { this.people[i] = new Person(i + 3); this.scene.add(this.people[i].root); const m = this.badges[0].clone(); this.badges[i] = m; this.scene.add(m); }
-      const P = this.people[i], r = P.root; r.visible = !(a === s.player && this.first && a.alive && mode === 'play') && (a.alive || s.time - a.diedAt < 25);
+      const P = this.people[i], r = P.root; r.visible = !(a === s.player && this.first && a.alive && mode === 'play') && (a.alive || s.time - a.diedAt < 240);
       r.position.set(a.x, a.y - (this.rise < 1.8 ? 2.1 * Math.pow(1 - this.rise / 1.8, 2) : 0), a.z); 
       // Seen from behind, the player's body turns to face the way it runs, and squares up to fight.
       let face = a.yaw, roll = 0;
@@ -462,7 +464,7 @@ export class View {
       this.fx ??= p.x; const f = V.set(0, 0, -1).applyQuaternion(cam.quaternion), side = mode === 'play' ? 0.62 : 0; if (!this.eye || Math.hypot(this.eye.x - p.x, this.eye.z - p.z) > 6 || Math.abs(this.eye.y - p.y) > 5) this.eye = { x: p.x, y: p.y + 1.72, z: p.z };
       // The camera trails a little behind, so starts, stops and jumps can be felt.
       const E = this.eye, ek = 1 - Math.exp(-dt * 13); E.x += (p.x - E.x) * ek; E.z += (p.z - E.z) * ek; E.y += (p.y + (p.crouch ? 1.3 : 1.72) - E.y) * (1 - Math.exp(-dt * 9)); const cy = E.y;
-      const px = E.x + Math.cos(this.yaw) * side, pz = E.z - Math.sin(this.yaw) * side; let d = mode === 'play' ? (s.player.drawing ? 2.3 : 4.7) : 6.5;
+      const px = E.x + Math.cos(this.yaw) * side, pz = E.z - Math.sin(this.yaw) * side; let d = mode === 'play' ? (s.player.drawing ? 2.5 : 5.7) : 6.5;
       for (let q = 0.4; q < d; q += 0.3) if (cy - f.y * q < s.world.height(px - f.x * q, pz - f.z * q) + 0.25 || s.world.near(px - f.x * q, pz - f.z * q).some(c => c.r > 0.65 && c.top > cy - f.y * q - 0.3 && Math.hypot(c.x - px + f.x * q, c.z - pz + f.z * q) < c.r + 0.2)) { d = Math.max(0.6, q - 0.3); break; }
       this.cd = Math.min(d, (this.cd ?? d) + dt * 5); if (d < this.cd) this.cd = d;
       cam.position.set(px - f.x * this.cd, Math.max(cy - f.y * this.cd, s.sea + 0.25, s.world.height(px - f.x * this.cd, pz - f.z * this.cd) + 0.25), pz - f.z * this.cd);
@@ -483,13 +485,15 @@ export class View {
   }
   pose(a, t) {
     if (this.handId !== a.weapon) { this.hand?.removeFromParent(); this.hand2?.removeFromParent(); this.hand2 = a.weapon === 'twins' ? weapon('twins') : null; if (this.hand2) this.vmL.add(this.hand2); this.handId = a.weapon; this.hand = a.weapon === 'fists' ? null : weapon(a.weapon); if (this.hand) (a.weapon === 'bow' ? this.vmL : this.vmR).add(this.hand); }
-    const R = this.vmR, L = this.vmL, bob = Math.sin(t * a.speed * 2.2) * 0.012 * Math.min(1, a.speed / 4), k = a.attack ? a.attack.t / a.attack.dur : -1; R.rotation.set(0, 0, 0); L.rotation.set(0, 0, 0);
+    if (this.boot) this.boot.visible = false; const R = this.vmR, L = this.vmL, bob = Math.sin(t * a.speed * 2.2) * 0.012 * Math.min(1, a.speed / 4), k = a.attack ? a.attack.t / a.attack.dur : -1; R.rotation.set(0, 0, 0); L.rotation.set(0, 0, 0);
     if (a.weapon === 'bow') { L.position.set(-0.3 - (1 - a.draw) * 0.1, -0.2 + bob, -0.95); L.rotation.set(0, -0.16, 0.3); R.position.set(-0.08 + (1 - a.draw) * 0.3, -0.24 - (a.drawing ? 0 : 0.12), -0.5 + a.draw * 0.12); poseBow(this.hand, a); return; }
     R.position.set(0.34, -0.34 + bob, -0.62); L.position.set(-0.36, -0.42 - bob, -0.6); R.rotation.set(like(a.weapon) === 'spear' || like(a.weapon) === 'glaive' ? 0.08 : a.weapon === 'darts' ? 0.3 + a.draw * 0.5 : 0.75, 0.15, 0); if (a.weapon === 'twins') L.rotation.set(0.75, -0.15, 0); if (a.weapon === 'darts') R.position.z += a.draw * 0.15;
     if (a.blocking) { R.position.set(0.12, -0.18, -0.55); R.rotation.set(0.5, 1, 0.4); L.position.set(-0.18, -0.26, -0.55); }
     if (k >= 0) {
       const c0 = a.attack.charge && !a.attack.hit ? a.attack.charge : 0; R.rotation.x += c0 * 0.35; R.position.y += c0 * 0.08; const w = k < 0.32 ? k / 0.32 : 1 - (k - 0.32) / 0.68, hit = k > 0.32 ? Math.sin(Math.min(1, (k - 0.32) / 0.4) * Math.PI) : 0;
-      if (like(a.weapon) === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { R.position.z += (k < 0.32 ? w * 0.22 : -hit * 0.55); R.position.x -= hit * 0.18; R.position.y += hit * 0.12; }
+      if (a.attack.kick) { R.position.y -= 0.12; L.position.y -= 0.12; if (!this.boot) { const g = (this.boot = new THREE.Group()); part(g, 'cyl', [0.09, 0.075, 0.7, 10], '#24221f', 0, 0, 0.42).rotation.x = Math.PI / 2; part(g, 'cyl', [0.08, 0.075, 0.2, 10], '#161312', 0, 0, 0).rotation.x = Math.PI / 2; part(g, 'box', [0.12, 0.3, 0.09], '#161312', 0, 0.07, -0.1); } if (this.boot.parent !== this.vm) this.vm.add(this.boot); this.boot.visible = true; this.boot.position.set(0.12, -0.75 + hit * 0.42, -0.35 - hit * 0.75); }
+      else if (a.weapon === 'fists') { const H = a.attack.combo === 0 ? L : R, side = H === L ? 1 : -1, up = a.attack.combo === 2; H.position.z += k < 0.32 ? w * 0.18 : -hit * (up ? 0.35 : 0.6); H.position.x += hit * 0.24 * side; H.position.y += k < 0.32 && up ? -w * 0.25 : hit * (up ? 0.42 : 0.18); }
+      else if (like(a.weapon) === 'spear' || a.weapon === 'darts') { R.position.z += (k < 0.32 ? w * 0.22 : -hit * 0.55); R.position.x -= hit * 0.18; R.position.y += hit * 0.12; }
       else { const D = a.attack.combo === 1 ? -1 : a.attack.combo === 2 ? 0.15 : 1; if (D < 0) R.position.x -= 0.3 * (k < 0.32 ? w : 1 - hit); R.rotation.x += k < 0.32 ? w * 0.9 : -hit * (D === 0.15 ? 1.6 : 1.1) + w * 0.3; R.rotation.y += hit * 1.2 * D; R.position.x -= hit * 0.3 * D; R.position.y += k < 0.32 ? w * 0.18 : 0; R.position.z -= hit * 0.2; if (a.weapon === 'twins') { L.rotation.x -= hit; L.position.x += hit * 0.25; L.position.z -= hit * 0.2; } }
     }
   }

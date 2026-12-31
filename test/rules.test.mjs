@@ -201,4 +201,10 @@ for (const k in PERKS) { const s = new Sim({ seed: 2, perks: [k], autopilot: tru
   const s = new Sim({ seed: 5, arena: 'salt' }), a = s.actors[2], t = s.actors[3]; let sp; for (let i = 0; !sp; i++) { const x = Math.cos(i) * (50 + i % 60), z = Math.sin(i) * (50 + i % 60); if (s.world.wood(x, z) === 0 && s.world.wood(x, z - 25) === 0 && s.world.height(x, z) > 4) sp = [x, z]; }
   Object.assign(a, { x: sp[0], z: sp[1], y: 5, yaw: 0 }); Object.assign(t, { x: sp[0], z: sp[1] - 25, y: 5, crouch: false, speed: 0 }); s.world.height = () => 5; s.world.walled = () => false; assert(canSee(s, a, t)); s.squall = 10; assert(!canSee(s, a, t));
 }
+{ // Fists, kicks and spilled weapons
+  const pair = () => { const s = new Sim({ seed: 9 }), [p, t] = s.actors; s.actors.length = 2; s.beasts.length = 0; s.world.crates.length = 0; Object.assign(p, { x: 0, z: 0, y: 35.6, yaw: 0, stam: 100, ground: true }); Object.assign(t, { x: 0, z: -1.5, y: 35.6, yaw: Math.PI, stam: 100, hp: 100, armour: 0, pact: null, weapons: ['fists', 'cutlass'], weapon: 'cutlass' }); return [s, p, t]; };
+  { const [s, p, t] = pair(); t.blocking = true; assert(s.kick(p)); s.resolveSwing(p); assert(!t.blocking && t.rooted > 0.9 && t.hp > 90 && t.push && p.riposte > s.time); p.attack = null; assert(!s.kick(p), 'kicks have to be spaced out'); }
+  { const [s, p, t] = pair(); p.perks.add('brawler'); p.weapon = 'fists'; p.attack = { t: 0, dur: 1, combo: 2 }; s.resolveSwing(p); assert(t.weapon === 'fists' && !t.weapons.includes('cutlass')); assert.deepEqual(s.world.crates.map(c => c.weapon), ['cutlass']); assert(t.hp < 100 && t.rooted > 0.5); }
+  { const [s, p, t] = pair(); t.weapons.push('bow'); t.inv = { food: 2 }; s.actors.push(s.actors[1]); s.kill(t, p, 'cutlass'); const c = s.world.crates; assert.deepEqual(c.filter(o => o.kind === 'drop').map(o => o.weapon).sort(), ['bow', 'cutlass']); assert.equal(c.find(o => o.kind === 'pack').inv.food, 2); }
+}
 console.log('ok');

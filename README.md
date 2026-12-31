@@ -36,6 +36,8 @@ Every fighter fights for a home harbour, whose prize is a sea wall. After the cr
 
 In the hall, keys 1–5 open each station and Enter starts a match. Broken legs need a bandage, infected wounds need medicine, and springs refill empty water bottles.
 
+Unarmed fighting has its own rules: three quick punches end in an uppercut that staggers and can knock a weapon away, and a kick (**H** or the middle mouse button) breaks a guard and throws people back. Spare weapons hang on people's backs and spill out when they fall.
+
 There are eight arenas (Drowned forest, Frozen reef, Ash coast, Salt barrens, Lantern Town, The Splits, The Tangle, Black Fen) and three match lengths. Six of them mix open ground with thick woods; the Drowned forest and The Tangle are woods all through. Long fights draw trouble: a blinding storm, a disaster that forces everyone to move, or animals.
 
 ## Working on it

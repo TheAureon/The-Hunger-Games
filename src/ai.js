@@ -216,6 +216,8 @@ export function act(sim, a, dt) {
       }
       if (a.hurtT < dt * 1.5) { const x = sim.r(); if (x < 0.22) a.pause = 0.4 + sim.r() * 0.6; else if (x < 0.4 && a.stam > 35) { if (f.isPlayer && f.flurry > 1) sim.dodge(a, a.x - f.x, a.z - f.z); } else if (x < 0.55) a.waitT = Math.min(a.waitT, 0.12); }
       if (f.recoil > 0.3 && a.waitT > 0.25 * H) a.waitT = Math.max(0.12, sim.diff.react * H * 0.8); // see the opening, then take it
+      // Someone hiding behind a guard gets the boot.
+      if (!f.beast && f.blocking && d < 1.9 && off < 0.5 && a.stam > 30 && sim.r() < dt * (0.5 + a.aggr) && sim.kick(a)) a.waitT = 0.55;
       if (!rest && d < reach + 0.35 && a.waitT <= 0 && off < 0.5 && !guarding && sim.swing(a)) {
         a.gauge = 0.8 + sim.r() * 0.32; a.winding = sim.r() < sim.diff.heavy * (f.blocking ? 2 : 1); a.string = (a.string || 0) > 0 ? a.string - 1 : Math.floor(sim.r() * 3);
         if (a.string > 0) a.waitT = w.dur + (a.winding ? 0.55 : 0) + 0.04 + sim.r() * 0.16; else { a.waitT = w.dur + (a.winding ? 0.55 : 0) + (0.25 + sim.r() * 0.8) * sim.diff.tempo; if (sim.r() < 0.4) a.pause = w.dur + 0.3 + sim.r() * 0.7 * sim.diff.tempo; }

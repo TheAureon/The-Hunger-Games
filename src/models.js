@@ -53,8 +53,8 @@ export const COATS = ['#e2553d', '#2f7f86', '#7d6a40', '#7c5aa6', '#4d8f5b', '#c
 
 export class Person {
   constructor(i, look = null) {
-    const drab = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#15191a'), k).offsetHSL(0, -0.22, 0).getHexString();
-    const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.45), coat = drab(look?.coat || COATS[i % 16], look ? 0.3 : 0.62), dark = drab(look?.coat || COATS[i % 16], 0.92), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = i % 2 ? '#24221f' : '#1c2427', strap = '#1d1a17', boot = '#161312';
+    const drab = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#15191a'), k).offsetHSL(0, -0.04, 0.02).getHexString();
+    const skin = SKIN[(i * 3) % 5], bright = drab(look?.scarf || COATS[i % 16], 0.12), coat = drab(look?.coat || COATS[i % 16], look ? 0.12 : 0.36), dark = drab(look?.coat || COATS[i % 16], 0.8), hair = drab(HAIR[(i * 2 + 1) % 5], 0.45), trouser = i % 2 ? '#24221f' : '#1c2427', strap = '#1d1a17', boot = '#161312';
     const r = (this.root = new THREE.Group()), b = (this.body = new THREE.Group()), set = (m, x, y, z) => (m.scale.set(x, y, z), m);
     r.add(b); b.position.y = 0.9;
     // A weatherproof jacket: chest wider than the waist, a skirt over the hips, storm flap, straps and pouches.
@@ -86,7 +86,13 @@ export class Person {
     this.held = id === 'fists' ? null : weapon(id);
     if (this.held) { this.held.position.set(0, -0.56, 0); (id === 'bow' ? this.armL : this.armR).add(this.held); }
   }
+  // Whatever they are not holding hangs on their back, so you can see what someone has before you pick a fight.
+  sling(a) {
+    const l = a.weapons.filter(w => w !== 'fists' && w !== 'darts' && w !== a.weapon).slice(0, 2), key = l.join(); if (key === this.slung) return; this.slung = key; this.back?.removeFromParent(); const g = (this.back = new THREE.Group()); this.body.add(g);
+    l.forEach((id, k) => { const m = weapon(id), box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()), h = new THREE.Group(); m.position.sub(mid); h.add(m); const size = box.getSize(new THREE.Vector3()); if (id === 'bow') h.rotation.y = Math.PI / 2; else if (size.z > size.y) h.rotation.x = Math.PI / 2; const o = new THREE.Group(); o.add(h); o.position.set(0, 0.34, 0.2 + k * 0.05); o.rotation.z = k ? -0.62 : 0.62; g.add(o); });
+  }
   update(a, dt, time) {
+    this.sling(a); if (this.back) this.back.position.z = a.bag ? [0, 0.13, 0.17, 0.21][a.bag] : 0;
     this.hold(a.weapon); this.band.visible = a.pact === 'hunt'; this.packs.forEach((g, k) => (g.visible = a.bag === k + 1)); this.wool.visible = !!a.coat && !(a.armour > 0); this.vest.visible = a.armour > 0; this.lamp.visible = a.lantern; this.gore.forEach((m, k) => { m.visible = a.hp < 72 - k * 22 && !this.vest.visible; });
     this.phase += dt * a.speed * 1.75;
     const s = Math.sin(this.phase), amp = Math.min(0.85, a.speed * 0.14), e = Math.min(1, dt * 14);
@@ -109,7 +115,13 @@ export class Person {
     if (a.blocking) { r = 1.5; l = 1.3; rz = -0.5; lz = 0.4; }
     const bow = a.weapon === 'bow';
     if (bow && (a.drawing || a.attack)) { l = 1.55; r = 1.5; rz = -0.35 + a.draw * 0.5; tw = -0.35; }
-    if (a.attack && !bow) {
+    if (a.attack?.kick) { const k = a.attack.t / a.attack.dur, u = k < 0.35 ? k / 0.35 : Math.max(0, 1 - (k - 0.6) / 0.4); this.legR.rotation.x = k < 0.35 ? u * 0.9 : 1.55 * Math.min(1, u); this.legR.knee.rotation.x = k < 0.35 ? -u * 1.7 : -0.05; lean = 0.28 * Math.min(1, u); r = -0.5; l = 0.9; to(this.armR, 'x', r); }
+    else if (a.attack && a.weapon === 'fists') {
+      // Left, right, uppercut, with the hips behind each one.
+      const k = a.attack.t / a.attack.dur, C = a.attack.combo, w = a.attack.charge && !a.attack.hit ? a.attack.charge : 0, out = k < 0.28 ? -k * 1.6 : Math.sin(Math.min(1, (k - 0.28) / 0.5) * Math.PI), up = C === 2; const g0 = 1.05, hitArm = up ? 0.5 + out * 1.9 - w * 0.6 : g0 + out * 0.55 - w * 0.5;
+      const left = C === 0; r = left ? g0 : hitArm; l = left ? hitArm : g0; rz = left ? -0.35 : -0.35 + out * 0.3; lz = left ? 0.35 - out * 0.3 : 0.35; tw = (left ? -1 : 1) * (out * 0.75 - w * 0.4); lean = up ? 0.16 * out : -0.16 * out; quick = 1;
+      this.armR.rotation.x += (r - this.armR.rotation.x) * Math.min(1, dt * 34);
+    } else if (a.attack && !bow) {
       const k = a.attack.t / a.attack.dur, wind = a.attack.charge && !a.attack.hit ? a.attack.charge : 0;
       if (like(a.weapon) === 'spear' || a.weapon === 'fists' || a.weapon === 'darts') { r = k < 0.3 ? 0.2 - k : 1.45 - Math.max(0, k - 0.5) * 2; tw = k < 0.3 ? -0.5 : 0.5; }
       else {
